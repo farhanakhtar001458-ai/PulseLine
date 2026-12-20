@@ -55,6 +55,69 @@ export type AssistantStatus = {
   guardrails: string[];
 };
 
+function extractBlockText(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    const parts = value
+      .map(extractBlockText)
+      .filter((part): part is string => Boolean(part && part.trim()));
+    return parts.length ? parts.join("\n\n") : null;
+  }
+  if (value && typeof value === "object") {
+    const block = value as Record<string, unknown>;
+    if (block.thought || block.type === "thinking" || block.type === "thought") return null;
+    if (typeof block.text === "string") return block.text;
+    if (block.content !== undefined) return extractBlockText(block.content);
+  }
+  return null;
+}
+
+function unescapePython(value: string) {
+  return value
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\r")
+    .replace(/\\t/g, "\t")
+    .replace(/\\'/g, "'")
+    .replace(/\\"/g, '"')
+    .replace(/\\\\/g, "\\");
+}
+
+/** True while a legacy backend is streaming a serialised content block instead of text. */
+export function isRawContentBlock(content: string) {
+  return (
+    /^\s*\{\s*['"]type['"]\s*:/.test(content) ||
+    /^\s*\[\s*\{\s*['"]type['"]\s*:/.test(content)
+  );
+}
+
+/**
+ * Defensive display normaliser.
+ *
+ * The backend now flattens Gemini 3 content blocks, but deployments can lag behind the web
+ * client. If an answer (live or from history) arrives as `{'type': 'text', 'text': '…',
+ * 'extras': {'signature': '…'}}` or as the JSON equivalent, show only the text.
+ */
+export function normalizeAnswer(content: string): string {
+  const trimmed = content?.trim() ?? "";
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return content;
+  const text = trimmed;
+
+  try {
+    const extracted = extractBlockText(JSON.parse(text));
+    if (extracted && extracted.trim()) return extracted.trim();
+  } catch {
+    /* Python repr below */
+  }
+
+  const leading = /^\{['"]type['"]\s*:\s*['"]text['"]\s*,\s*['"]text['"]\s*:\s*(['"])([\s\S]*?)\1\s*,\s*['"]extras['"]\s*:/.exec(text);
+  if (leading) return unescapePython(leading[2]).trim();
+
+  const generic = /['"]text['"]\s*:\s*(['"])([\s\S]*?)\1\s*,\s*['"]extras['"]\s*:/.exec(text);
+  if (generic) return unescapePython(generic[2]).trim();
+
+  return content;
+}
+
 export async function listConversations() {
   return api<{ conversations: ConversationSummary[]; count: number }>("/assistant/conversations");
 }
