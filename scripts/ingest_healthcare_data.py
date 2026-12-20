@@ -861,7 +861,6 @@ def upsert(db, model, rows: list[dict], key_fields: tuple[str, ...], batch_size:
         )
         db.execute(statement)
         total += len(chunk)
-    db.commit()
     return total
 
 
@@ -1060,6 +1059,8 @@ def main(argv: list[str] | None = None) -> int:
             db_totals["hospitals"] = upsert(db, Hospital, hospital_rows, ("external_id",))
             db_totals["medical_rates"] = upsert(db, MedicalRate, rate_rows,
                                                 ("source_name", "code", "procedure_name"))
+            # Commit both datasets together: either both imports succeed or neither does.
+            db.commit()
         except Exception:
             db.rollback()
             raise
