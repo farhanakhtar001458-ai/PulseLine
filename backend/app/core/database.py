@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine, event
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -10,8 +11,16 @@ from app.config import get_settings
 settings = get_settings()
 
 connect_args = {"check_same_thread": False} if settings.is_sqlite else {}
+# Use the installed psycopg v3 driver when DATABASE_URL uses the generic
+# PostgreSQL scheme (postgresql://), which SQLAlchemy otherwise maps to psycopg2.
+database_url = settings.database_url
+if not settings.is_sqlite:
+    parsed_url = make_url(database_url)
+    if parsed_url.drivername == "postgresql":
+        database_url = parsed_url.set(drivername="postgresql+psycopg").render_as_string(hide_password=False)
+
 engine = create_engine(
-    settings.database_url,
+    database_url,
     connect_args=connect_args,
     pool_pre_ping=True,
     future=True,
