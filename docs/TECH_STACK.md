@@ -16,7 +16,7 @@ exists and reports `not_configured`; it never fakes a result.
 | ML | XGBoost + scikit-learn | XGBoost 3.2 pipeline + sklearn baseline/OneHotEncoder | Benchmark MAE ₹965, R² 0.402 (19 test rows), **not served** (<300 records) |
 | OCR | Sarvam Vision / PaddleOCR | PaddleOCR PP-OCR v4 weights via RapidOCR + ONNX Runtime; PyMuPDF renders scanned PDFs | ✓ image + scanned PDF read, 0.94–0.97 confidence |
 | Speech recognition | Sarvam Saaras v4 | `sarvam_service` STT, server-side key only | 503 + client fallback tested |
-| Voice generation | Sarvam Bulbul v4 Flash | `sarvam_service` TTS, base64 audio | 503 + browser speech fallback |
+| Voice generation | Sarvam Bulbul v4 Flash | `sarvam_service` TTS, base64 audio | 503 + text-only fallback (no substitute speech provider) |
 | Maps | Google Maps Platform | `maps_service` Places/Geocoding when keyed; haversine + locality centroids fallback | Fallback ✓ (no key) |
 | Database | PostgreSQL + PostGIS | SQLAlchemy ORM, 23 tables; `infra/db/postgres_init.sql` for PostGIS/RLS | PostgreSQL ✓ live; **PostGIS not available** in the local build (documented) |
 | Notifications | Firebase Cloud Messaging | `notification_service`, in-app reminder rows always written | In-app ✓; push `not_configured` |

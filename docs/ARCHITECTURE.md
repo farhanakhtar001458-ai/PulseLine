@@ -57,10 +57,11 @@ The ML model is never allowed to replace that. `predict_cost` returns
 ## Assistant flow
 
 ```
-message → scope gate → emergency keyword check (108/112, stop)
-        → pricing intent?  → pricing engine → grounded answer with ₹ + source URLs
-        → knowledge intent?→ embeddings → pgvector cosine → LangChain/Gemini if configured
-        → otherwise        → honest "no verified information"
+message → emergency check (108/112, stop) → diagnosis/prescription refusal
+        → pricing intent?  → pricing engine → verified ₹ + source URLs (follow-ups reuse the service)
+        → scope + retrieval → embeddings → pgvector cosine → history-aware LangChain/Gemini
+        → if no local match → general health education, explicitly labelled
+        → if the model/DB fails → a specific provider/retrieval explanation (never a guessed fact)
 ```
 
 Retrieval is `services/embeddings.py` + `services/vector_store.py`: Gemini
@@ -74,9 +75,11 @@ answer. Every reply carries `engine`, `safety_flags` and `sources`, and each sou
 ## Voice
 
 `POST /voice/transcribe` accepts audio server-side and calls Sarvam Saaras v4. Missing key ⇒
-HTTP 503 with a machine-readable reason; clients fall back to browser dictation / text.
+HTTP 503 with a machine-readable reason; clients keep the text input available. No alternative speech provider is used.
 `POST /voice/synthesize` calls Bulbul v4 Flash and returns base64 audio. No Sarvam credential is
-ever sent to a browser or bundled in the mobile app.
+ever sent to a browser or bundled in the mobile app. The assistant page's full-screen Voice Mode
+loops turns with browser VAD and auto-resume; it is continuous turn-based voice, not real-time
+streaming. No browser speech synthesis or alternative provider is used as a substitute.
 
 ## Deployment topology
 

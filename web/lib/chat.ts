@@ -90,6 +90,17 @@ export function isRawContentBlock(content: string) {
   );
 }
 
+/** Strip markdown/formatting for speech synthesis and compact voice bubbles. */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[#>*_~|-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Defensive display normaliser.
  *

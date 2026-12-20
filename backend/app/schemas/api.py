@@ -184,6 +184,8 @@ class ChatRequest(BaseModel):
     # Regenerate the previous answer in place: the duplicate user turn is not stored and the
     # last assistant message is replaced. Default keeps the existing contract unchanged.
     regenerate: bool = False
+    # Ask for a short, speakable answer. Additive; normal text chat is unchanged.
+    voice_mode: bool = False
 
 
 class ChatResponse(BaseModel):

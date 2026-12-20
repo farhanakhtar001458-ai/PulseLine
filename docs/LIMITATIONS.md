@@ -38,8 +38,8 @@ labelled as demo data in the UI and README.
 | --- | --- | --- |
 | Gemini 2.0 Flash | `optional_not_configured` | Assistant answers from local knowledge/pricing and labels itself `grounded_kb_fallback` |
 | Gemini embeddings | `optional_not_configured` | 768d offline multilingual hashing is used and labelled `local_multilingual_hash_v2` (not a neural model) |
-| Sarvam Saaras v4 STT | `optional_not_configured` | `/voice/transcribe` → 503 when the key is absent, 502 with Sarvam's reason when it rejects the audio; clients fall back to text/browser dictation |
-| Sarvam Bulbul v4 Flash TTS | Same | `/voice/synthesize` → 503 when absent, 502 on a rejected key/speaker; web falls back to `speechSynthesis` |
+| Sarvam Saaras v4 STT | `optional_not_configured` | `/voice/transcribe` → 503 when the key is absent, 502 with Sarvam's reason when it rejects the audio; clients keep text input available (no substitute speech provider) |
+| Sarvam Bulbul v4 Flash TTS | Same | `/voice/synthesize` → 503 when absent, 502 on a rejected key/speaker; no substitute TTS provider, text stays available |
 | Google Maps Platform | Not configured | Distances use haversine from locality centroids (±1–2 km error) |
 | S3 storage | Not configured | Reports stored on local disk under `backend/storage/` |
 | FCM push | Not configured | Reminders are stored and shown in-app only |
