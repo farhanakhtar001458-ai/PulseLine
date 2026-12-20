@@ -82,7 +82,13 @@ Notes:
 Root directory: web
 Build: npm run build
 Output: .next
+Node.js: 26.x  (pinned in web/package.json engines + web/.nvmrc)
 ```
+
+Vercel has discontinued Node 20.x. If a deployment stops before install with
+`Found invalid or discontinued Node.js Version: "20.x"`, set
+**Project → Settings → General → Node.js Version** to **26.x** and redeploy. The repo pins
+`engines.node = "26.x"` and `.nvmrc = 26` so the setting is reproducible for fresh clones.
 
 Environment: `BACKEND_URL=https://<render-service>.onrender.com` (server-side rewrite target).
 Do not expose it as `NEXT_PUBLIC_*`.
