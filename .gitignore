@@ -1,0 +1,41 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local database and uploaded patient files (never commit health data)
+backend/pulseline.db
+backend/pulseline.db-shm
+backend/pulseline.db-wal
+backend/storage/
+*.sqlite3
+*.sqlite
+
+# Node / Next / Expo
+node_modules/
+web/.next/
+web/out/
+mobile/.expo/
+mobile/.expo-shared/
+mobile/dist/
+.expo/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

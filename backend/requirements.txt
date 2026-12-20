@@ -1,0 +1,41 @@
+# PulseLine API — pinned to the versions actually executed in this repository.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+SQLAlchemy==2.0.36
+pydantic==2.10.4
+pydantic-settings==2.7.0
+email-validator==2.2.0
+PyJWT==2.10.1
+bcrypt==4.2.1
+python-multipart==0.0.20
+httpx==0.28.1
+reportlab==4.2.5
+pypdf==5.1.0
+numpy==2.2.1
+scikit-learn==1.6.0
+joblib==1.6.0
+pytest==8.3.4
+
+# --- OCR: PaddleOCR PP-OCR v4 models via RapidOCR + ONNX Runtime (offline) ---
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.32.0
+pymupdf==2.3
+pillow==13.0.0
+# Keep headless last: RapidOCR pulls full opencv, which needs libGL on servers.
+# Installing headless afterwards replaces it with a GUI-free build.
+opencv-python-headless==5.1.0.95
+
+# --- ML: XGBoost for the model pipeline, scikit-learn as the baseline ---
+xgboost==3.2.0
+
+# --- RAG: LangChain + Gemini, pgvector client types ---
+langchain-core==1.9.5
+langchain-google-genai==4.6.0
+pgvector==0.5.1
+
+# --- Database: production Postgres driver; SQLite needs nothing extra ---
+psycopg[binary]==3.3.10
+
+# Development convenience: boots a disposable PostgreSQL 16 + pgvector locally.
+# Not needed in production (use Neon / RDS / Supabase instead).
+pgserver==0.1.4

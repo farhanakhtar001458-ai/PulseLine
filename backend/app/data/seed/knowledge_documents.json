@@ -1,0 +1,115 @@
+{
+  "kb_version": "2026-12-20",
+  "review_status": "editorial_seed_pending_clinical_review",
+  "review_note": "These documents were written for product navigation and patient education. They have NOT been reviewed by a licensed clinician. A clinical review is required before production launch. No document contains a diagnosis, prescription or treatment instruction.",
+  "documents": [
+    {
+      "slug": "emergency-guidance",
+      "title": "Emergency situations in Bhopal",
+      "category": "emergency",
+      "language": "en",
+      "source_url": null,
+      "source_note": "PulseLine editorial; national emergency numbers are public information. Verify local numbers before relying on them.",
+      "content": "If someone has chest pain, severe breathlessness, unconsciousness, heavy bleeding, a fit (seizure) that does not stop, sudden weakness of one side of the body, slurred speech, or a serious injury, treat it as an emergency. In India call 108 for ambulance services, or 112 for the national emergency helpline. Go to the nearest hospital emergency department. Do not wait for an online answer and do not delay care to use this app. PulseLine does not provide real-time bed availability and cannot confirm whether a hospital is currently accepting patients."
+    },
+    {
+      "slug": "mri-patient-guide",
+      "title": "MRI scans: what to expect and how to prepare",
+      "category": "diagnostics",
+      "language": "en",
+      "source_url": "https://www.rkmchrc.in/radio.php",
+      "source_note": "Preparation guidance summarised from provider pages and standard radiology practice. Follow the instructions of the centre that performs your scan.",
+      "content": "An MRI uses a strong magnetic field and radio waves; it does not use X-rays. Because of the magnet, tell the centre about any metal in your body such as a pacemaker, cochlear implant, surgical clips, or metal fragments. Remove jewellery, hairpins, watches and cards with magnetic strips. A brain MRI usually needs no fasting. A scan with contrast involves an injection and the centre will check for allergies and, for some patients, kidney function. The scan itself is painless but can be noisy and may take 20 to 45 minutes; you must stay still. If you feel anxious in closed spaces, tell the staff in advance. A radiologist interprets the images and prepares a report; PulseLine can help you understand the report but cannot diagnose you."
+    },
+    {
+      "slug": "ct-patient-guide",
+      "title": "CT scans: what to expect and how to prepare",
+      "category": "diagnostics",
+      "language": "en",
+      "source_url": "https://mribhopal.com/ct-scan-in-bhopal",
+      "source_note": "Contrast safety and prescription points are taken from the provider's published patient guidance (MRI Bhopal, retrieved 2026-12-20).",
+      "content": "A CT scan uses X-rays to build cross-sectional images and is fast, usually 5 to 10 minutes. A doctor's prescription is generally required for a CT scan in India so that the radiation is justified. For a contrast-enhanced CT, a recent kidney function test (serum creatinine) is usually required before the injection, and the centre will ask about allergies and pregnancy. You may be asked to fast for 4 to 6 hours before an abdominal or contrast scan. Tell staff if you are pregnant or think you may be. The radiation dose from modern scanners is low, but CT scans are only done when there is a clinical reason."
+    },
+    {
+      "slug": "lab-test-basics",
+      "title": "Understanding common blood tests",
+      "category": "pathology",
+      "language": "en",
+      "source_url": null,
+      "source_note": "PulseLine editorial education. Reference ranges differ between laboratories; always use the range printed on your own report.",
+      "content": "A complete blood count (CBC) reports haemoglobin, white cells and platelets. Haemoglobin carries oxygen; a low value can have many causes and needs a clinician's interpretation. HbA1c reflects average blood glucose over roughly the previous two to three months and is commonly used in diabetes care. ESR and CRP are general inflammation markers; they do not by themselves identify a disease. Thyroid profile tests (TSH, T3, T4) assess thyroid function. Vitamin D and vitamin B12 tests measure specific vitamin levels. Urine routine examination checks for protein, sugar, cells and infection markers. Every laboratory has its own reference range, and a value outside the range is not a diagnosis. Share results with a qualified doctor."
+    },
+    {
+      "slug": "choosing-provider-bhopal",
+      "title": "Choosing a diagnostic centre or hospital in Bhopal",
+      "category": "navigation",
+      "language": "en",
+      "source_url": null,
+      "source_note": "PulseLine editorial based on the published price dataset.",
+      "content": "When comparing providers, look at more than the headline price. Check whether the quoted amount includes contrast, radiologist reporting, films and follow-up. A very low advertised price can be a screening or limited protocol rather than the full scan your doctor requested. Ask: which machine and protocol will be used, who will report the study, how long the report takes, and what is excluded. Government and teaching hospitals may be much cheaper but can involve waiting; private centres are usually faster and more expensive. For anything urgent, choose the nearest facility that can treat you rather than the cheapest one."
+    },
+    {
+      "slug": "cost-dataset-explainer",
+      "title": "How PulseLine calculates an indicative cost",
+      "category": "pricing",
+      "language": "en",
+      "source_url": null,
+      "source_note": "PulseLine method note.",
+      "content": "PulseLine stores each price with its provider, branch, exact test protocol, source URL, collection date and verification status. To estimate a cost it finds records for that exact test and protocol, removes expired entries, and keeps one current price per provider. If at least three providers have an attributable price it reports the minimum, the median (expected) and the maximum, and labels the confidence. Prices from a provider's own website are weighted above third-party directory listings. If fewer than three providers publish a price, PulseLine says the data is insufficient and shows the individual prices instead of inventing a range. It never presents one provider's price as a city average."
+    },
+    {
+      "slug": "report-explainer",
+      "title": "How to read your medical report summary in PulseLine",
+      "category": "reports",
+      "language": "en",
+      "source_url": null,
+      "source_note": "PulseLine editorial.",
+      "content": "When you upload a report, PulseLine extracts the test names, values, units and printed reference ranges where it can, and explains unfamiliar terms in simple language. OCR can misread numbers, so always compare the extracted values with your original document and correct anything that looks wrong. A report summary is not a diagnosis and does not replace the doctor who ordered the test. Discuss abnormal values with a qualified clinician, and take the original report with you."
+    },
+    {
+      "slug": "specialty-navigation",
+      "title": "Which specialist should I see?",
+      "category": "navigation",
+      "language": "en",
+      "source_url": null,
+      "source_note": "PulseLine editorial mapping. It is a navigation aid, not a diagnosis.",
+      "content": "For chest pain, palpitations or breathlessness on exertion, start with General Medicine or Cardiology; severe chest pain is an emergency. For persistent headache, fits, numbness or one-sided weakness, Neurology. For joint, back or knee pain and injuries, Orthopaedics. For stomach pain, acidity, jaundice or bowel changes, General Medicine or Gastroenterology. For cough, wheeze or breathlessness, Pulmonology. For diabetes, thyroid or hormonal concerns, Endocrinology. For pregnancy, periods or pelvic symptoms, Obstetrics and Gynaecology. For children, Paediatrics. For skin, hair or nail problems, Dermatology. For ear, nose or throat symptoms, ENT. For eye or vision problems, Ophthalmology. For anxiety, low mood or sleep problems, Psychiatry. If you are unsure, General Medicine is a reasonable first step."
+    },
+    {
+      "slug": "hindi-emergency",
+      "title": "आपातकालीन स्थिति (हिंदी)",
+      "category": "emergency",
+      "language": "hi",
+      "source_url": null,
+      "source_note": "PulseLine editorial. भारत में आपातकालीन नंबर सार्वजनिक जानकारी हैं।",
+      "content": "अगर किसी को सीने में तेज़ दर्द, सांस लेने में गंभीर तकलीफ़, बेहोशी, बहुत ज़्यादा खून बहना, लगातार दौरा (मिर्गी), शरीर के एक तरफ़ अचानक कमज़ोरी, बोलने में दिक्कत या गंभीर चोट है, तो इसे आपातकाल मानें। भारत में एम्बुलेंस के लिए 108 पर और आपातकालीन हेल्पलाइन के लिए 112 पर कॉल करें। नज़दीकी अस्पताल के इमरजेंसी विभाग जाएँ। ऑनलाइन जवाब का इंतज़ार न करें। PulseLine बेड की उपलब्धता की जानकारी नहीं देता और यह नहीं बता सकता कि अस्पताल अभी मरीज़ ले रहा है या नहीं।"
+    },
+    {
+      "slug": "hindi-mri-guide",
+      "title": "MRI स्कैन: तैयारी और जानकारी (हिंदी)",
+      "category": "diagnostics",
+      "language": "hi",
+      "source_url": "https://www.rkmchrc.in/radio.php",
+      "source_note": "प्रदाता पृष्ठों और सामान्य रेडियोलॉजी अभ्यास पर आधारित।",
+      "content": "MRI में मैग्नेटिक फ़ील्ड और रेडियो तरंगें इस्तेमाल होती हैं, एक्स-रे नहीं। मैग्नेट की वजह से अगर शरीर में पेसमेकर, कॉक्लियर इम्प्लांट, सर्जिकल क्लिप या धातु का कोई टुकड़ा है तो सेंटर को पहले बताएँ। गहने, हेयरपिन और घड़ी उतार दें। सामान्य ब्रेन MRI में आमतौर पर खाली पेट ज़रूरी नहीं होता। कंट्रास्ट वाले स्कैन में इंजेक्शन लगता है और एलर्जी तथा कभी-कभी किडनी की जाँच की जाती है। स्कैन दर्द रहित होता है, लेकिन शोर हो सकता है और 20 से 45 मिनट लग सकते हैं; शांत लेटे रहें। रिपोर्ट रेडियोलॉजिस्ट बनाते हैं। PulseLine रिपोर्ट समझने में मदद कर सकता है, लेकिन निदान नहीं करता।"
+    },
+    {
+      "slug": "hindi-cost-explainer",
+      "title": "PulseLine अनुमानित खर्च कैसे निकालता है (हिंदी)",
+      "category": "pricing",
+      "language": "hi",
+      "source_url": null,
+      "source_note": "PulseLine method note.",
+      "content": "PulseLine हर कीमत के साथ प्रदाता, शाखा, सटीक टेस्ट प्रोटोकॉल, स्रोत लिंक, दिनांक और सत्यापन स्थिति सुरक्षित रखता है। अनुमान के लिए यह उसी टेस्ट और प्रोटोकॉल के रिकॉर्ड ढूँढता है, एक्सपायर रिकॉर्ड हटाता है और हर प्रदाता के लिए एक वर्तमान कीमत रखता है। अगर कम से कम तीन प्रदाताओं की कीमत उपलब्ध है, तो न्यूनतम, मध्य (अनुमानित) और अधिकतम दिखाया जाता है और भरोसे का स्तर बताया जाता है। तीन से कम प्रदाता होने पर PulseLine कहता है कि पर्याप्त सत्यापित डेटा नहीं है और केवल उपलब्ध कीमतें दिखाता है — कोई अनुमान नहीं बनाता।"
+    },
+    {
+      "slug": "hindi-report-explainer",
+      "title": "रिपोर्ट सारांश कैसे पढ़ें (हिंदी)",
+      "category": "reports",
+      "language": "hi",
+      "source_url": null,
+      "source_note": "PulseLine editorial.",
+      "content": "रिपोर्ट अपलोड करने पर PulseLine टेस्ट के नाम, मान, इकाई और छपी हुई संदर्भ सीमा निकालने की कोशिश करता है और कठिन शब्दों को आसान भाषा में समझाता है। OCR से अंक गलत पढ़े जा सकते हैं, इसलिए निकाले गए मान की मूल दस्तावेज़ से तुलना करें और गलती सुधारें। रिपोर्ट सारांश निदान नहीं है और डॉक्टर की सलाह का विकल्प नहीं है। असामान्य मान पर योग्य चिकित्सक से बात करें और मूल रिपोर्ट साथ ले जाएँ।"
+    }
+  ]
+}
