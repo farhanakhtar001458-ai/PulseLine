@@ -94,7 +94,7 @@ def reference_rates(
         filter_params["category"] = category.strip()
     where_sql = (" WHERE " + " AND ".join(conditions)) if conditions else ""
     total = db.execute(
-        sql_text("SELECT COUNT(*) FROM medical_rates" + where_sql), params
+        sql_text("SELECT COUNT(*) FROM medical_rates" + where_sql), filter_params
     ).scalar_one()
     rows = db.execute(
         sql_text(
