@@ -47,7 +47,7 @@ export default function EmergencyPage() {
              className="rounded-xl border border-alert/25 bg-alert-soft p-4 transition-colors hover:bg-alert-soft/70">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-alert">{item.label}</p>
             <p className="tabular mt-1 font-display text-3xl text-alert">{item.number}</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#5c2a1c]">{item.note}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#881337]">{item.note}</p>
           </a>
         ))}
       </div>

@@ -24,7 +24,7 @@ function CopyablePre({ children }: { children?: React.ReactNode }) {
     <div className="group/pre relative my-3">
       <pre
         ref={ref}
-        className="overflow-x-auto rounded-xl border border-line bg-[#FAF9F5] px-3.5 py-3 text-[12.5px] leading-relaxed text-ink"
+        className="overflow-x-auto rounded-xl border border-line bg-canvas px-3.5 py-3 text-[12.5px] leading-relaxed text-ink"
       >
         {children}
       </pre>
@@ -84,7 +84,7 @@ function ChatMarkdownInner({ content }: { content: string }) {
             const isBlock = Boolean(className?.includes("language-")) || String(children).includes("\n");
             if (isBlock) return <code className={className}>{children}</code>;
             return (
-              <code className="rounded-[5px] bg-[#F1EFE9] px-1.5 py-0.5 font-mono text-[0.88em] text-ink">
+              <code className="rounded-[5px] bg-line/50 px-1.5 py-0.5 font-mono text-[0.88em] text-ink">
                 {children}
               </code>
             );

@@ -110,7 +110,7 @@ export default function RegisterPage() {
 
               <label className="flex gap-2.5 rounded-lg border border-line bg-surface p-3 text-[12.5px] leading-relaxed text-muted">
                 <input type="checkbox" checked={consentAi} onChange={(event) => setConsentAi(event.target.checked)}
-                       className="mt-0.5 h-4 w-4 accent-[#0B4F4A]" />
+                       className="mt-0.5 h-4 w-4 accent-[#4F46E5]" />
                 <span>
                   Allow PulseLine to use AI features (assistant, voice, report summaries). You can withdraw this
                   any time in Privacy settings.
@@ -119,7 +119,7 @@ export default function RegisterPage() {
               <label className="flex gap-2.5 text-[12.5px] leading-relaxed text-muted">
                 <input type="checkbox" checked={consentTerms} required
                        onChange={(event) => setConsentTerms(event.target.checked)}
-                       className="mt-0.5 h-4 w-4 accent-[#0B4F4A]" />
+                       className="mt-0.5 h-4 w-4 accent-[#4F46E5]" />
                 <span>
                   I understand PulseLine provides navigation and cost information, not medical advice, and I
                   accept the terms of use and privacy notice.

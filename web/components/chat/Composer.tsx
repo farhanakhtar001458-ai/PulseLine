@@ -45,9 +45,9 @@ export default function Composer({
   }
 
   return (
-    <div className="shrink-0 border-t border-line/70 bg-canvas px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-3 md:px-6">
+    <div className="shrink-0 border-t border-line/70 bg-gradient-to-t from-white via-white to-white/70 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:px-6">
       <div className="mx-auto w-full max-w-[780px]">
-        <div className="rounded-[22px] border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,26,0.04)] transition-colors focus-within:border-ink/20">
+        <div className="rounded-[24px] border border-line bg-surface p-1.5 shadow-[0_18px_40px_-30px_rgba(30,41,99,0.45)] transition-colors focus-within:border-accent/40 focus-within:ring-4 focus-within:ring-accent/5">
           <label htmlFor="chat-composer" className="sr-only">
             Message PulseLine
           </label>
@@ -65,17 +65,17 @@ export default function Composer({
               window.setTimeout(() => ref.current?.scrollIntoView({ block: "nearest" }), 250);
             }}
             aria-label="Message PulseLine"
-            className="block max-h-[200px] min-h-[54px] w-full resize-none bg-transparent px-4 pb-1 pt-4 text-[16px] leading-6 text-ink outline-none placeholder:text-muted/70"
+            className="block max-h-[200px] min-h-[52px] w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-[16px] leading-6 text-ink outline-none placeholder:text-muted/70"
           />
 
-          <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
+          <div className="flex items-center justify-between gap-2 px-1.5 pb-1">
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={onOpenReports}
                 aria-label="Read a medical report"
                 title="Read a medical report"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink focus-ring"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted transition-colors hover:bg-canvas hover:text-ink focus-ring"
               >
                 <svg viewBox="0 0 24 24" className="h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="1.7">
                   <path d="M8.5 12.5 13 8a3 3 0 1 1 4.24 4.24l-6.36 6.36a5 5 0 0 1-7.07-7.07l6.36-6.36" strokeLinecap="round" />
@@ -89,13 +89,13 @@ export default function Composer({
                 aria-pressed={recording}
                 title={
                   voiceConfigured === false
-                    ? "Sarvam voice is not configured on this server — recording still uses the same endpoint"
+                    ? "Sarvam voice is not configured on this server"
                     : "Ask by voice (Sarvam Saaras)"
                 }
                 className={cx(
-                  "relative inline-flex h-10 items-center gap-2 rounded-full px-2.5 text-[12px] transition-colors focus-ring",
+                  "relative inline-flex h-10 items-center gap-2 rounded-xl px-2.5 text-[12px] font-semibold transition-colors focus-ring",
                   recording
-                    ? "bg-alert-soft text-alert"
+                    ? "bg-alert-soft text-alert ring-1 ring-alert/20"
                     : "text-muted hover:bg-canvas hover:text-ink"
                 )}
               >
@@ -108,13 +108,15 @@ export default function Composer({
                     <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-alert" />
                     Stop
                   </span>
-                ) : null}
+                ) : (
+                  <span className="hidden pr-1 sm:inline">Speak</span>
+                )}
               </button>
             </div>
 
             <div className="flex items-center gap-2">
               <span className="hidden text-[10.5px] text-muted sm:inline">
-                {busy ? "Generating…" : "Enter to send"}
+                {busy ? "Searching PulseLine…" : "Enter to send"}
               </span>
               <button
                 type="button"
@@ -122,14 +124,16 @@ export default function Composer({
                 disabled={!canSend}
                 aria-label={busy ? "Generating answer" : "Send message"}
                 className={cx(
-                  "inline-flex h-10 w-10 items-center justify-center rounded-full transition-all focus-ring",
-                  canSend ? "bg-ink text-white hover:bg-ink/90 active:scale-[0.97]" : "bg-line/70 text-muted"
+                  "inline-flex h-11 w-11 items-center justify-center rounded-xl transition-all focus-ring",
+                  canSend
+                    ? "bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-[0_10px_22px_-12px_rgba(79,70,229,0.9)] hover:from-indigo-500 hover:to-violet-500 active:scale-[0.97]"
+                    : "bg-line/70 text-muted"
                 )}
               >
                 {busy ? (
                   <span className="h-4 w-4 animate-spin rounded-full border-[1.7px] border-white/40 border-t-white" />
                 ) : (
-                  <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M12 19V5m0 0-6 6m6-6 6 6" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 )}
@@ -139,8 +143,8 @@ export default function Composer({
         </div>
 
         <p className="mt-2 text-center text-[10.5px] leading-relaxed text-muted">
-          PulseLine gives navigation and cost information, not diagnosis or prescriptions. In an emergency call{" "}
-          <span className="font-medium text-ink">108</span> or <span className="font-medium text-ink">112</span>.
+          Prices come from verified records, never from the model · Not diagnosis or prescriptions ·
+          Emergency <span className="font-semibold text-ink">108</span> / <span className="font-semibold text-ink">112</span>
         </p>
       </div>
     </div>

@@ -337,8 +337,8 @@ export default function ReportsPage() {
 
                 {(detail.report.status === "needs_manual_text" || detail.report.status === "file_missing") && (
                   <div className="mt-4 rounded-lg border border-gold/30 bg-gold-soft/60 p-3">
-                    <p className="text-[12px] font-medium text-[#6b5312]">Type the printed values</p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#6b5312]">
+                    <p className="text-[12px] font-medium text-[#8a4b05]">Type the printed values</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#8a4b05]">
                       One line per test, e.g. <span className="font-mono">Hemoglobin 13.4 g/dL 13.0 - 17.0</span>
                     </p>
                     <Textarea value={manualText} onChange={(event) => setManualText(event.target.value)}
