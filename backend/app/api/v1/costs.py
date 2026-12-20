@@ -105,7 +105,7 @@ def reference_rates(
             "FROM medical_rates" + where_sql +
             " ORDER BY category, procedure_name, code LIMIT :limit OFFSET :offset"
         ),
-        params,
+        {**filter_params, "limit": limit, "offset": offset},
     ).mappings().all()
     categories = db.execute(
         sql_text("SELECT category, COUNT(*) AS records FROM medical_rates "
