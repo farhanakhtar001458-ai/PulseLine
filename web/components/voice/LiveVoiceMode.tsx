@@ -299,7 +299,7 @@ export default function LiveVoiceMode({
     setInterim("");
     setNeedsTap(false);
     updatePhase("requesting");
-    await unlockAudio();
+    void unlockAudio();
     aliveRef.current = true;
     setSessionActive(true);
     await beginRecognition();

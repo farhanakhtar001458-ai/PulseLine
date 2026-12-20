@@ -479,16 +479,20 @@ export default function VoiceMode({
     try {
       const audio = audioRef.current;
       if (audio) {
-        try {
-          audio.muted = true;
-          audio.src = SILENT_WAV;
-          await audio.play();
-          audio.pause();
-          audio.currentTime = 0;
-          audio.muted = false;
-        } catch {
-          audio.muted = false;
-        }
+        // Start this inside the click instead of awaiting it: iOS keeps the user
+        // activation for getUserMedia only if we don't yield first.
+        audio.muted = true;
+        audio.src = SILENT_WAV;
+        void audio
+          .play()
+          .then(() => {
+            audio.pause();
+            audio.currentTime = 0;
+            audio.muted = false;
+          })
+          .catch(() => {
+            audio.muted = false;
+          });
       }
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
