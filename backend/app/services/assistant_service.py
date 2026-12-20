@@ -310,6 +310,9 @@ def chat(
 
 def _finalize(db: Session, conversation: AIConversation, answer: str, sources: list[dict],
               flags: list[str], engine: str, language: str) -> dict:
+    # Last line of defence: provider payloads are flattened to text before they are stored
+    # or returned, so clients never receive a serialised content block.
+    answer = gemini_service.coerce_text(answer)
     message = AIMessage(conversation_id=conversation.id, role="assistant", content=answer,
                         sources=sources, safety_flags=flags, engine=engine)
     db.add(message)
@@ -340,7 +343,8 @@ def conversation_history(db: Session, conversation_id: str, user: User) -> dict 
         "title": conversation.title,
         "language": conversation.language,
         "messages": [
-            {"id": m.id, "role": m.role, "content": m.content, "sources": m.sources,
+            {"id": m.id, "role": m.role,
+             "content": gemini_service.repair_legacy_text(m.content), "sources": m.sources,
              "safety_flags": m.safety_flags, "engine": m.engine,
              "created_at": m.created_at.isoformat() if m.created_at else None}
             for m in messages
@@ -367,7 +371,7 @@ def list_conversations(db: Session, user: User, limit: int = 40) -> dict:
         last = messages[-1] if messages else None
         preview = ""
         if last is not None:
-            preview = last.content.strip().replace("\n", " ")[:120]
+            preview = gemini_service.repair_legacy_text(last.content).strip().replace("\n", " ")[:120]
         items.append({
             "id": conversation.id,
             "title": conversation.title,
