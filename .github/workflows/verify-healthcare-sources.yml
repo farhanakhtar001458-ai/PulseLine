@@ -1,0 +1,26 @@
+name: Verify Healthcare Source Files
+
+on:
+workflow_dispatch:
+
+permissions:
+contents: read
+
+jobs:
+verify:
+runs-on: ubuntu-latest
+steps:
+- name: Download and verify sources
+shell: bash
+run: |
+set -euo pipefail
+mkdir -p data/raw
+curl -fL "https://raw.githubusercontent.com/saiuday07/hospital-accessibility/main/data/raw/hospital_directory.csv" -o data/raw/hospital_directory.csv
+curl -fL "https://raw.githubusercontent.com/adityathakareee/policy-to-patient/ui-redesign-stitch/data/rates/source/cghs_rate.pdf" -o data/raw/cghs_rate_2025.pdf
+curl -fL "https://raw.githubusercontent.com/Vybhav72954/access-gate/main/data/reference/hbp_package_rates.csv" -o data/raw/hbp_package_rates.csv
+echo "=== FILE SIZES ==="
+wc -c data/raw/*
+echo "=== SHA256 ==="
+sha256sum data/raw/*
+echo "=== FILE TYPES ==="
+file data/raw/*
