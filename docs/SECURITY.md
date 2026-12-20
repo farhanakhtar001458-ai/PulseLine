@@ -55,10 +55,12 @@ reviewed-but-unverified until the first staging deploy.
 
 ## Voice and AI data flow
 
-Audio is uploaded to **your** API, which calls Sarvam server-side. The browser never sees a
-Sarvam key. Assistant prompts include only the message plus retrieved context — no email, phone
-or user id is sent to Gemini. When a key is missing the product degrades honestly instead of
-silently calling another vendor.
+In the Sarvam fallback, audio is uploaded to **your** API, which calls Sarvam server-side. The
+browser never sees a Sarvam key. In **Live** voice mode the browser's own `SpeechRecognition`
+service produces the transcript, so that audio is handled by the browser/OS speech provider and
+is not uploaded to PulseLine for transcription; the UI says this explicitly. Assistant prompts
+include only the message plus retrieved context — no email, phone or user id is sent to Gemini.
+When a key is missing the product degrades honestly instead of silently calling another vendor.
 
 ## DPDP Act 2023 — position
 
