@@ -27,7 +27,7 @@
     },
     "plugins": ["expo-secure-store", "expo-av"],
     "extra": {
-      "apiBaseUrl": "http://10.0.2.2:8000",
+      "apiBaseUrl": "https://pulseline-api.onrender.com",
       "eas": {
         "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
       }
