@@ -141,7 +141,7 @@ def all_provider_records(
     if q and q.strip():
         conditions.append(
             "(p.name ILIKE :pattern OR s.name ILIKE :pattern OR pr.service_name_raw ILIKE :pattern "
-            "OR pr.source_name ILIKE :pattern)"
+            ")"
         )
         filter_params["pattern"] = f"%{q.strip()}%"
     if category and category.strip():
