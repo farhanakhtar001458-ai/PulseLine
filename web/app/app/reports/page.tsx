@@ -39,6 +39,8 @@ type ReportDetail = {
   } | null;
 };
 
+const MAX_REPORT_BYTES = 10 * 1024 * 1024;
+
 const flagTone: Record<string, "accent" | "alert" | "neutral"> = {
   within_range: "accent",
   above_range: "alert",
@@ -52,18 +54,20 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [language, setLanguage] = useState("en");
   const [summaryLang, setSummaryLang] = useState<"en" | "hi">("en");
   const [manualText, setManualText] = useState("");
 
   const loadReports = useCallback(async () => {
+    setListError(null);
     try {
       const data = await api<{ reports: ReportRow[] }>("/reports");
       setReports(data.reports);
       if (data.reports[0]) await openReport(data.reports[0].id);
     } catch (err) {
-      if (err instanceof ApiError) setError(err.message);
+      setListError(err instanceof ApiError ? err.message : "Could not load your reports.");
     } finally {
       setLoading(false);
     }
@@ -79,14 +83,18 @@ export default function ReportsPage() {
       const data = await api<ReportDetail>(`/reports/${id}`);
       setDetail(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not open the report");
+      setListError(err instanceof ApiError ? err.message : "Could not open the report");
     }
   }
 
   async function upload(file: File) {
-    setUploading(true);
     setError(null);
     setNotice(null);
+    if (file.size > MAX_REPORT_BYTES) {
+      setError("That file is larger than 10 MB. Please choose a smaller PDF, JPG or PNG.");
+      return;
+    }
+    setUploading(true);
     const form = new FormData();
     form.append("file", file);
     try {
@@ -176,7 +184,7 @@ export default function ReportsPage() {
               </Field>
               <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-line bg-canvas/50 px-4 py-6 text-center transition-colors hover:border-accent/40">
                 <span className="text-[12.5px] font-medium text-ink">
-                  {uploading ? "Reading…" : "Choose a PDF, JPG or PNG"}
+                  {uploading ? "Reading… scans can take up to a minute" : "Choose a PDF, JPG or PNG"}
                 </span>
                 <span className="mt-1 text-[11px] text-muted">Private storage · maximum 10 MB</span>
                 <input
@@ -198,14 +206,29 @@ export default function ReportsPage() {
 
           <Card className="p-5">
             <h2 className="text-[13px] font-medium text-ink">Your reports</h2>
+            {listError && (
+              <div className="mt-3 space-y-2">
+                <ErrorNote message={listError} />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setLoading(true);
+                    void loadReports();
+                  }}
+                >
+                  Retry
+                </Button>
+              </div>
+            )}
             {loading ? (
               <div className="mt-3 space-y-2">
                 <Skeleton className="h-10" />
                 <Skeleton className="h-10" />
               </div>
-            ) : reports.length === 0 ? (
+            ) : reports.length === 0 && !listError ? (
               <p className="mt-2 text-[12px] leading-relaxed text-muted">No reports uploaded yet.</p>
-            ) : (
+            ) : reports.length === 0 ? null : (
               <ul className="mt-2 divide-y divide-line">
                 {reports.map((report) => (
                   <li key={report.id}>
