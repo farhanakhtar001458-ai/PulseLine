@@ -1,0 +1,58 @@
+name: PulseLine Production Database Preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout production branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install only ETL runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "SQLAlchemy==2.0.36" "psycopg[binary]==3.3.10" "httpx==0.28.1" "pydantic==2.12.5" "pydantic-settings==2.7.0" "pgvector==0.5.1" "pypdf==5.1.0"
+
+      - name: Download exact source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data/raw
+          curl -fL "https://raw.githubusercontent.com/saiuday07/hospital-accessibility/main/data/raw/hospital_directory.csv" -o data/raw/hospital_directory.csv
+          curl -fL "https://raw.githubusercontent.com/adityathakareee/policy-to-patient/ui-redesign-stitch/data/rates/source/cghs_rate.pdf" -o data/raw/cghs_rate_2025.pdf
+          curl -fL "https://raw.githubusercontent.com/Vybhav72954/access-gate/main/data/reference/hbp_package_rates.csv" -o data/raw/hbp_package_rates.csv
+          sha256sum data/raw/*
+          wc -c data/raw/*
+          wc -l data/raw/*.csv
+
+      - name: Run read-only production preflight
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::GitHub Actions secret DATABASE_URL is missing. Add it in Settings > Secrets and variables > Actions. Do not paste it into chat."
+            exit 1
+          fi
+          python scripts/production_ingest.py --preflight --raw-dir data/raw --report-file production-preflight.json
+
+      - name: Upload preflight report
+        if: always() && hashFiles('production-preflight.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulseline-production-preflight
+          path: production-preflight.json
+          retention-days: 7
