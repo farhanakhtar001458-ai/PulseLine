@@ -7,10 +7,10 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-156 passed, 6 warnings in 12.91s
+161 passed, 2 skipped, 8 warnings in 9.89s
 ```
 
-Coverage by module (12 test files, 156 tests):
+Coverage by module (13 test files, 163 tests; 2 OCR tests skip when the host lacks libGL):
 
 | File | Tests | What it proves |
 | --- | ---: | --- |
@@ -26,9 +26,12 @@ Coverage by module (12 test files, 156 tests):
 | `test_chat_ui_api.py` | 5 | owner-scoped history, delete ownership 404, regenerate replaces, SSE deltas reconstruct the answer, emergency guard survives streaming |
 | `test_gemini_content.py` | 8 | Gemini content blocks flatten to text, `_finalize` never stores serialised blocks, legacy answers repaired on read |
 | `test_sarvam_voice.py` | 22 | Sarvam `saaras:v4` / `bulbul:v4-flash` request and response contracts with a fake transport (not a live sign-off) |
+| `test_ingest_healthcare_data.py` | 7 | hospital CSV normalisation, bad-coordinate handling, CGHS/PM-JAY classification, multipliers, dedupe keys, idempotent upsert, credential redaction |
 
-The warnings are Starlette's `on_event` deprecation notice and PyMuPDF's `fitz` alias notice —
-no test failures, no errors and no skips (the OCR tests run with `opencv-python-headless`).
+The warnings are Starlette's `on_event` deprecation notice and PyMuPDF's `fitz` alias notice.
+There are no failures and no errors. The two skipped tests are RapidOCR tests: this sandbox could
+not load `libGL.so.1` for the installed OpenCV build, so they are reported as skipped rather than
+counted as passes.
 
 ## 2. Web
 
@@ -208,7 +211,7 @@ following are request/response contract tests with a fake HTTP transport, not a 
 $ pytest app/tests/test_sarvam_voice.py -q
 22 passed
 $ pytest -q
-156 passed, 6 warnings in 12.91s   # current full suite
+161 passed, 2 skipped, 8 warnings in 9.89s   # current full suite
 ```
 
 Covered and passing:

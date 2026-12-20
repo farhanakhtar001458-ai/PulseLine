@@ -432,3 +432,90 @@ class Feedback(Base):
     rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="open")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Hospital(Base):
+    """All-India hospital directory row, kept separate from curated Bhopal providers.
+
+    ``providers`` powers discovery and price comparison for Bhopal and must stay curated.
+    This table is the raw-but-clean national directory: every row keeps its source, external id
+    and coordinates. No price is attached here.
+    """
+
+    __tablename__ = "hospitals"
+    __table_args__ = (
+        Index("ix_hospitals_city_state", "city", "state"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    external_id: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(240), index=True)
+    hospital_category: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    care_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    ownership: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    city: Mapped[str | None] = mapped_column(String(120), index=True, nullable=True)
+    district: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    state: Mapped[str | None] = mapped_column(String(120), index=True, nullable=True)
+    pincode: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    emergency_phone: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    website: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    geo_precision: Mapped[str] = mapped_column(String(40), default="unknown")
+    specialties: Mapped[list] = mapped_column(JSON, default=list)
+    facilities: Mapped[list] = mapped_column(JSON, default=list)
+    accreditation: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    beds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    established_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_name: Mapped[str] = mapped_column(String(160), index=True)
+    source_url: Mapped[str] = mapped_column(Text)
+    source_retrieved_at: Mapped[str] = mapped_column(String(10))
+    verification_status: Mapped[str] = mapped_column(String(50), default="official_directory")
+    raw_payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,
+                                                 onupdate=utcnow)
+
+
+class MedicalRate(Base):
+    """Normalised CGHS / PM-JAY / provider-published medical rate.
+
+    ``base_amount`` is the published schedule amount (CGHS: NABH semi-private Tier I; PM-JAY:
+    national package amount). ``amount`` is the Bhopal default: Tier Y, NABH, semi-private,
+    with the official multipliers recorded separately. Cache entries hold the other combinations.
+    Every row is indicative and keeps its source URL.
+    """
+
+    __tablename__ = "medical_rates"
+    __table_args__ = (
+        UniqueConstraint("source_name", "code", "procedure_name", name="uq_medical_rate_source_code_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=_uuid)
+    source_name: Mapped[str] = mapped_column(String(160), index=True)
+    source_url: Mapped[str] = mapped_column(Text)
+    code: Mapped[str] = mapped_column(String(60))
+    procedure_name: Mapped[str] = mapped_column(String(500))
+    category: Mapped[str] = mapped_column(String(30), index=True)
+    specialty: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    base_amount: Mapped[float] = mapped_column(Float)
+    amount: Mapped[float] = mapped_column(Float)
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
+    unit: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    city_tier: Mapped[str] = mapped_column(String(1), default="Y")
+    accreditation: Mapped[str] = mapped_column(String(30), default="nabh")
+    ward: Mapped[str] = mapped_column(String(20), default="semi_private")
+    tier_multiplier: Mapped[float] = mapped_column(Float, default=0.90)
+    accreditation_multiplier: Mapped[float] = mapped_column(Float, default=1.0)
+    ward_multiplier: Mapped[float] = mapped_column(Float, default=1.0)
+    multiplier_policy: Mapped[str] = mapped_column(String(80), default="cghs_2025_reference")
+    source_amounts: Mapped[dict] = mapped_column(JSON, default=dict)
+    inclusions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_indicative: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,
+                                                 onupdate=utcnow)

@@ -1,0 +1,246 @@
+{
+  "generated_at": "2026-12-20T15:08:01.332722+00:00",
+  "storage": {
+    "backend": "SQLAlchemy SQLite",
+    "database": "sqlite:////tmp/pulse_ingest.db",
+    "existing_tables": [
+      "pricing_records",
+      "pricing_sources",
+      "providers",
+      "services"
+    ],
+    "ingestion_tables": [
+      "hospitals",
+      "medical_rates"
+    ],
+    "database_rows": {
+      "hospitals": 30292,
+      "medical_rates": 3478
+    }
+  },
+  "cache": {
+    "status": "not_configured",
+    "reason": "REDIS_URL is not set; no cache keys written."
+  },
+  "hospitals": {
+    "total": 30292,
+    "bhopal": 165,
+    "states": 36,
+    "with_coordinates": 10849,
+    "by_source": {
+      "AIKosh National Hospital Directory (geo-coded)": 30273,
+      "PulseLine curated Bhopal seed": 19
+    },
+    "backup": "data/processed/hospitals.jsonl.gz",
+    "backup_sha256": "7c8b80e0a23d99b840f108ebe354a12cd913a7c57d6d52e82615476387034e6b"
+  },
+  "rates": {
+    "total": 3478,
+    "by_category": {
+      "consultation": 5,
+      "lab_test": 505,
+      "surgery": 2673,
+      "imaging_scan": 282,
+      "room_rent": 13
+    },
+    "by_source": {
+      "CGHS Revised Rates (effective 13 Oct 2025, 2,584 procedures)": 2003,
+      "PM-JAY HBP 2022 Master (1,949 packages)": 1401,
+      "Bhopal provider published price lists": 74
+    },
+    "bhopal_default": 3399,
+    "all_indicative": true,
+    "backup": "data/processed/medical_rates.jsonl.gz",
+    "backup_sha256": "cd6f0a231b20d8b645ed4f6ef61a65c8581620f9f160359729a9c060cf752777"
+  },
+  "sources": [
+    {
+      "key": "aikosh_hospitals",
+      "name": "AIKosh National Hospital Directory (geo-coded)",
+      "url": "https://aikosh.indiaai.gov.in/home/datasets/details/national_hospital_directory_with_geo_code_and_additional_parameters_updated_till_last_month.html",
+      "status": "local",
+      "detail": "Using hospital_directory.csv; no network call.",
+      "path": "data/raw/hospital_directory.csv",
+      "retrieved_via": "local",
+      "sha256": "1136ffe3f85a2d16d455dc8d6ed8587d5868edf4eb11174237420584a8942f97"
+    },
+    {
+      "key": "dataful_hmis",
+      "name": "Dataful HMIS Public Health Facilities",
+      "url": "https://dataful.in/datasets/24760/",
+      "status": "skipped_not_ingestible",
+      "detail": "Publishes 46,498 district-level facility COUNTS, not individual facility names/coordinates. No hospital row can be created without inventing one.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "kaggle_hospitals",
+      "name": "Kaggle Hospitals in India",
+      "url": "https://www.kaggle.com/datasets/fringewidth/hospitals-in-india",
+      "status": "skipped_login",
+      "detail": "Kaggle login/CAPTCHA. Download manually into data/raw/kaggle_hospitals.csv. Manual action: download to /home/user/PulseLine/data/raw/kaggle_hospitals.csv.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "kaggle_readmission",
+      "name": "Kaggle India Hospital Readmission Dataset 2015–2024",
+      "url": "https://www.kaggle.com/datasets/digutlaranjithkumar/india-hospital-readmission-dataset-20152024",
+      "status": "skipped_login",
+      "detail": "Synthetic billing calibrated to tiers/PM-JAY, not an official rate schedule. Never ingest synthetic prices as verified rates. Manual action: download to /home/user/PulseLine/data/raw/kaggle_readmission.csv.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "abdm_hfr",
+      "name": "ABDM HFR API documentation (schema/nearby reference)",
+      "url": "https://docs.abdm.gov.in/docs/hiecm/v3/registries/nhpr/hfr",
+      "status": "skipped_reference_only",
+      "detail": "API schema/reference only. Authenticated HFR access is required for records; no bulk file is published here.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "cghs_master",
+      "name": "CGHS Revised Rates (effective 13 Oct 2025, 2,584 procedures)",
+      "url": "https://delhijalboard.delhi.gov.in/sites/default/files/Jalboard/universal-tab/new_cghs_rates_applicable.pdf",
+      "status": "local",
+      "detail": "Using cghs_rate_2025.pdf; no network call.",
+      "path": "data/raw/cghs_rate_2025.pdf",
+      "retrieved_via": "local",
+      "sha256": "7ced56e4a0c970e4d108e3df4f239c006abc714fdd536dfe8a53ca6bfc933b14"
+    },
+    {
+      "key": "cghs_lookup",
+      "name": "CGHS Rates Quick-Lookup Portal",
+      "url": "https://cghshospitals.com/rates",
+      "status": "skipped_reference_only",
+      "detail": "HTML lookup for the same 2,584 procedures; duplicate of the master PDF, no downloadable dataset.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "cghs_radiology",
+      "name": "CGHS Radiology & Imaging Rates",
+      "url": "https://medicaldialogues.in/pdf_upload/cghs-rates-radiology-212281.pdf",
+      "status": "skipped_no_local",
+      "detail": "Missing /home/user/PulseLine/data/raw/cghs_radiology_2023.pdf; run without --skip-download or place it manually.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "cghs_bhopal",
+      "name": "CGHS Bhopal Rate List (2024, updated 01 Feb 2024)",
+      "url": "https://www.spab.ac.in/pdf/2025/CGHS_Rates2024Bhopal.pdf",
+      "status": "skipped_no_local",
+      "detail": "Missing /home/user/PulseLine/data/raw/cghs_bhopal_2024.pdf; run without --skip-download or place it manually.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "pmjay_hbp2022",
+      "name": "PM-JAY HBP 2022 Master (1,949 packages)",
+      "url": "https://www.bestworstinsurance.com/in/documents/pmjay-package-list-hbp-2022",
+      "status": "local",
+      "detail": "Using hbp_package_rates.csv; no network call.",
+      "path": "data/raw/hbp_package_rates.csv",
+      "retrieved_via": "local",
+      "sha256": "05c8f44e8599133ca751239655a50bf0061901f3f65519f8fde6212ee90fd399"
+    }
+  ],
+  "skipped": [
+    {
+      "key": "dataful_hmis",
+      "name": "Dataful HMIS Public Health Facilities",
+      "url": "https://dataful.in/datasets/24760/",
+      "status": "skipped_not_ingestible",
+      "detail": "Publishes 46,498 district-level facility COUNTS, not individual facility names/coordinates. No hospital row can be created without inventing one.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "kaggle_hospitals",
+      "name": "Kaggle Hospitals in India",
+      "url": "https://www.kaggle.com/datasets/fringewidth/hospitals-in-india",
+      "status": "skipped_login",
+      "detail": "Kaggle login/CAPTCHA. Download manually into data/raw/kaggle_hospitals.csv. Manual action: download to /home/user/PulseLine/data/raw/kaggle_hospitals.csv.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "kaggle_readmission",
+      "name": "Kaggle India Hospital Readmission Dataset 2015–2024",
+      "url": "https://www.kaggle.com/datasets/digutlaranjithkumar/india-hospital-readmission-dataset-20152024",
+      "status": "skipped_login",
+      "detail": "Synthetic billing calibrated to tiers/PM-JAY, not an official rate schedule. Never ingest synthetic prices as verified rates. Manual action: download to /home/user/PulseLine/data/raw/kaggle_readmission.csv.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "abdm_hfr",
+      "name": "ABDM HFR API documentation (schema/nearby reference)",
+      "url": "https://docs.abdm.gov.in/docs/hiecm/v3/registries/nhpr/hfr",
+      "status": "skipped_reference_only",
+      "detail": "API schema/reference only. Authenticated HFR access is required for records; no bulk file is published here.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "cghs_lookup",
+      "name": "CGHS Rates Quick-Lookup Portal",
+      "url": "https://cghshospitals.com/rates",
+      "status": "skipped_reference_only",
+      "detail": "HTML lookup for the same 2,584 procedures; duplicate of the master PDF, no downloadable dataset.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "cghs_radiology",
+      "name": "CGHS Radiology & Imaging Rates",
+      "url": "https://medicaldialogues.in/pdf_upload/cghs-rates-radiology-212281.pdf",
+      "status": "skipped_no_local",
+      "detail": "Missing /home/user/PulseLine/data/raw/cghs_radiology_2023.pdf; run without --skip-download or place it manually.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    },
+    {
+      "key": "cghs_bhopal",
+      "name": "CGHS Bhopal Rate List (2024, updated 01 Feb 2024)",
+      "url": "https://www.spab.ac.in/pdf/2025/CGHS_Rates2024Bhopal.pdf",
+      "status": "skipped_no_local",
+      "detail": "Missing /home/user/PulseLine/data/raw/cghs_bhopal_2024.pdf; run without --skip-download or place it manually.",
+      "path": null,
+      "retrieved_via": null,
+      "sha256": null
+    }
+  ],
+  "invalid": {
+    "hospitals.missing_name": 0,
+    "hospitals.bad_coordinates_kept": 19430,
+    "hospitals.duplicate_external_id": 0,
+    "rates.cghs.no_rates": 0,
+    "rates.cghs.bad_name": 0,
+    "rates.cghs.duplicate": 0,
+    "rates.pmjay.missing_name": 0,
+    "rates.pmjay.missing_amount": 201,
+    "rates.pmjay.duplicate": 0,
+    "rates.provider_seed.missing_price": 0,
+    "rates.provider_seed.duplicate": 0,
+    "rates.duplicate_key": 0
+  },
+  "processed_dir": "data/processed",
+  "manifest_path": "data/processed/manifest.json"
+}
