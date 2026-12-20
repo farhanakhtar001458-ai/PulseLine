@@ -24,6 +24,25 @@ import {
   type ConversationSummary,
 } from "@/lib/chat";
 
+function voiceErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.status === 503) {
+      return "Sarvam voice is not configured on this server (SARVAM_API_KEY is missing).";
+    }
+    if (err.status === 502) {
+      return err.message;
+    }
+    if (err.status === 413) {
+      return "That recording is too large (max 8 MB). Try a shorter clip.";
+    }
+    if (err.status === 429) {
+      return "Too many voice requests. Wait a moment and try again.";
+    }
+    return err.message || fallback;
+  }
+  return "Could not reach the voice server. Check your connection and try again.";
+}
+
 type UiMessage = {
   key: string;
   id?: string;
@@ -156,6 +175,7 @@ export default function AssistantPage() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const nearBottomRef = useRef(true);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const autoStopRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -446,14 +466,10 @@ export default function AssistantPage() {
         await audio.play();
         return;
       } catch (err) {
-        setVoiceNote(
-          err instanceof ApiError && err.status === 503
-            ? "Sarvam TTS is not configured on this server — using browser speech as a fallback."
-            : "Sarvam playback failed — using browser speech as a fallback."
-        );
+        setVoiceNote(`${voiceErrorMessage(err, "Sarvam playback failed.")} Using browser speech instead.`);
       }
     } else {
-      setVoiceNote("Sarvam TTS is not configured on this server — using browser speech as a fallback.");
+      setVoiceNote("Sarvam TTS is not configured on this server — using browser speech instead.");
     }
 
     if (typeof window === "undefined" || !window.speechSynthesis) return;
@@ -466,12 +482,14 @@ export default function AssistantPage() {
   }
 
   async function toggleVoice() {
-    setVoiceNote(null);
     if (recording) {
+      if (autoStopRef.current) clearTimeout(autoStopRef.current);
+      autoStopRef.current = null;
       recorderRef.current?.stop();
       setRecording(false);
       return;
     }
+    setVoiceNote(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setVoiceNote("This browser cannot capture audio. Please type your question.");
       return;
@@ -484,14 +502,22 @@ export default function AssistantPage() {
         if (event.data.size) chunksRef.current.push(event.data);
       };
       recorder.onstop = async () => {
+        if (autoStopRef.current) clearTimeout(autoStopRef.current);
+        autoStopRef.current = null;
         stream.getTracks().forEach((track) => track.stop());
         setRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        const extension = blob.type.includes("mp4")
+          ? "m4a"
+          : blob.type.includes("ogg")
+          ? "ogg"
+          : "webm";
         const form = new FormData();
-        form.append("file", blob, "voice.webm");
+        form.append("file", blob, `voice.${extension}`);
         try {
           const result = await api<{ transcript: string }>("/voice/transcribe", { method: "POST", body: form });
           if (result.transcript) {
+            setVoiceNote(null);
             setInput(result.transcript);
             await send(result.transcript);
             setInput("");
@@ -499,16 +525,18 @@ export default function AssistantPage() {
             setVoiceNote("Nothing was recognised. Please try again or type.");
           }
         } catch (err) {
-          setVoiceNote(
-            err instanceof ApiError && err.status === 503
-              ? "Sarvam STT is not configured on this server. Please type your question."
-              : "Voice transcription failed. Please type your question."
-          );
+          setVoiceNote(`${voiceErrorMessage(err, "Voice transcription failed.")} Please type your question.`);
         }
       };
       recorder.start();
       recorderRef.current = recorder;
       setRecording(true);
+      if (autoStopRef.current) clearTimeout(autoStopRef.current);
+      // Sarvam's synchronous STT accepts at most 30 seconds per request.
+      autoStopRef.current = window.setTimeout(() => {
+        setVoiceNote("Recording stopped at the 30-second Sarvam limit.");
+        if (recorder.state === "recording") recorder.stop();
+      }, 30_000);
     } catch {
       setVoiceNote("Microphone permission was declined. You can still type.");
       setRecording(false);

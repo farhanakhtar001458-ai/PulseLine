@@ -75,14 +75,28 @@ change was required — the existing `ai_conversations` / `ai_messages` tables a
 
 ### Voice
 
-- `POST /voice/transcribe` — multipart `file`, requires AI consent. 503 when Sarvam is absent.
-- `POST /voice/synthesize` — `{text, language}` → base64 audio. 503 when absent.
-- `GET /voice/status` — public capability probe used by both clients.
+- `POST /voice/transcribe` — multipart `file` (WAV, MP3, M4A/MP4, AAC, FLAC, OGG/Opus, AIFF, AMR,
+  WMA or WebM; max 30 seconds and 8 MB), optional `?language=hi|en|hinglish|…`. Returns
+  `{transcript, language_code, model, request_id, mime_type}`.
+- `POST /voice/synthesize` — `{text, language}` → `{audio_base64, mime_type: "audio/wav", model,
+  speaker, language_code, request_id}`.
+- `GET /voice/status` — public capability probe used by both clients. Includes `missing_env` (names
+  only) and the STT/TTS limits; it never exposes a key.
 - `GET /voice/unavailable` — explains the fallback in words when Sarvam is absent.
 
-The web chat keeps Sarvam as the primary path for both directions: `/voice/transcribe` (multipart
-`file`, same 8 MB cap) feeds the composer, and `/voice/synthesize` plays answers. Browser speech is
-only used after a 503, and the UI says so on screen.
+Status codes: `503 provider_unavailable` means `SARVAM_API_KEY` is missing or Sarvam is unreachable;
+`502 provider_error` means Sarvam was reached but rejected the request (bad key → 403, bad
+speaker/audio → 400, rate limit → 429). The 502 message contains Sarvam's own reason, never the key.
+
+The web chat keeps Sarvam as the primary path for both directions: `/voice/transcribe` feeds the
+composer, and `/voice/synthesize` plays answers. Recording stops automatically at 30 seconds because
+the synchronous Saaras endpoint rejects longer clips. Browser speech is only used after a voice
+failure, and the UI says so on screen.
+
+TTS constants: model `bulbul:v4-flash`, `language_code` (the REST field), 22,050 Hz WAV. Speakers are
+v4 persona IDs chosen per language: `simran_hi_conversation` (Hindi), `simran_en_customer` (English),
+`simran_enhi_customer` (Hinglish). v3 names such as `meera` are rejected with HTTP 400. Override the
+voice with `SARVAM_TTS_SPEAKER`, but the speaker must belong to the selected model.
 
 ### Plans and money
 

@@ -26,6 +26,10 @@ services:
         value: gemini-2.0-flash
       - key: SARVAM_API_KEY
         sync: false
+      - key: SARVAM_STT_MODEL
+        value: saaras:v4
+      - key: SARVAM_TTS_MODEL
+        value: bulbul:v4-flash
       - key: GOOGLE_MAPS_API_KEY
         sync: false
       - key: STORAGE_BUCKET

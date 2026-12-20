@@ -30,6 +30,8 @@ export default function AssistantScreen({ onBack }: { onBack: () => void }) {
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView | null>(null);
+  const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishingRef = useRef(false);
 
   async function send(text?: string) {
     const content = (text ?? input).trim();
@@ -50,37 +52,58 @@ export default function AssistantScreen({ onBack }: { onBack: () => void }) {
     }
   }
 
-  async function toggleRecording() {
-    if (recording) {
-      setBusy(true);
-      await recording.stopAndUnloadAsync();
-      const uri = recording.getURI();
-      setRecording(null);
-      if (!uri) {
-        setBusy(false);
+  async function finishRecording(active: Audio.Recording) {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
+    if (autoStopRef.current) {
+      clearTimeout(autoStopRef.current);
+      autoStopRef.current = null;
+    }
+    setBusy(true);
+    try {
+      await active.stopAndUnloadAsync();
+    } catch {
+      // Already stopped by the 30-second timer.
+    }
+    setRecording(null);
+    const uri = active.getURI();
+    if (!uri) {
+      finishingRef.current = false;
+      setBusy(false);
+      return;
+    }
+    try {
+      const tokens = await loadTokens();
+      const form = new FormData();
+      form.append("file", { uri, name: "voice.m4a", type: "audio/m4a" } as unknown as Blob);
+      const response = await fetch(`${API_BASE}/api/v1/voice/transcribe`, {
+        method: "POST",
+        headers: tokens ? { Authorization: `Bearer ${tokens.access_token}` } : undefined,
+        body: form,
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        const detail = typeof data?.error?.message === "string" ? data.error.message : null;
+        setNotice(
+          response.status === 503
+            ? "Sarvam voice is not configured on this server (SARVAM_API_KEY is missing). Please type your question."
+            : detail || `Voice server error (${response.status}). Please type your question.`
+        );
         return;
       }
-      try {
-        const tokens = await loadTokens();
-        const form = new FormData();
-        form.append("file", { uri, name: "voice.m4a", type: "audio/m4a" } as unknown as Blob);
-        const response = await fetch(`${API_BASE}/api/v1/voice/transcribe`, {
-          method: "POST",
-          headers: tokens ? { Authorization: `Bearer ${tokens.access_token}` } : undefined,
-          body: form,
-        });
-        if (response.status === 503) {
-          setNotice("Sarvam voice is not configured on this server. Please type your question.");
-        } else {
-          const data = await response.json();
-          if (data.transcript) await send(data.transcript);
-          else setNotice("Nothing was recognised. Try again or type.");
-        }
-      } catch {
-        setNotice("Voice upload failed. Please type your question.");
-      } finally {
-        setBusy(false);
-      }
+      if (data?.transcript) await send(data.transcript);
+      else setNotice("Nothing was recognised. Try again or type.");
+    } catch {
+      setNotice("Voice upload failed. Check your connection and type your question.");
+    } finally {
+      finishingRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function toggleRecording() {
+    if (recording) {
+      await finishRecording(recording);
       return;
     }
 
@@ -93,7 +116,12 @@ export default function AssistantScreen({ onBack }: { onBack: () => void }) {
       await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
       const { recording: active } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
       setRecording(active);
-      setNotice("Recording… tap Voice again to send.");
+      setNotice("Recording… tap Voice again to send (max 30 seconds).");
+      // Sarvam's synchronous STT endpoint accepts at most 30 seconds per clip.
+      autoStopRef.current = setTimeout(() => {
+        setNotice("30-second limit reached — sending the clip.");
+        void finishRecording(active);
+      }, 30_000);
     } catch {
       setNotice("Could not start recording on this device.");
     }

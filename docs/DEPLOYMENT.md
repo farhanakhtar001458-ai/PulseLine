@@ -57,6 +57,10 @@ WEB_ORIGIN=https://<your-vercel-domain>
 GEMINI_API_KEY=…
 GEMINI_MODEL=gemini-2.0-flash
 SARVAM_API_KEY=…
+SARVAM_STT_MODEL=saaras:v4
+SARVAM_TTS_MODEL=bulbul:v4-flash
+# Optional; must be valid for the TTS model (v4-flash uses persona IDs).
+SARVAM_TTS_SPEAKER=
 GOOGLE_MAPS_API_KEY=…
 STORAGE_BUCKET=…
 STORAGE_ENDPOINT=…
@@ -71,6 +75,11 @@ Notes:
 
 - `GEMINI_API_KEY`, `SARVAM_API_KEY`, `GOOGLE_MAPS_API_KEY` are optional; each feature degrades
   with an explicit status instead of crashing. Do not fake them.
+- Voice: the backend logs `Sarvam voice disabled: missing environment variable(s) SARVAM_API_KEY`
+  at startup and `/api/v1/voice/status` returns `configured: false`, `missing_env:
+  ["SARVAM_API_KEY"]`. Set the key on the Render service (not Vercel) and redeploy. Keep
+  `SARVAM_STT_MODEL=saaras:v4` and `SARVAM_TTS_MODEL=bulbul:v4-flash`; leave
+  `SARVAM_TTS_SPEAKER` empty unless you have checked the persona ID against the model.
 - Secrets are server-side only. The web app receives none of them; the mobile app receives none
   of them.
 - Rate limiting is in-process. With more than one Render instance, front the API with Redis or

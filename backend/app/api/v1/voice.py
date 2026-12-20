@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi import APIRouter, File, Query, UploadFile
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.core.errors import AppError
 from app.schemas.api import SynthesizeRequest
@@ -24,7 +25,20 @@ async def transcribe(file: UploadFile = File(...), language: str | None = Query(
         raise AppError("Audio file is too large (max 8 MB)")
     if not data:
         raise AppError("Empty audio payload")
-    result = sarvam_service.transcribe(data, file.filename or "audio.webm", language=language)
+    declared = (file.content_type or "").split(";")[0].strip().lower()
+    if declared and not declared.startswith("audio/") and declared not in sarvam_service.SUPPORTED_AUDIO_MIME:
+        raise AppError(
+            f"Unsupported audio type '{declared}'. Send WAV, MP3, M4A/MP4, AAC, FLAC, "
+            "OGG/Opus, AIFF, AMR, WMA or WebM."
+        )
+    # The Sarvam client is synchronous; never block the event loop for a 30 s upload.
+    result = await run_in_threadpool(
+        sarvam_service.transcribe,
+        data,
+        file.filename or "audio.webm",
+        language=language,
+        content_type=file.content_type,
+    )
     return {**result, "note": "Transcription produced by Sarvam Saaras. Text fallback is always available."}
 
 

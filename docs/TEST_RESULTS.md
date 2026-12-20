@@ -196,6 +196,34 @@ baseline_median:   MAE 1704.47 · R² 0.239
 xgboost_benchmark: MAE  965.07 · RMSE 2058.44 · R² 0.4021   (used_for_predictions: false)
 ```
 
+## 5c. Voice (Sarvam Saaras v4 / Bulbul v4 Flash) — contract tests
+
+The live Sarvam API was **not** called from this environment (no `SARVAM_API_KEY`), so the
+following are request/response contract tests with a fake HTTP transport, not a production sign-off.
+
+```
+$ pytest app/tests/test_sarvam_voice.py -q
+22 passed
+$ pytest -q
+127 passed, 6 warnings in 12.12s
+```
+
+Covered and passing:
+
+- STT multipart: `model=saaras:v4`, optional `language_code`, real MIME (`audio/webm`, mobile
+  `audio/m4a` → `audio/mp4`, extension inference), Hinglish → `mode=codemix`, Odia → `or-IN`.
+- STT success parsing, empty transcript → 502, HTTP 400/403 → 502 with Sarvam's message, no key leak.
+- TTS payload: `language_code` (not the ignored `target_language_code`), `bulbul:v4-flash`,
+  persona speaker per language (`simran_hi_conversation`, `simran_en_customer`,
+  `simran_enhi_customer`), 2,500-character cap, WAV 22,050 Hz; v3 model → `meera`; env override.
+- TTS base64 decoding, empty `audios` → 502, 403/429 messages, missing key → 503 with no upstream call.
+- Routes: `/voice/status` names `SARVAM_API_KEY` only, `/voice/synthesize` and `/voice/transcribe`
+  map upstream 400 to `502 provider_error`, non-audio upload → 400.
+
+Not exercised here: a real microphone recording, real Sarvam audio in Hindi/English/Hinglish, audio
+playback in Chrome on Android, and Render's live logs. The browser flow displays the backend message
+on 502 and falls back to browser speech only after a failure; recording auto-stops at 30 seconds.
+
 ## 6. Not tested (and why)
 
 | Claim | Status |
@@ -203,7 +231,7 @@ xgboost_benchmark: MAE  965.07 · RMSE 2058.44 · R² 0.4021   (used_for_predict
 | Gemini RAG with a live key | No key in this environment — fallback path tested; LangChain import verified |
 | Gemini embeddings with a live key | Same; offline 768d fallback executed and named in responses |
 | PostGIS geometry queries | Extension unavailable in the local PostgreSQL build |
-| Sarvam STT/TTS with a live key | Same; 503 path and client fallback tested |
+| Sarvam STT/TTS with a live key | No key here; 22 mocked contract tests pass, live audio not exercised |
 | Google Maps distances | Not configured; haversine path tested |
 | PostgreSQL / pgvector / RLS | PostgreSQL 16.2 + pgvector executed end to end; RLS policies still reviewed-only |
 | Tesseract OCR | Not installed; RapidOCR is the engine that ran |
