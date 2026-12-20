@@ -95,6 +95,58 @@ export type Provider = {
   directions_url: string;
 };
 
+export type DirectoryHospital = {
+  id: string;
+  external_id: string;
+  name: string;
+  hospital_category: string | null;
+  care_type: string | null;
+  ownership: string | null;
+  address: string | null;
+  city: string | null;
+  district: string | null;
+  state: string | null;
+  pincode: string | null;
+  phone: string | null;
+  emergency_phone: string | null;
+  website: string | null;
+  lat: number | null;
+  lon: number | null;
+  geo_precision: string;
+  specialties: string[];
+  facilities: string[];
+  accreditation: string | null;
+  beds: number | null;
+  source_name: string;
+  source_url: string;
+  verification_status: string;
+  directions_url: string;
+};
+
+export type DirectorySearch = {
+  results: DirectoryHospital[];
+  count: number;
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+  filters: { q: string | null; city: string | null; state: string | null };
+  note: string;
+};
+
+export type DirectoryCity = {
+  city: string;
+  state: string | null;
+  hospitals: number;
+};
+
+export type DirectoryCities = {
+  cities: DirectoryCity[];
+  total_cities: number;
+  total_hospitals: number;
+  note: string;
+};
+
 export type ChatReply = {
   conversation_id: string;
   message_id: string;

@@ -139,7 +139,37 @@ Medical rates ingested: 3,478
 The database was opened again after a second run: still 30,292 hospitals and 3,478 rates, i.e. the
 upsert is idempotent.
 
-## 7. Honest limitations
+## 7. Searching the ingested data
+
+The ingested rows are exposed through two public read endpoints on the existing API:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/v1/hospitals/search?q=&city=&state=&limit=&offset=` | Paginated search over `hospitals`; `q` matches name, city, district, state and pincode. Limit 1–50. |
+| `GET /api/v1/hospitals/search/cities?q=&limit=` | City/district labels with row counts, plus `total_cities` and `total_hospitals` for the directory header. |
+
+The web app has a **Hospital directory** page at `/app/directory`. It debounces the search box,
+shows up to 20 rows per page, links every row to its `source_url`, and labels the data as an
+unverified directory listing rather than a price or quality claim. The Bhopal-specific
+**Find care** page still uses the curated `providers` table (prices, localities, directions);
+the national directory is deliberately kept separate.
+
+Verified against a scratch SQLite database loaded from `data/processed/` (30,292 hospitals,
+703 city/district labels, 36 states/UTs):
+
+```
+q=Bhopal       → 168 rows (165 have city exactly "Bhopal"; the rest match district/name)
+city=Indore    → 244 rows
+q=462001       → 45 rows
+q=Mumbai       → 1,317 rows
+```
+
+If `/app/directory` returns no rows while the header says 0 listings, the ingestion command has
+not been run against that database yet. `init_db()` creates the empty `hospitals` table on
+startup, but it does not import data; run `scripts/ingest_healthcare_data.py` with the production
+`DATABASE_URL`.
+
+## 8. Honest limitations
 
 - **Not all 2,584 CGHS procedures:** the publicly reachable PDF contains the Tier-I table with
   1,998 rows plus Annexure-III charges. The remaining procedures/Tier-II/III tables are not in

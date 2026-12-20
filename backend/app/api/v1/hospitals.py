@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from urllib.parse import quote_plus
+
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.errors import NotFound
-from app.models import PricingRecord, Provider, Service
+from app.models import Hospital, PricingRecord, Provider, Service
 from app.services import maps_service, recommendation_service
 from app.services.pricing_service import record_to_dict, effective_price
 
@@ -65,6 +67,128 @@ def list_providers(
         "count": len(providers),
         "note": ("Directory entries marked 'research_target_no_verified_source' have no verified address "
                  "or price yet and are shown so the gap is visible rather than hidden."),
+    }
+
+
+def _hospital_payload(hospital: Hospital) -> dict:
+    """One national-directory row, with provenance kept visible to the client."""
+    if hospital.lat is not None and hospital.lon is not None:
+        directions = f"https://www.google.com/maps/dir/?api=1&destination={hospital.lat},{hospital.lon}"
+    else:
+        query = " ".join(filter(None, [hospital.name, hospital.city, hospital.state]))
+        directions = f"https://www.google.com/maps/search/?api=1&query={quote_plus(query)}"
+    return {
+        "id": hospital.id,
+        "external_id": hospital.external_id,
+        "name": hospital.name,
+        "hospital_category": hospital.hospital_category,
+        "care_type": hospital.care_type,
+        "ownership": hospital.ownership,
+        "address": hospital.address,
+        "city": hospital.city,
+        "district": hospital.district,
+        "state": hospital.state,
+        "pincode": hospital.pincode,
+        "phone": hospital.phone,
+        "emergency_phone": hospital.emergency_phone,
+        "website": hospital.website,
+        "lat": hospital.lat,
+        "lon": hospital.lon,
+        "geo_precision": hospital.geo_precision,
+        "specialties": hospital.specialties or [],
+        "facilities": hospital.facilities or [],
+        "accreditation": hospital.accreditation,
+        "beds": hospital.beds,
+        "source_name": hospital.source_name,
+        "source_url": hospital.source_url,
+        "verification_status": hospital.verification_status,
+        "directions_url": directions,
+    }
+
+
+@router.get("/search")
+def search_directory(
+    q: str | None = Query(default=None, max_length=80),
+    city: str | None = Query(default=None, max_length=80),
+    state: str | None = Query(default=None, max_length=80),
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0, le=100000),
+    db: Session = Depends(get_db),
+):
+    """Search the ingested all-India hospital directory, not just curated Bhopal providers.
+
+    ``q`` matches name, city, district, state and pincode. ``city``/``state`` are exact
+    case-insensitive filters for the chips shown in the web directory. Results are paginated
+    because the national directory has ~30k rows and the API must stay light.
+    """
+    conditions = []
+    term = (q or "").strip()
+    if term:
+        pattern = f"%{term}%"
+        conditions.append(or_(
+            Hospital.name.ilike(pattern),
+            Hospital.city.ilike(pattern),
+            Hospital.district.ilike(pattern),
+            Hospital.state.ilike(pattern),
+            Hospital.pincode.ilike(pattern),
+        ))
+    if city and city.strip():
+        conditions.append(func.lower(Hospital.city) == city.strip().lower())
+    if state and state.strip():
+        conditions.append(func.lower(Hospital.state) == state.strip().lower())
+
+    total = db.scalar(select(func.count()).select_from(Hospital).where(*conditions)) or 0
+    rows = db.scalars(
+        select(Hospital).where(*conditions)
+        .order_by(Hospital.name.asc(), Hospital.id.asc())
+        .offset(offset).limit(limit)
+    ).all()
+    return {
+        "results": [_hospital_payload(row) for row in rows],
+        "count": len(rows),
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + len(rows) < total,
+        "filters": {"q": term or None, "city": city or None, "state": state or None},
+        "note": ("National hospital directory (AIKosh/NIHFW as published). A listing here is not a "
+                 "price quote, quality ranking or availability check. Coordinates and contact "
+                 "details are reproduced from the source and may be incomplete or misplaced."),
+    }
+
+
+@router.get("/search/cities")
+def search_cities(
+    q: str | None = Query(default=None, max_length=80),
+    limit: int = Query(default=24, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """City/district labels and row counts for the directory search chips."""
+    conditions = [Hospital.city.is_not(None), Hospital.city != ""]
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        conditions.append(or_(Hospital.city.ilike(pattern), Hospital.state.ilike(pattern)))
+    rows = db.execute(
+        select(Hospital.city, Hospital.state, func.count().label("hospitals"))
+        .where(*conditions)
+        .group_by(Hospital.city, Hospital.state)
+        .order_by(func.count().desc(), Hospital.city.asc())
+        .limit(limit)
+    ).all()
+    total_cities = db.scalar(
+        select(func.count(func.distinct(Hospital.city))).where(Hospital.city.is_not(None))
+    ) or 0
+    total_hospitals = db.scalar(select(func.count()).select_from(Hospital)) or 0
+    return {
+        "cities": [
+            {"city": row.city, "state": row.state, "hospitals": row.hospitals}
+            for row in rows
+        ],
+        "total_cities": total_cities,
+        "total_hospitals": total_hospitals,
+        "note": ("City labels are reproduced from the source; some are district names "
+                 "(for example 'Bengaluru Urban'). Counts are directory rows, not verified "
+                 "operational facilities."),
     }
 
 

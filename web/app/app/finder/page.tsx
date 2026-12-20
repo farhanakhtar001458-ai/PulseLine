@@ -8,6 +8,7 @@ import {
   DataNote,
   ErrorNote,
   Field,
+  LinkButton,
   SectionHeading,
   Select,
   Skeleton,
@@ -86,6 +87,7 @@ export default function FinderPage() {
         eyebrow="Find care"
         title="Diagnostic centres and hospitals in Bhopal"
         description="Distances use approximate locality centroids until each facility is surveyed. Listing status tells you whether we hold published prices, a directory entry, or nothing yet."
+        action={<LinkButton href="/app/directory" variant="secondary">Search all India</LinkButton>}
       />
 
       <Card className="p-5">

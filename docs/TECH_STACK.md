@@ -8,7 +8,7 @@ exists and reports `not_configured`; it never fakes a result.
 | --- | --- | --- | --- |
 | Web | Next.js + TypeScript | `web/` — app router, 16 routes, Tailwind | `next build` ✓, `tsc --noEmit` ✓, 13 pages HTTP 200 |
 | Mobile | React Native + Expo | `mobile/` — Expo SDK 52, 6 screens, secure token storage | `tsc --noEmit` ✓ (no APK: no Android SDK) |
-| Backend | Python + FastAPI | `backend/app` — 15 routers, 88 JSON routes | 92 pytest tests ✓ |
+| Backend | Python + FastAPI | `backend/app` — 15 routers, 90 JSON routes | 167 pytest tests (165 pass, 2 OCR skips) ✓ |
 | Main AI | Gemini API | `gemini_service` (direct REST) + `langchain_google_genai` | No key → `grounded_kb_fallback` labelled |
 | RAG | LangChain / LlamaIndex | LangChain Core 1.9 + `langchain-google-genai`; retrieval through the vector store | LangChain import + chain path shipped; no key → fallback |
 | Embeddings | Multilingual embedding model | Gemini `text-embedding-004` (768d) when keyed; offline multilingual n-gram hashing (768d) otherwise | Fallback ✓; `/health` names the provider honestly |
