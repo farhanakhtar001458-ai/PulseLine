@@ -42,9 +42,11 @@ def get_db() -> Iterator[Session]:
 
 
 def init_db() -> None:
-    """Create tables for first-run local development.
+    """Create missing tables for first-run development and tests.
 
-    Production deployments use Alembic migrations (see infra/migrations). Nothing in
+    This is schema bootstrapping, not a migration system: there is no Alembic setup in
+    this repository yet, and `create_all` does not alter existing columns. Add Alembic
+    (or another migration tool) before the first production schema change. Nothing in
     this application ever drops an existing table.
     """
     from app import models  # noqa: F401  (register mappers)

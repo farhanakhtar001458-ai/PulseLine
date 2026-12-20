@@ -1,7 +1,8 @@
 # Known limitations and unverified-data report
 
 _Last updated 2026-12-20. This document is deliberately blunt: it lists what does not work,
-what is unverified, and what must not be claimed._
+what is unverified, and what must not be claimed. The complete gap ledger — including missing
+product flows and operations — is [`GAPS.md`](./GAPS.md)._
 
 ## 1. Data that is unverified or absent
 

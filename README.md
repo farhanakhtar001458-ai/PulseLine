@@ -12,6 +12,7 @@ when the data isn't there.
 > but not exercised without keys. PostGIS is provided as SQL but unavailable in the local
 > PostgreSQL build. Read [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) before judging any claim.
 > No price here is synthetic; the demo *plan history* is labelled demo data.
+> Every unfinished item is listed in [`docs/GAPS.md`](docs/GAPS.md).
 
 ---
 
