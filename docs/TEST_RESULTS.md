@@ -7,10 +7,10 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-165 passed, 2 skipped, 8 warnings in 11.89s
+178 passed, 2 skipped, 8 warnings in 8.81s
 ```
 
-Coverage by module (14 test files, 167 tests; 2 OCR tests skip when the host lacks libGL):
+Coverage by module (15 test files, 180 tests; 2 OCR tests skip when the host lacks libGL):
 
 | File | Tests | What it proves |
 | --- | ---: | --- |
@@ -26,8 +26,9 @@ Coverage by module (14 test files, 167 tests; 2 OCR tests skip when the host lac
 | `test_chat_ui_api.py` | 5 | owner-scoped history, delete ownership 404, regenerate replaces, SSE deltas reconstruct the answer, emergency guard survives streaming |
 | `test_gemini_content.py` | 8 | Gemini content blocks flatten to text, `_finalize` never stores serialised blocks, legacy answers repaired on read |
 | `test_sarvam_voice.py` | 22 | Sarvam `saaras:v4` / `bulbul:v4-flash` request and response contracts with a fake transport (not a live sign-off) |
-| `test_ingest_healthcare_data.py` | 7 | hospital CSV normalisation, bad-coordinate handling, CGHS/PM-JAY classification, multipliers, dedupe keys, idempotent upsert, credential redaction |
+| `test_ingest_healthcare_data.py` | 8 | hospital CSV normalisation, bad-coordinate handling, CGHS/PM-JAY classification, multipliers, dedupe keys, idempotent upsert, credential redaction |
 | `test_hospital_directory_search.py` | 4 | all-India search by city/name/pincode, pagination, city counts, static route not shadowed by `/{provider_id}` |
+| `test_production_ingest_workflow.py` | 12 | production guard refuses non-Neon/non-TLS URLs, selects psycopg, never reveals host/password, detects partial raw input, requires timezone-aware backup time, rejects valued/verified API rows |
 
 The warnings are Starlette's `on_event` deprecation notice and PyMuPDF's `fitz` alias notice.
 There are no failures and no errors. The two skipped tests are RapidOCR tests: this sandbox could
@@ -212,7 +213,7 @@ following are request/response contract tests with a fake HTTP transport, not a 
 $ pytest app/tests/test_sarvam_voice.py -q
 22 passed
 $ pytest -q
-165 passed, 2 skipped, 8 warnings in 11.89s   # current full suite
+178 passed, 2 skipped, 8 warnings in 8.81s   # current full suite
 ```
 
 Covered and passing:

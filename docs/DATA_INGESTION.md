@@ -117,6 +117,24 @@ hospitals total, Bhopal count, states, coordinate coverage, rates per category, 
 `is_indicative` status, skipped URLs with manual action, invalid/missing price counts, backups and
 manifest path.
 
+### Production runs
+
+Do not point the bare command above at production. Use the guard-railed wrapper, which refuses
+non-Neon/non-TLS URLs, requires a verified Neon branch/PITR snapshot reference, requires the exact
+three input hashes, holds an advisory lock and verifies curated-table hashes before and after:
+
+```bash
+python scripts/production_ingest.py --preflight --raw-dir data/raw
+python scripts/production_ingest.py --execute \
+  --expected-fingerprint sha256:<from preflight> \
+  --backup-kind neon_branch --backup-ref br-<id> \
+  --backup-verified-at 2026-12-20T18:00:00Z \
+  --raw-dir data/raw --processed-dir data/processed-prod-2026-12-20
+```
+
+The wrapper never prints the database URL, password or exception text. See
+`docs/PRODUCTION_DEPLOYMENT_REPORT.md` for the exact production blocker and the full runbook.
+
 ## 6. Results of the 2026-12-20 run
 
 ```
@@ -150,7 +168,9 @@ The ingested rows are exposed through two public read endpoints on the existing 
 
 The web app has a **Hospital directory** page at `/app/directory`. It debounces the search box,
 shows up to 20 rows per page, links every row to its `source_url`, and labels the data as an
-unverified directory listing rather than a price or quality claim. The Bhopal-specific
+unverified directory listing rather than a price or quality claim. The API adds
+`is_verified: false` and `verification_label: "Unverified directory listing"` to every row, and the
+response has no price, rating, doctor or availability fields. The Bhopal-specific
 **Find care** page still uses the curated `providers` table (prices, localities, directions);
 the national directory is deliberately kept separate.
 

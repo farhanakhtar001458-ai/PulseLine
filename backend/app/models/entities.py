@@ -473,7 +473,7 @@ class Hospital(Base):
     source_name: Mapped[str] = mapped_column(String(160), index=True)
     source_url: Mapped[str] = mapped_column(Text)
     source_retrieved_at: Mapped[str] = mapped_column(String(10))
-    verification_status: Mapped[str] = mapped_column(String(50), default="official_directory")
+    verification_status: Mapped[str] = mapped_column(String(50), default="unverified_directory")
     raw_payload: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,

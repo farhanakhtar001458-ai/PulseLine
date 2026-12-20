@@ -34,9 +34,10 @@ function HospitalCard({ hospital }: { hospital: DirectoryHospital }) {
               .join(" · ") || "Hospital directory listing"}
           </p>
         </div>
-        <Badge tone={hospital.accreditation ? "accent" : "neutral"}>
-          {hospital.accreditation || "Directory listing"}
-        </Badge>
+        <div className="flex flex-wrap justify-end gap-1.5">
+          <Badge tone="neutral" dot>Unverified listing</Badge>
+          {hospital.accreditation && <Badge tone="accent">{hospital.accreditation}</Badge>}
+        </div>
       </div>
 
       <p className="mt-3 text-[12px] leading-relaxed text-muted">

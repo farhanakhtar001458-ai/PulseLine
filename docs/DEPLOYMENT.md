@@ -37,6 +37,25 @@ curl -s $API/api/v1/health | jq '.checks.vector_store'
 # {"status":"ok","backend":"pgvector","detail":"12/12 documents embedded · 768 dims"}
 ```
 
+### 1a. All-India hospital directory (production)
+
+Do not run the healthcare ETL directly against production. The reviewed wrapper
+`scripts/production_ingest.py` requires a Neon TLS URL, a verified branch/PITR snapshot reference,
+the exact three source-file hashes, and proves that curated tables did not change:
+
+```bash
+python scripts/production_ingest.py --preflight --raw-dir data/raw
+python scripts/production_ingest.py --execute \
+  --expected-fingerprint sha256:<from preflight> \
+  --backup-kind neon_branch --backup-ref br-<id> \
+  --backup-verified-at <ISO-8601-with-timezone> \
+  --raw-dir data/raw --processed-dir data/processed-prod-<date>
+```
+
+It is read-only until `--execute`, has no skip-backup flag, and treats a failed live-API unverified
+label check as a failed deployment. The current production status and blocker are recorded in
+`docs/PRODUCTION_DEPLOYMENT_REPORT.md`.
+
 ## 2. API (Render)
 
 `infra/render.yaml` defines a Python web service:

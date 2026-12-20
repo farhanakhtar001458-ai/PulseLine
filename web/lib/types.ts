@@ -120,6 +120,8 @@ export type DirectoryHospital = {
   source_name: string;
   source_url: string;
   verification_status: string;
+  is_verified: boolean;
+  verification_label: string;
   directions_url: string;
 };
 

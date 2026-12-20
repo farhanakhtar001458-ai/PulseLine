@@ -61,6 +61,10 @@ def test_search_matches_city_across_india_and_keeps_provenance(client, directory
     assert body["count"] == 3
     assert {row["city"] for row in body["results"]} == {"Bhopal"}
     assert all(row["source_url"] == "https://example.test/directory" for row in body["results"])
+    assert all(row["is_verified"] is False for row in body["results"])
+    assert all(row["verification_label"] == "Unverified directory listing" for row in body["results"])
+    forbidden = {"price", "amount", "rating", "quality_score", "doctors", "availability"}
+    assert forbidden.isdisjoint(body["results"][0])
     assert body["results"][0]["directions_url"].startswith("https://www.google.com/maps/")
 
 

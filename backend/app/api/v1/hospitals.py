@@ -102,6 +102,8 @@ def _hospital_payload(hospital: Hospital) -> dict:
         "source_name": hospital.source_name,
         "source_url": hospital.source_url,
         "verification_status": hospital.verification_status,
+        "is_verified": False,
+        "verification_label": "Unverified directory listing",
         "directions_url": directions,
     }
 
