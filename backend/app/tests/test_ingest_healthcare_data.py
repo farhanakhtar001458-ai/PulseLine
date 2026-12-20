@@ -132,7 +132,8 @@ def test_pmjay_csv_skips_blank_amounts_and_keeps_codes(tmp_path):
     assert len(rows) == 1
     assert rows[0]["code"] == "SE020A"
     assert rows[0]["base_amount"] == 10000
-    assert rows[0]["amount"] == 9000
+    assert rows[0]["amount"] == 10000  # PM-JAY national package is retained without CGHS multipliers
+    assert rows[0]["city_tier"] == "N"
     assert rows[0]["notes"].startswith("PM-JAY HBP 2022")
     assert invalid["missing_amount"] == 1
 
