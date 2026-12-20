@@ -461,7 +461,8 @@ def build_rate(*, source_name: str, source_url: str, code: str, procedure_name: 
 # ----------------------------------------------------------------------------- parsers
 def parse_hospital_csv(path: Path, source: Source, retrieved_at: str = TODAY) -> tuple[list[dict], dict]:
     rows: list[dict] = []
-    invalid = {"missing_name": 0, "bad_coordinates_kept": 0, "duplicate_external_id": 0}
+    invalid = {"missing_name": 0, "bad_coordinates_kept": 0, "duplicate_external_id": 0,
+               "implausible_beds": 0, "implausible_established_year": 0}
     seen: set[str] = set()
     with path.open("r", encoding="utf-8-sig", errors="replace", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -493,6 +494,14 @@ def parse_hospital_csv(path: Path, source: Source, retrieved_at: str = TODAY) ->
             pincode = pincode_match.group() if pincode_match else None
             beds = as_int(raw.get("Total_Num_Beds"))
             year = as_int(raw.get("Establised_Year"))
+            # PostgreSQL INTEGER is 32-bit. The source contains at least one absurd
+            # Total_Num_Beds value; keep the row but do not invent a usable bed count.
+            if beds is not None and not (0 < beds <= 100_000):
+                invalid["implausible_beds"] += 1
+                beds = None
+            if year is not None and not (1800 < year < 2100):
+                invalid["implausible_established_year"] += 1
+                year = None
             rows.append({
                 "id": uuid.uuid4().hex,
                 "external_id": external_id,
@@ -516,8 +525,8 @@ def parse_hospital_csv(path: Path, source: Source, retrieved_at: str = TODAY) ->
                 "specialties": list_from_text(raw.get("Specialties")),
                 "facilities": list_from_text(raw.get("Facilities")),
                 "accreditation": clean_text(raw.get("Accreditation"), 160),
-                "beds": beds if beds and beds > 0 else None,
-                "established_year": year if year and 1800 < year < 2100 else None,
+                "beds": beds,
+                "established_year": year,
                 "source_name": source.name,
                 "source_url": source.url,
                 "source_retrieved_at": retrieved_at,

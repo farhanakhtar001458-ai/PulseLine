@@ -83,6 +83,34 @@ def test_hospital_csv_normalises_real_columns_and_keeps_bad_coordinate_row(tmp_p
     assert invalid["bad_coordinates_kept"] == 1
 
 
+def test_hospital_csv_nullifies_out_of_range_integer_fields(tmp_path):
+    """A huge bed count must not crash PostgreSQL INTEGER insertion or become a fake value."""
+    path = tmp_path / "hospital_directory.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=[
+            "Sr_No", "Location_Coordinates", "Hospital_Name", "State", "District",
+            "Total_Num_Beds", "Establised_Year",
+        ])
+        writer.writeheader()
+        writer.writerow({"Sr_No": "1", "Location_Coordinates": "23.27, 77.39",
+                         "Hospital_Name": "Beds Overflow Hospital", "State": "Madhya Pradesh",
+                         "District": "Bhopal", "Total_Num_Beds": "99999999999",
+                         "Establised_Year": "999999"})
+        writer.writerow({"Sr_No": "2", "Location_Coordinates": "23.27, 77.39",
+                         "Hospital_Name": "Plausible Hospital", "State": "Madhya Pradesh",
+                         "District": "Bhopal", "Total_Num_Beds": "50",
+                         "Establised_Year": "1999"})
+
+    rows, invalid = etl.parse_hospital_csv(path, etl.SOURCES[0])
+    assert len(rows) == 2
+    assert rows[0]["beds"] is None
+    assert rows[0]["established_year"] is None
+    assert invalid["implausible_beds"] == 1
+    assert invalid["implausible_established_year"] == 1
+    assert rows[1]["beds"] == 50
+    assert rows[1]["established_year"] == 1999
+
+
 def test_pmjay_csv_skips_blank_amounts_and_keeps_codes(tmp_path):
     path = tmp_path / "hbp.csv"
     with path.open("w", newline="", encoding="utf-8") as handle:

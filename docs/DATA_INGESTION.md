@@ -117,6 +117,24 @@ hospitals total, Bhopal count, states, coordinate coverage, rates per category, 
 `is_indicative` status, skipped URLs with manual action, invalid/missing price counts, backups and
 manifest path.
 
+### Production runs
+
+Do not point the bare command above at production. Use the guard-railed wrapper, which refuses
+non-Neon/non-TLS URLs, requires a verified Neon branch/PITR snapshot reference, requires the exact
+three input hashes, holds an advisory lock and verifies curated-table hashes before and after:
+
+```bash
+python scripts/production_ingest.py --preflight --raw-dir data/raw
+python scripts/production_ingest.py --execute \
+  --expected-fingerprint sha256:<from preflight> \
+  --backup-kind neon_branch --backup-ref br-<id> \
+  --backup-verified-at 2026-12-20T18:00:00Z \
+  --raw-dir data/raw --processed-dir data/processed-prod-2026-12-20
+```
+
+The wrapper never prints the database URL, password or exception text. See
+`docs/PRODUCTION_DEPLOYMENT_REPORT.md` for the exact production blocker and the full runbook.
+
 ## 6. Results of the 2026-12-20 run
 
 ```
