@@ -141,12 +141,12 @@ export default function ProviderPricesPage() {
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <Badge tone="neutral">{item.service_category}</Badge>
-                <Badge tone={item.verification_status.includes("verified") ? "accent" : "gold"}>{item.verification_status.replaceAll("_", " ")}</Badge>
-                <Badge tone="neutral">{item.source_type.replaceAll("_", " ")}</Badge>
+                <Badge tone={(item.verification_status.startsWith("verified") || item.verification_status === "provider_published_indicative") ? "accent" : "gold"}>{item.verification_status.replace(/_/g, " ")}</Badge>
+                <Badge tone="neutral">{item.source_type.replace(/_/g, " ")}</Badge>
               </div>
               {item.notes && <p className="mt-3 text-[11.5px] leading-relaxed text-muted">{item.notes}</p>}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-                <p className="text-[10.5px] text-muted">Last verified: {item.last_verified_at || "Not recorded"} · Nature: {item.price_nature.replaceAll("_", " ")}</p>
+                <p className="text-[10.5px] text-muted">Last verified: {item.last_verified_at || "Not recorded"} · Nature: {item.price_nature.replace(/_/g, " ")}</p>
                 <a href={item.source_url} target="_blank" rel="noreferrer" className="text-[11.5px] text-accent hover:underline">Open source ↗</a>
               </div>
             </Card>
