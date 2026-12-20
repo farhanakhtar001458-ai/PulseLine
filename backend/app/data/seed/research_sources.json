@@ -1,0 +1,104 @@
+{
+  "dataset_version": "bhopal-2026-12-20",
+  "sources": [
+    {
+      "id": "src-choice-mri",
+      "publisher": "Choice Pathlab",
+      "title": "Diagnostic Services & Price List — MRI Scan (85 tests)",
+      "url": "https://choicepathlab.com/services.html?svc=MRI+Scan",
+      "source_type": "official_website",
+      "retrieved_at": "2026-12-20",
+      "notes": "Shows a struck-through 'market price' and the Choice Pathlab price (self-described ~40% below market)."
+    },
+    {
+      "id": "src-choice-ct",
+      "publisher": "Choice Pathlab",
+      "title": "Diagnostic Services & Price List — CT Scan (126 tests)",
+      "url": "https://choicepathlab.com/services.html?svc=CT+Scan",
+      "source_type": "official_website",
+      "retrieved_at": "2026-12-20",
+      "notes": "Partial list captured (first ~100 rows) during the research pass."
+    },
+    {
+      "id": "src-choice-usg",
+      "publisher": "Choice Pathlab",
+      "title": "Diagnostic Services & Price List — Sonography / USG (46 tests)",
+      "url": "https://choicepathlab.com/services.html?svc=Sonography",
+      "source_type": "official_website",
+      "retrieved_at": "2026-12-20",
+      "notes": "Complete 46-row list captured."
+    },
+    {
+      "id": "src-choice-path",
+      "publisher": "Choice Pathlab",
+      "title": "Diagnostic Services & Price List — Other Blood Tests (632 tests)",
+      "url": "https://choicepathlab.com/services.html?svc=Other+Blood+Tests",
+      "source_type": "official_website",
+      "retrieved_at": "2026-12-20",
+      "notes": "All four content chunks captured during the research pass; only commonly used tests are imported."
+    },
+    {
+      "id": "src-mribhopal-ct",
+      "publisher": "MRI Bhopal Diagnostic Centre",
+      "title": "CT Scan in Bhopal — Transparent Pricing (provider-labelled 'Estimated Price')",
+      "url": "https://mribhopal.com/ct-scan-in-bhopal",
+      "source_type": "official_website",
+      "retrieved_at": "2026-12-20",
+      "notes": "Provider explicitly labels these figures 'Estimated Price'; treated as indicative, not a quotation."
+    },
+    {
+      "id": "src-mribhopal-services",
+      "publisher": "MRI Bhopal Diagnostic Centre",
+      "title": "Diagnostic Services — modality starting prices",
+      "url": "https://mribhopal.com/services",
+      "source_type": "official_website",
+      "retrieved_at": "2026-12-20",
+      "notes": "'STARTS' prices are not protocol-specific and are therefore NOT used for test-level estimates."
+    },
+    {
+      "id": "src-medifee-mediscan",
+      "publisher": "Medifee (third-party directory)",
+      "title": "Mediscan Centre — Bhopal rates",
+      "url": "https://www.medifee.com/dc/13701-mediscan-centre/",
+      "source_type": "third_party_directory",
+      "retrieved_at": "2026-12-20",
+      "notes": "Directory lists a small set of rates. Not confirmed by the provider; treated as unverified."
+    },
+    {
+      "id": "src-medifee-sanket",
+      "publisher": "Medifee (third-party directory)",
+      "title": "Sanket MRI Centre — Bhopal rates",
+      "url": "https://www.medifee.com/dc/13697-sanket-mri-centre/",
+      "source_type": "third_party_directory",
+      "retrieved_at": "2026-12-20",
+      "notes": "Directory listing; not confirmed by the provider."
+    },
+    {
+      "id": "src-medifee-venus",
+      "publisher": "Medifee (third-party directory)",
+      "title": "Venus MRI & MDCT Centre — Bhopal rates",
+      "url": "https://www.medifee.com/dc/13699-venus-mri-mdct-centre/",
+      "source_type": "third_party_directory",
+      "retrieved_at": "2026-12-20",
+      "notes": "Directory listing; not confirmed by the provider."
+    },
+    {
+      "id": "src-rkmchrc-radio",
+      "publisher": "R.K. Hospital and Research Centre",
+      "title": "Department of Radio-Diagnosis (no price table published)",
+      "url": "https://www.rkmchrc.in/radio.php",
+      "source_type": "official_website",
+      "retrieved_at": "2026-12-20",
+      "notes": "Re-checked on 2026-12-20: describes modalities and facilities but publishes no rates. No price rows inserted."
+    },
+    {
+      "id": "src-rkmchrc-path",
+      "publisher": "R.K. Hospital and Research Centre",
+      "title": "Department of Pathology (no price table published)",
+      "url": "https://www.rkmchrc.in/pathology.php",
+      "source_type": "official_website",
+      "retrieved_at": "2026-12-20",
+      "notes": "Re-checked on 2026-12-20: no rates published. No price rows inserted."
+    }
+  ]
+}

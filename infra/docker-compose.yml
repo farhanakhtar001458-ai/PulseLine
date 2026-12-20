@@ -1,0 +1,35 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: pulseline
+      POSTGRES_PASSWORD: pulseline_dev_only
+      POSTGRES_DB: pulseline
+    ports: ["5432:5432"]
+    volumes:
+      - pulseline_pg:/var/lib/postgresql/data
+      - ./db/postgres_init.sql:/docker-entrypoint-initdb.d/10-pulseline.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulseline"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # This image includes pgvector. PostGIS is skipped gracefully by the init SQL;
+    # build a custom image from postgis/postgis with pgvector if you need geometry.
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    environment:
+      ENVIRONMENT: development
+      SECRET_KEY: change-me-in-dev-only
+      DATABASE_URL: postgresql+psycopg://pulseline:pulseline_dev_only@db:5432/pulseline
+      WEB_ORIGIN: http://localhost:3000
+    ports: ["8000:8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pulseline_pg:

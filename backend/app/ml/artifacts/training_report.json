@@ -1,0 +1,15 @@
+{
+  "status": "insufficient_data",
+  "samples": 74,
+  "metrics": {
+    "baseline_median": {
+      "mae": 1704.47,
+      "rmse": 2322.37,
+      "r2": 0.239,
+      "n_test": 19
+    }
+  },
+  "dataset_version": "bhopal-2026-12-20-n74",
+  "model_version": "20261220.1004",
+  "min_samples_required": 300
+}

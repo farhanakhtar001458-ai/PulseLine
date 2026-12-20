@@ -1,0 +1,101 @@
+# PulseLine — architecture
+
+PulseLine is a healthcare navigation product for Bhopal, Madhya Pradesh. It answers three
+questions honestly: **who treats this**, **what does it cost here**, and **what should I do
+next** — without inventing prices, doctors or medical advice.
+
+```
+┌──────────────────────────┐        ┌──────────────────────────┐
+│  Next.js 14 web (web/)   │        │  Expo / React Native     │
+│  app router, TS, Tailwind│        │  Android-first (mobile/) │
+└───────────┬──────────────┘        └───────────┬──────────────┘
+            │  /api/v1/* proxied (no CORS)      │  API_BASE + Bearer
+            └───────────────┬───────────────────┘
+                            ▼
+              ┌─────────────────────────────┐
+              │  FastAPI (backend/app)      │
+              │  JWT auth · RBAC · audit    │
+              │  rate limit · sec headers   │
+              └───────┬───────────┬─────────┘
+                      │           │
+        ┌─────────────▼──┐   ┌────▼──────────────────────────┐
+        │ PostgreSQL     │   │ External services (server-only│
+        │ + PostGIS      │   │ keys, all optional)           │
+        │ + pgvector     │   │ Gemini · Sarvam · Google Maps │
+        │ (SQLite in dev)│   │ S3 storage · FCM              │
+        └────────────────┘   └───────────────────────────────┘
+```
+
+## Layers
+
+| Layer | Path | Responsibility |
+| --- | --- | --- |
+| API | `backend/app/api/v1/` | 15 routers, request validation, RBAC dependencies |
+| Domain services | `backend/app/services/` | Pricing, RAG, Gemini, Sarvam, Maps, OCR, recommendations, plans, exports |
+| ML | `backend/app/ml/` | Feature building, sklearn/catboost training, honest status reporting |
+| Data model | `backend/app/models/entities.py` | 20 ORM tables incl. provenance + audit |
+| Seeds | `backend/app/data/seed/*.json` | Attributed research rows, catalogue, knowledge base |
+| Web | `web/` | Patient + admin UI, server component on the landing page |
+| Mobile | `mobile/` | Estimator, assistant, planner, emergency |
+
+## The honesty core
+
+`services/pricing_service.py` is the single place allowed to produce a price range:
+
+1. Candidate records must be `effective` (not expired, not rejected, not duplicate timestamps).
+2. A range requires **≥ 3 distinct providers** with fresh, comparable records.
+3. Third-party-majority data can never be labelled `high` confidence.
+4. Zero official sources ⇒ `low` confidence, always.
+5. Identical prices across providers from the same third-party page are called out as
+   "identical values do not make this a verified market rate".
+6. Otherwise the response is `insufficient_verified_data` with the reason — not a number.
+
+The ML model is never allowed to replace that. `predict_cost` returns
+`engine: pricing_engine_statistical` and only adds an ML band when the model registry says
+`trained` (≥ 300 samples). With 74 attributable records it reports `insufficient_data`.
+
+## Assistant flow
+
+```
+message → scope gate → emergency keyword check (108/112, stop)
+        → pricing intent?  → pricing engine → grounded answer with ₹ + source URLs
+        → knowledge intent?→ pgvector/SQLite cosine retrieval → Gemini if configured
+        → otherwise        → honest "no verified information"
+```
+
+Every reply carries `engine`, `safety_flags` and `sources`. When `GEMINI_API_KEY` is absent the
+reply is explicitly labelled `grounded_kb_fallback` + `llm_not_configured`; it never pretends a
+model was consulted.
+
+## Voice
+
+`POST /voice/transcribe` accepts audio server-side and calls Sarvam Saaras v4. Missing key ⇒
+HTTP 503 with a machine-readable reason; clients fall back to browser dictation / text.
+`POST /voice/synthesize` calls Bulbul v4 Flash and returns base64 audio. No Sarvam credential is
+ever sent to a browser or bundled in the mobile app.
+
+## Deployment topology
+
+- **Web** → Vercel (`web/vercel.json`); rewrites `/api/v1/*` to the API origin.
+- **API** → Render (`infra/render.yaml`) running uvicorn, autoscaled off by default.
+- **DB** → Neon Postgres with `postgis` and `vector` extensions (`infra/db/postgres_init.sql`).
+- **Objects** → S3-compatible bucket for reports; download links are short-lived signed tokens.
+- **Mobile** → Expo EAS build (`infra/eas.json`).
+
+The repository ships with a SQLite dev database so the whole product runs with zero external
+accounts; switching to Postgres is a `DATABASE_URL` change plus the init SQL.
+
+## Environment matrix
+
+| Variable | Required | Effect when absent |
+| --- | --- | --- |
+| `SECRET_KEY` | yes (prod) | dev fallback key, warning logged |
+| `DATABASE_URL` | no | SQLite `backend/pulseline.db` |
+| `GEMINI_API_KEY` | no | RAG uses local retrieval; labelled fallback |
+| `SARVAM_API_KEY` | no | voice endpoints return 503 |
+| `GOOGLE_MAPS_API_KEY` | no | haversine from locality centroids |
+| `STORAGE_*` | no | local `backend/storage/` |
+| `FCM_*` | no | reminders stored in-app only |
+
+`GET /health` reports the real state of each dependency (`ok`, `degraded`,
+`optional_not_configured`). It is not a green light for services that are switched off.

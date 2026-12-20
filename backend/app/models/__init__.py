@@ -1,0 +1,33 @@
+from app.models.entities import (  # noqa: F401
+    AIConversation,
+    AIMessage,
+    Appointment,
+    AuditLog,
+    ConsentRecord,
+    CostPrediction,
+    Feedback,
+    HealthcarePlan,
+    HealthcarePlanItem,
+    HealthProfile,
+    KnowledgeDocument,
+    MedicalReport,
+    ModelVersion,
+    Notification,
+    PriceQuote,
+    PriceVerification,
+    PricingRecord,
+    PricingSource,
+    Provider,
+    ReportExtraction,
+    Service,
+    User,
+    UserExpense,
+)
+
+__all__ = [
+    "AIConversation", "AIMessage", "Appointment", "AuditLog", "ConsentRecord",
+    "CostPrediction", "Feedback", "HealthcarePlan", "HealthcarePlanItem", "HealthProfile",
+    "KnowledgeDocument", "MedicalReport", "ModelVersion", "Notification", "PriceQuote",
+    "PriceVerification", "PricingRecord", "PricingSource", "Provider", "ReportExtraction",
+    "Service", "User", "UserExpense",
+]

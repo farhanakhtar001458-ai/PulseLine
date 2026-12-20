@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "PulseLine",
+    "slug": "pulseline",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "pulseline",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": false,
+    "splash": {
+      "backgroundColor": "#F6F5F1",
+      "resizeMode": "contain"
+    },
+    "android": {
+      "package": "in.pulseline.app",
+      "versionCode": 1,
+      "permissions": ["RECORD_AUDIO", "INTERNET", "POST_NOTIFICATIONS"],
+      "adaptiveIcon": {
+        "backgroundColor": "#0B4F4A"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "in.pulseline.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "PulseLine uses the microphone only when you tap the voice button, to transcribe your question on your own server."
+      }
+    },
+    "plugins": ["expo-secure-store", "expo-av"],
+    "extra": {
+      "apiBaseUrl": "http://10.0.2.2:8000",
+      "eas": {
+        "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
+      }
+    }
+  }
+}

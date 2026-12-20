@@ -1,0 +1,346 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  DataNote,
+  EmptyState,
+  ErrorNote,
+  Field,
+  SectionHeading,
+  Select,
+  Skeleton,
+  Textarea,
+  cx,
+  dateShort,
+} from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+
+type ReportRow = { id: string; filename: string; status: string; created_at: string; ocr_engine: string | null };
+type Value = {
+  test: string;
+  value: number;
+  unit: string;
+  reference_low: number | null;
+  reference_high: number | null;
+  flag: string;
+};
+type ReportDetail = {
+  report: ReportRow;
+  extraction: {
+    values: Value[];
+    text_excerpt: string | null;
+    engine: string | null;
+    summary_en: string | null;
+    summary_hi: string | null;
+    flags: Record<string, unknown> | null;
+  } | null;
+};
+
+const flagTone: Record<string, "accent" | "alert" | "neutral"> = {
+  within_range: "accent",
+  above_range: "alert",
+  below_range: "alert",
+  unknown: "neutral",
+};
+
+export default function ReportsPage() {
+  const [reports, setReports] = useState<ReportRow[]>([]);
+  const [detail, setDetail] = useState<ReportDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [language, setLanguage] = useState("en");
+  const [summaryLang, setSummaryLang] = useState<"en" | "hi">("en");
+  const [manualText, setManualText] = useState("");
+
+  const loadReports = useCallback(async () => {
+    try {
+      const data = await api<{ reports: ReportRow[] }>("/reports");
+      setReports(data.reports);
+      if (data.reports[0]) await openReport(data.reports[0].id);
+    } catch (err) {
+      if (err instanceof ApiError) setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    void loadReports();
+  }, [loadReports]);
+
+  async function openReport(id: string) {
+    try {
+      const data = await api<ReportDetail>(`/reports/${id}`);
+      setDetail(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not open the report");
+    }
+  }
+
+  async function upload(file: File) {
+    setUploading(true);
+    setError(null);
+    setNotice(null);
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      const result = await api<{ report: ReportRow; status: string; message?: string; report_id?: string }>(
+        `/reports/upload?language=${language}`,
+        { method: "POST", body: form }
+      );
+      setNotice(
+        result.status === "needs_manual_text"
+          ? result.message || "The document could not be read automatically. Enter the printed values below."
+          : "Report processed. Verify every extracted value against the original file."
+      );
+      await loadReports();
+      if (result.report?.id) await openReport(result.report.id);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function submitManual() {
+    if (!detail) return;
+    setError(null);
+    try {
+      await api(`/reports/${detail.report.id}/extract-text`, {
+        method: "POST",
+        body: { text: manualText, language: summaryLang },
+      });
+      setManualText("");
+      await openReport(detail.report.id);
+      await loadReports();
+      setNotice("Values captured from your typed report. Always compare with the original.");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not read those values");
+    }
+  }
+
+  async function regenerateSummary() {
+    if (!detail) return;
+    try {
+      await api(`/reports/${detail.report.id}/summarize`, {
+        method: "POST",
+        body: { language: summaryLang },
+      });
+      await openReport(detail.report.id);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not regenerate the summary");
+    }
+  }
+
+  async function download() {
+    if (!detail) return;
+    try {
+      const token = await api<{ token: string }>(`/reports/${detail.report.id}/download-token`);
+      window.open(`/api/v1/reports/${detail.report.id}/download?token=${token.token}`, "_blank");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Download link failed");
+    }
+  }
+
+  const values = detail?.extraction?.values || [];
+  const summary = summaryLang === "hi" ? detail?.extraction?.summary_hi : detail?.extraction?.summary_en;
+
+  return (
+    <div className="space-y-6">
+      <SectionHeading
+        eyebrow="Reports"
+        title="Read a lab report without the panic"
+        description="Values are extracted with their printed units and reference ranges. Nothing here is a diagnosis, and OCR can misread digits — always check against the original."
+      />
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
+        <div className="space-y-4">
+          <Card className="p-5">
+            <h2 className="text-[13px] font-medium text-ink">Upload a report</h2>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+              PDF with a text layer works best. JPG/PNG need an OCR engine on the server; if one is not
+              configured you can type the printed values instead.
+            </p>
+            <div className="mt-3 space-y-3">
+              <Field label="Report language" htmlFor="lang">
+                <Select id="lang" value={language} onChange={(event) => setLanguage(event.target.value)}>
+                  <option value="en">English explanation</option>
+                  <option value="hi">हिंदी व्याख्या</option>
+                </Select>
+              </Field>
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-line bg-canvas/50 px-4 py-6 text-center transition-colors hover:border-accent/40">
+                <span className="text-[12.5px] font-medium text-ink">
+                  {uploading ? "Reading…" : "Choose a PDF, JPG or PNG"}
+                </span>
+                <span className="mt-1 text-[11px] text-muted">Private storage · maximum 10 MB</span>
+                <input
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png"
+                  className="sr-only"
+                  disabled={uploading}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) void upload(file);
+                    event.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+            <ErrorNote message={error} />
+            {notice && <p className="mt-3 rounded-lg border border-accent/20 bg-accent-soft px-3 py-2 text-[11.5px] leading-relaxed text-accent-deep">{notice}</p>}
+          </Card>
+
+          <Card className="p-5">
+            <h2 className="text-[13px] font-medium text-ink">Your reports</h2>
+            {loading ? (
+              <div className="mt-3 space-y-2">
+                <Skeleton className="h-10" />
+                <Skeleton className="h-10" />
+              </div>
+            ) : reports.length === 0 ? (
+              <p className="mt-2 text-[12px] leading-relaxed text-muted">No reports uploaded yet.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-line">
+                {reports.map((report) => (
+                  <li key={report.id}>
+                    <button
+                      onClick={() => openReport(report.id)}
+                      className={cx(
+                        "flex w-full items-center justify-between gap-2 py-2.5 text-left",
+                        detail?.report.id === report.id && "text-accent-deep"
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[12.5px] font-medium">{report.filename}</p>
+                        <p className="text-[11px] text-muted">{dateShort(report.created_at)} · {report.status.replaceAll("_", " ")}</p>
+                      </div>
+                      <span className="text-[11px] text-muted">open</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <div className="space-y-4">
+          {detail ? (
+            <>
+              <Card className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg tracking-[-0.01em]">{detail.report.filename}</h2>
+                    <p className="mt-0.5 text-[11.5px] text-muted">
+                      {detail.report.status.replaceAll("_", " ")} · engine {detail.extraction?.engine || "—"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex rounded-md border border-line p-0.5">
+                      {(["en", "hi"] as const).map((code) => (
+                        <button key={code} onClick={() => setSummaryLang(code)}
+                                className={cx("rounded px-2 py-1 text-[11px]",
+                                  summaryLang === code ? "bg-ink text-white" : "text-muted")}>
+                          {code === "en" ? "EN" : "हिं"}
+                        </button>
+                      ))}
+                    </div>
+                    <Button size="sm" variant="secondary" onClick={download}>Original</Button>
+                  </div>
+                </div>
+
+                {summary ? (
+                  <p className="mt-4 whitespace-pre-wrap rounded-lg border border-line bg-canvas/60 p-3 text-[12.5px] leading-relaxed text-ink">
+                    {summary}
+                  </p>
+                ) : (
+                  <div className="mt-4">
+                    <Button size="sm" variant="secondary" onClick={regenerateSummary}>
+                      Generate {summaryLang === "hi" ? "Hindi" : "English"} summary
+                    </Button>
+                  </div>
+                )}
+
+                {detail.report.status === "needs_manual_text" && (
+                  <div className="mt-4 rounded-lg border border-gold/30 bg-gold-soft/60 p-3">
+                    <p className="text-[12px] font-medium text-[#6b5312]">Type the printed values</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#6b5312]">
+                      One line per test, e.g. <span className="font-mono">Hemoglobin 13.4 g/dL 13.0 - 17.0</span>
+                    </p>
+                    <Textarea value={manualText} onChange={(event) => setManualText(event.target.value)}
+                              className="mt-2 bg-white" placeholder="HbA1c 7.2 % 4.0 - 5.6" />
+                    <Button size="sm" className="mt-2" onClick={submitManual} disabled={manualText.trim().length < 3}>
+                      Read these values
+                    </Button>
+                  </div>
+                )}
+              </Card>
+
+              <Card className="overflow-hidden">
+                <div className="flex items-center justify-between border-b border-line px-5 py-3">
+                  <h3 className="13px font-medium text-ink">Extracted values</h3>
+                  <Badge tone="neutral">{values.length} values</Badge>
+                </div>
+                {values.length === 0 ? (
+                  <div className="p-5">
+                    <EmptyState title="No structured values found"
+                                body="The text may be formatted unusually. Compare with the original report and type the key values manually." />
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[520px] text-left text-[12.5px]">
+                      <thead className="bg-canvas text-[10.5px] uppercase tracking-[0.07em] text-muted">
+                        <tr>
+                          <th className="px-5 py-2 font-medium">Test</th>
+                          <th className="px-3 py-2 font-medium">Value</th>
+                          <th className="px-3 py-2 font-medium">Reference</th>
+                          <th className="px-3 py-2 font-medium">Flag</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {values.map((value) => (
+                          <tr key={`${value.test}-${value.value}`}>
+                            <td className="px-5 py-2.5">{value.test}</td>
+                            <td className="tabular px-3 py-2.5 font-medium">
+                              {value.value} {value.unit}
+                            </td>
+                            <td className="tabular px-3 py-2.5 text-muted">
+                              {value.reference_low !== null && value.reference_high !== null
+                                ? `${value.reference_low} – ${value.reference_high}`
+                                : "not printed"}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <Badge tone={flagTone[value.flag] || "neutral"}>{value.flag.replaceAll("_", " ")}</Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <div className="border-t border-line px-5 py-3">
+                  <DataNote tone="warn">
+                    OCR uncertainty: compare these values with the original document before acting on them. A
+                    value outside the reference range is not a diagnosis.
+                  </DataNote>
+                </div>
+              </Card>
+            </>
+          ) : (
+            <Card className="p-6">
+              <EmptyState
+                title="Select or upload a report"
+                body="PulseLine will extract test names, values, units and printed reference ranges, then explain them in simple language."
+              />
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

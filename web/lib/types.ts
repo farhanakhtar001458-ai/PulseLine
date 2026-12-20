@@ -1,0 +1,163 @@
+export type Service = {
+  id: string;
+  key: string;
+  category: string;
+  name: string;
+  body_part: string;
+  protocol: string;
+  contrast: boolean;
+  department: string | null;
+};
+
+export type Catalog = {
+  categories: string[];
+  services: Service[];
+  locations: string[];
+  currency: string;
+  dataset_version: string;
+  notes: string[];
+};
+
+export type ProviderPrice = {
+  provider_id: string;
+  provider_slug: string;
+  provider_name: string;
+  provider_type: string;
+  provider_category: string;
+  locality: string | null;
+  address: string | null;
+  phone: string | null;
+  price: number;
+  standard_price: number;
+  discounted_price: number | null;
+  price_nature: string;
+  verification_status: string;
+  source_url: string;
+  source_type: string;
+  last_verified_at: string;
+  confidence: string;
+  notes: string | null;
+  service_name_raw: string;
+  record_id: string;
+  flags: string[];
+  geo_precision?: string | null;
+};
+
+export type Estimate = {
+  status: string;
+  service?: Service;
+  city?: string;
+  currency?: string;
+  estimate: { minimum: number; expected: number; maximum: number; method: string } | null;
+  confidence?: string;
+  confidence_level?: string;
+  confidence_score?: number | null;
+  confidence_basis?: string[];
+  providers_compared?: number;
+  official_price_count?: number;
+  third_party_price_count?: number;
+  providers: ProviderPrice[];
+  available_provider_prices?: ProviderPrice[];
+  comparability_warnings?: string[];
+  data_source?: string;
+  last_updated?: string | null;
+  disclaimer?: string;
+  insufficient_data_reason?: string;
+  message?: string;
+  requested?: Record<string, unknown>;
+};
+
+export type Tokens = { access_token: string; refresh_token: string; expires_in: number };
+
+export type Provider = {
+  id: string;
+  slug: string;
+  name: string;
+  provider_type: string;
+  category: string;
+  branch: string | null;
+  address: string | null;
+  locality: string | null;
+  city: string;
+  phone: string | null;
+  website: string | null;
+  lat: number | null;
+  lon: number | null;
+  geo_precision: string;
+  services_summary: string | null;
+  listing_status: string;
+  emergency_capability: string;
+  notes: string | null;
+  source_url: string | null;
+  retrieved_at: string | null;
+  distance_km: number | null;
+  has_price_for_requested_service?: boolean | null;
+  directions_url: string;
+};
+
+export type ChatReply = {
+  conversation_id: string;
+  message_id: string;
+  answer: string;
+  sources: { title: string; source_url?: string | null; verification_status?: string; slug?: string; score?: number }[];
+  safety_flags: string[];
+  engine: string;
+  language: string;
+  disclaimer: string;
+};
+
+export type PlanItem = {
+  id: string;
+  plan_id: string;
+  kind: string;
+  title: string;
+  due_date: string | null;
+  estimated_cost: number | null;
+  actual_cost: number | null;
+  status: string;
+  notes: string | null;
+};
+
+export type Plan = {
+  id: string;
+  title: string;
+  description: string | null;
+  budget: number | null;
+  currency: string;
+  status: string;
+  start_date: string | null;
+  end_date: string | null;
+  created_at: string;
+  items: PlanItem[];
+  totals: {
+    items: number;
+    estimated: number;
+    actual: number;
+    budget: number | null;
+    remaining: number | null;
+    progress_percent: number | null;
+    currency: string;
+  };
+};
+
+export type User = {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string | null;
+  role: string;
+  preferred_language: string;
+  created_at: string;
+};
+
+export type Analytics = {
+  providers: { total: number; with_published_price: number; by_type: Record<string, number>; by_listing_status: Record<string, number> };
+  pricing_records: { total: number; by_verification_status: Record<string, number>; by_source_type: Record<string, number>; official_share: number };
+  sources: { total: number; by_type: Record<string, number> };
+  categories: { category: string; records: number; min: number; median: number; max: number }[];
+  catalog_coverage: { services_in_catalog: number; services_with_price: number; services_without_price: number; coverage_percent: number };
+  users: { total: number; patients: number; admins: number };
+  activity: Record<string, number>;
+  models: { name: string; version: string; algorithm: string; status: string; sample_count: number; metrics: Record<string, unknown>; trained_at: string | null }[];
+  note: string;
+};
