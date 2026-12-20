@@ -108,13 +108,14 @@ The web chat keeps Sarvam as the primary path for both directions: `/voice/trans
 composer, and `/voice/synthesize` plays answers. Recording stops automatically at 30 seconds because
 the synchronous Saaras endpoint rejects longer clips.
 
-The assistant page also exposes a full-screen **Voice Mode** (`web/components/voice/VoiceMode.tsx`):
-one Start tap opens the microphone, silence detection ends each turn, the transcript goes to
-`/assistant/chat` with `voice_mode: true`, and the answer is spoken through `/voice/synthesize`.
-Playback completion automatically resumes listening; speaking over the AI interrupts playback and
-starts a new turn. This is continuous **turn-based** voice, not Sarvam real-time streaming. If the
-Sarvam key is absent or a call fails, text chat remains available; browser speech synthesis is not
-used as a hidden substitute.
+The assistant page exposes a full-screen **Voice Mode**. On browsers with `SpeechRecognition`
+(Chrome/Android, recent Safari) it opens **Live** mode: partial captions are rendered while the
+user speaks, and the final text is posted to `/assistant/chat` with `voice_mode: true`; spoken
+answers still use `/voice/synthesize`. This path uses the browser’s speech service and does not
+upload audio to PulseLine for transcription. On other browsers it falls back to the Sarvam
+hands-free loop in `web/components/voice/VoiceMode.tsx`: silence detection ends each turn, audio is
+transcribed by `/voice/transcribe`, and playback completion resumes listening. Both modes are
+honest about their provider; if Sarvam TTS is unconfigured the answer remains as text.
 
 TTS constants: model `bulbul:v4-flash`, `language_code` (the REST field), 22,050 Hz WAV. Speakers are
 v4 persona IDs chosen per language: `simran_hi_conversation` (Hindi), `simran_en_customer` (English),

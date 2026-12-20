@@ -8,7 +8,7 @@ import { api, ApiError } from "@/lib/api";
 import { cx } from "@/components/ui";
 import ChatMarkdown from "@/components/chat/Markdown";
 import Composer from "@/components/chat/Composer";
-import VoiceMode from "@/components/voice/VoiceMode";
+import VoiceExperience from "@/components/voice/VoiceExperience";
 import {
   StreamUnsupportedError,
   assistantStatus,
@@ -679,7 +679,7 @@ export default function AssistantPage() {
               onClick={() => setVoiceModeOpen(true)}
               disabled={busy}
               aria-label="Open full-screen voice conversation"
-              title="Voice mode — continuous conversation with Sarvam"
+              title="Voice mode — live captions and spoken answers"
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-accent/20 bg-accent-soft px-3 text-[12px] font-semibold text-accent-deep transition-colors hover:bg-indigo-100 focus-ring"
             >
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -780,7 +780,7 @@ export default function AssistantPage() {
       </div>
 
       {voiceModeOpen && (
-        <VoiceMode
+        <VoiceExperience
           open={voiceModeOpen}
           onClose={() => {
             setVoiceModeOpen(false);
