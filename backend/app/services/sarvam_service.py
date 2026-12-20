@@ -256,7 +256,7 @@ def synthesize(
     if not settings.sarvam_api_key:
         raise UpstreamUnavailable(
             "Sarvam text-to-speech is not configured on this server: SARVAM_API_KEY is "
-            "missing. The web client falls back to the browser's speech synthesiser."
+            "missing. No substitute provider is used; text chat remains available."
         )
     cleaned = (text or "").strip()
     if not cleaned:
@@ -278,7 +278,7 @@ def synthesize(
         response = _http().post(TTS_URL, headers=_headers(), json=payload)
     except httpx.TimeoutException as exc:
         raise UpstreamUnavailable(
-            "Sarvam text-to-speech timed out. Try a shorter reply or use the browser voice."
+            "Sarvam text-to-speech timed out. Try a shorter reply."
         ) from exc
     except httpx.RequestError as exc:
         raise UpstreamUnavailable(

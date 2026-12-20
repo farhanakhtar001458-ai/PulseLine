@@ -52,6 +52,6 @@ def unavailable():
     """Explains the fallback path so the client never silently degrades."""
     return JSONResponse(status_code=200, content={
         "sarvam": sarvam_service.health(),
-        "fallback": ("The web client uses the browser's built-in speech recognition and speech synthesis "
-                     "when the server-side Sarvam key is absent, and always shows a text input."),
+        "fallback": ("When the server-side Sarvam key is absent, voice endpoints return 503 and no "
+                     "substitute speech provider is used. Text chat remains available."),
     })

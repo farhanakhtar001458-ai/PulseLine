@@ -8,6 +8,7 @@ import { api, ApiError } from "@/lib/api";
 import { cx } from "@/components/ui";
 import ChatMarkdown from "@/components/chat/Markdown";
 import Composer from "@/components/chat/Composer";
+import VoiceMode from "@/components/voice/VoiceMode";
 import {
   StreamUnsupportedError,
   assistantStatus,
@@ -170,6 +171,7 @@ export default function AssistantPage() {
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [voiceModeOpen, setVoiceModeOpen] = useState(false);
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -226,7 +228,6 @@ export default function AssistantPage() {
     if (!audioRef.current) return;
     return () => {
       audioRef.current?.pause();
-      if (typeof window !== "undefined") window.speechSynthesis?.cancel();
     };
   }, []);
 
@@ -291,6 +292,32 @@ export default function AssistantPage() {
     } catch (err) {
       setHistoryError(err instanceof ApiError ? err.message : "Could not delete that conversation");
     }
+  }
+
+  function addVoiceExchange(userText: string, reply: ChatReply) {
+    setConversationId(reply.conversation_id);
+    if (conversationTitle === "New chat") setConversationTitle(userText.slice(0, 60));
+    setMessages((prev) => [
+      ...prev,
+      {
+        key: `u-${key()}`,
+        role: "user",
+        content: userText,
+        created_at: new Date().toISOString(),
+      },
+      {
+        key: `a-${key()}`,
+        id: reply.message_id,
+        role: "assistant",
+        content: normalizeAnswer(reply.answer),
+        sources: reply.sources,
+        safety_flags: reply.safety_flags,
+        engine: reply.engine,
+        language: reply.language,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    requestAnimationFrame(() => scrollToBottom("smooth"));
   }
 
   function patchMessage(messageKey: string, patch: Partial<UiMessage>) {
@@ -438,47 +465,37 @@ export default function AssistantPage() {
   async function speak(message: UiMessage) {
     if (speakingKey === message.key) {
       audioRef.current?.pause();
-      if (typeof window !== "undefined") window.speechSynthesis?.cancel();
       setSpeakingKey(null);
       return;
     }
     audioRef.current?.pause();
-    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
 
     const text = plainText(message.content).slice(0, 1400);
     const speechLanguage = message.language === "hi" ? "hi" : "en";
 
-    if (voiceConfigured !== false) {
-      try {
-        const data = await api<{ audio_base64: string; mime_type: string }>("/voice/synthesize", {
-          method: "POST",
-          body: { text, language: speechLanguage },
-        });
-        const audio = new Audio(`data:${data.mime_type};base64,${data.audio_base64}`);
-        audioRef.current = audio;
-        setSpeakingKey(message.key);
-        setVoiceNote(null);
-        audio.onended = () => setSpeakingKey(null);
-        audio.onerror = () => {
-          setSpeakingKey(null);
-          setVoiceNote("Sarvam audio could not be played in this browser.");
-        };
-        await audio.play();
-        return;
-      } catch (err) {
-        setVoiceNote(`${voiceErrorMessage(err, "Sarvam playback failed.")} Using browser speech instead.`);
-      }
-    } else {
-      setVoiceNote("Sarvam TTS is not configured on this server — using browser speech instead.");
+    if (voiceConfigured === false) {
+      setVoiceNote("Sarvam text-to-speech is not configured on this server. Text chat is still available.");
+      return;
     }
-
-    if (typeof window === "undefined" || !window.speechSynthesis) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = speechLanguage === "hi" ? "hi-IN" : "en-IN";
-    utterance.onstart = () => setSpeakingKey(message.key);
-    utterance.onend = () => setSpeakingKey(null);
-    utterance.onerror = () => setSpeakingKey(null);
-    window.speechSynthesis.speak(utterance);
+    try {
+      const data = await api<{ audio_base64: string; mime_type: string }>("/voice/synthesize", {
+        method: "POST",
+        body: { text, language: speechLanguage },
+      });
+      const audio = new Audio(`data:${data.mime_type};base64,${data.audio_base64}`);
+      audioRef.current = audio;
+      setSpeakingKey(message.key);
+      setVoiceNote(null);
+      audio.onended = () => setSpeakingKey(null);
+      audio.onerror = () => {
+        setSpeakingKey(null);
+        setVoiceNote("Sarvam audio could not be played in this browser.");
+      };
+      await audio.play();
+    } catch (err) {
+      setSpeakingKey(null);
+      setVoiceNote(voiceErrorMessage(err, "Sarvam playback failed."));
+    }
   }
 
   async function toggleVoice() {
@@ -657,6 +674,21 @@ export default function AssistantPage() {
               {statusLabel}
             </span>
 
+            <button
+              type="button"
+              onClick={() => setVoiceModeOpen(true)}
+              disabled={busy}
+              aria-label="Open full-screen voice conversation"
+              title="Voice mode — continuous conversation with Sarvam"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent/20 bg-accent-soft px-2.5 text-[11.5px] font-medium text-accent-deep transition-colors hover:bg-[#dcebe6] focus-ring"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
+                <circle cx="12" cy="12" r="3.2" />
+              </svg>
+              <span className="hidden sm:inline">Voice</span>
+            </button>
+
             <label className="sr-only" htmlFor="chat-language">
               Reply language
             </label>
@@ -746,6 +778,21 @@ export default function AssistantPage() {
           placeholder={messages.length === 0 ? "Ask anything about care, costs or reports…" : "Message PulseLine…"}
         />
       </div>
+
+      {voiceModeOpen && (
+        <VoiceMode
+          open={voiceModeOpen}
+          onClose={() => {
+            setVoiceModeOpen(false);
+            void refreshHistory();
+          }}
+          language={language}
+          conversationId={conversationId}
+          onConversationId={setConversationId}
+          onExchange={addVoiceExchange}
+          voiceConfigured={voiceConfigured}
+        />
+      )}
     </div>
   );
 }

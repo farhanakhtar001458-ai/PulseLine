@@ -7,10 +7,10 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-105 passed, 4 warnings in 11.07s
+141 passed, 6 warnings in 11.88s
 ```
 
-Coverage by module (10 test files):
+Coverage by module (11 test files):
 
 | File | What it proves |
 | --- | --- |
@@ -24,9 +24,10 @@ Coverage by module (10 test files):
 | `test_planner_reports.py` (OCR) | image lab report read by RapidOCR with flags; scanned PDF rendered + OCR'd |
 | `test_chat_ui_api.py` | history list scoped to the owner, delete ownership (404 for others), regenerate replaces instead of duplicating, SSE deltas reconstruct the stored answer, emergency guardrail survives streaming |
 | `test_gemini_content.py` | Gemini 3 content blocks flatten to plain text (signatures/thought parts dropped), `_finalize` never stores a serialised block, legacy dict-repr answers are repaired on read |
+| `test_assistant_quality.py` | Hindi/English/Hinglish general education, voice-mode brevity, five-turn memory, price follow-ups, provider/empty/model-refusal differentiation, retrieval and pricing failures |
 
-The four warnings are Starlette's `on_event` deprecation notice and PyMuPDF's `fitz` alias
-notice — no test failures, no errors.
+The warnings are Starlette's `on_event` deprecation notice and PyMuPDF's `fitz` alias notice —
+no test failures, no errors and no skips (the OCR tests run with `opencv-python-headless`).
 
 ## 2. Web
 
@@ -41,7 +42,8 @@ Route (app)   ... 14 app routes + 404
 ƒ /           187 B   102 kB
 ○ /admin     6.46 kB  102 kB
 ○ /app       6.57 kB  103 kB
-… assistant, compare, emergency, estimator, finder, planner, profile, reports, login, register
+… assistant 114 kB / 210 kB first load, compare, emergency, estimator, finder, planner, profile,
+reports, login, register
 ```
 
 Server-rendered routes were exercised against the running stack (Next `start` on :3000,
@@ -222,7 +224,7 @@ Covered and passing:
 
 Not exercised here: a real microphone recording, real Sarvam audio in Hindi/English/Hinglish, audio
 playback in Chrome on Android, and Render's live logs. The browser flow displays the backend message
-on 502 and falls back to browser speech only after a failure; recording auto-stops at 30 seconds.
+on 502 and records no fake success; recording auto-stops at 30 seconds. The continuous Voice Mode is turn-based, not token streaming.
 
 ## 6. Not tested (and why)
 
