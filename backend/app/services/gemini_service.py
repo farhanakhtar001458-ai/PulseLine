@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ast
+
 import httpx
 
 from app.config import get_settings
@@ -27,6 +29,68 @@ Absolute rules:
 6. End health-information answers with a one-line reminder that this is guidance, not a
    diagnosis, and that a qualified doctor should be consulted.
 """
+
+
+def coerce_text(content: object) -> str:
+    """Flatten Gemini/LangChain message content into plain text.
+
+    Newer Gemini models return ``AIMessage.content`` as a list of content blocks
+    (``[{"type": "text", "text": "...", "extras": {"signature": "..."}}]``).  Joining
+    those with ``str()`` leaked the Python dict, including the reasoning signature,
+    into the chat.  Only the ``text`` fields are user-visible; every other key is
+    dropped.  Unknown structures collapse to an empty string rather than a repr.
+    """
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, dict):
+        # Gemini 3 reasoning parts carry text too; they are never shown to the user.
+        if content.get("thought") or content.get("type") in {"thinking", "thought"}:
+            return ""
+        for key in ("text", "content"):
+            value = content.get(key)
+            if isinstance(value, str):
+                return value.strip()
+            if isinstance(value, (list, tuple, dict)):
+                return coerce_text(value)
+        return ""
+    if isinstance(content, (list, tuple)):
+        parts = [coerce_text(item) for item in content]
+        return "\n\n".join(part for part in parts if part).strip()
+
+    text = getattr(content, "text", None)
+    if isinstance(text, str) and text.strip():
+        return text.strip()
+    nested = getattr(content, "content", None)
+    if nested is not None and nested is not content:
+        return coerce_text(nested)
+    if isinstance(content, (int, float, bool)):
+        return str(content)
+    return ""
+
+
+def repair_legacy_text(text: str) -> str:
+    """Read back answers that were stored as a Python repr of a content-block list.
+
+    Older builds stringified Gemini 3 content blocks, so chat history contains text like
+    ``{'type': 'text', 'text': '…', 'extras': {'signature': '…'}}``.  ``ast.literal_eval``
+    parses that safely (no execution) and only the text is kept. Anything that is not a
+    well-formed block is returned unchanged.
+    """
+    if not isinstance(text, str):
+        return ""
+    stripped = text.strip()
+    if not stripped.startswith("{") or ("'type'" not in stripped and '"type"' not in stripped):
+        return text
+    if len(stripped) > 50_000:
+        return text
+    try:
+        parsed = ast.literal_eval(stripped)
+    except (ValueError, SyntaxError, MemoryError, RecursionError):
+        return text
+    cleaned = coerce_text(parsed)
+    return cleaned or text
 
 
 def is_configured() -> bool:
@@ -67,10 +131,7 @@ def generate_via_langchain(prompt: str, *, language: str = "en",
             SystemMessage(content=SYSTEM_PROMPT),
             HumanMessage(content=f"Reply language: {language}\n\n{prompt}"),
         ])
-        content = response.content
-        if isinstance(content, list):
-            content = " ".join(str(part) for part in content)
-        text = str(content).strip()
+        text = coerce_text(response.content)
         return text or None
     except Exception as exc:  # pragma: no cover - network dependent
         raise UpstreamUnavailable(f"LangChain Gemini call failed: {type(exc).__name__}") from exc
@@ -106,7 +167,7 @@ def generate(prompt: str, *, language: str = "en", temperature: float = 0.2,
         if not candidates:
             raise UpstreamUnavailable("The language model returned no answer (possibly blocked by safety filters).")
         parts = candidates[0].get("content", {}).get("parts", [])
-        text = "\n".join(p.get("text", "") for p in parts).strip()
+        text = coerce_text(parts)
         if not text:
             raise UpstreamUnavailable("The language model returned an empty answer.")
         return text

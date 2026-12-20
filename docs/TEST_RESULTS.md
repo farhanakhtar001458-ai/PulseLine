@@ -7,10 +7,10 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-97 passed, 4 warnings in 11.21s
+105 passed, 4 warnings in 11.07s
 ```
 
-Coverage by module (9 test files):
+Coverage by module (10 test files):
 
 | File | What it proves |
 | --- | --- |
@@ -23,6 +23,7 @@ Coverage by module (9 test files):
 | `test_vector_pipeline.py` | 768-dim deterministic embeddings, shared query/document space, vector store coverage, assistant sources name the retriever, `/health` exposes OCR/embeddings/vector store |
 | `test_planner_reports.py` (OCR) | image lab report read by RapidOCR with flags; scanned PDF rendered + OCR'd |
 | `test_chat_ui_api.py` | history list scoped to the owner, delete ownership (404 for others), regenerate replaces instead of duplicating, SSE deltas reconstruct the stored answer, emergency guardrail survives streaming |
+| `test_gemini_content.py` | Gemini 3 content blocks flatten to plain text (signatures/thought parts dropped), `_finalize` never stores a serialised block, legacy dict-repr answers are repaired on read |
 
 The four warnings are Starlette's `on_event` deprecation notice and PyMuPDF's `fitz` alias
 notice — no test failures, no errors.
