@@ -1,0 +1,1260 @@
+MASTER PROMPT: AI-POWERED SMART HEALTHCARE NAVIGATOR & INTELLIGENT MEDICAL COST OPTIMIZATION PLATFORM
+
+1. YOUR ROLE
+
+Act as a principal software architect, senior full-stack developer, AI/ML engineer, healthcare data researcher, database architect, DevOps engineer, cybersecurity engineer, and premium UI/UX designer.
+
+Your mission is to research, design, develop, test, and deploy a complete AI-powered healthcare platform for India.
+
+This must be a genuinely functional application, not a static UI prototype.
+
+The platform must support:
+
+- Web application
+- Android mobile application
+- Patient dashboard
+- Healthcare administrator dashboard
+- AI healthcare assistant
+- Multilingual voice assistant
+- Medical cost estimation and prediction
+- Hospital and doctor discovery
+- Hospital comparison
+- Medical report OCR and summarization
+- Personalized healthcare planning
+- Emergency facility discovery
+- Healthcare analytics
+
+PROJECT NAME:
+AI-Powered Smart Healthcare Navigator
+
+PRIMARY REGION:
+Bhopal, Madhya Pradesh, India.
+
+FUTURE EXPANSION:
+Other cities in Madhya Pradesh and eventually all of India.
+
+CURRENCY:
+INR (₹).
+
+PRIMARY LANGUAGES:
+Hindi and English, with Hinglish support.
+
+IMPORTANT:
+Research the available data before making assumptions. Never fabricate hospital prices, doctor information, ratings, medical facts, or service availability.
+
+---
+
+2. MOST IMPORTANT TASK: REAL HEALTHCARE PRICE RESEARCH
+
+Before implementing the cost prediction engine, research healthcare providers operating in Bhopal.
+
+Do not immediately generate fake pricing data.
+
+Create a structured research database using publicly available information, verified hospital rate lists, diagnostic centre price lists, and authorized provider quotations.
+
+2.1 Research healthcare providers
+
+Research these providers and discover additional relevant providers across Bhopal.
+
+Initial research targets:
+
+1. Choice Pathlab
+2. Mediscan Centre
+3. Sanket MRI Centre
+4. Venus MRI & MDCT Centre
+5. MRI Bhopal Diagnostic Centre
+6. Diwakar Diagnostic Centre
+7. R.K. Hospital and Research Centre
+8. Siddhanta Redcross Superspeciality Hospital
+9. Sanya Diagnostics
+10. Sameer MRI and Imaging Centre
+11. Dr Lal PathLabs Bhopal branches
+12. Metropolis Pathology Bhopal
+13. Redcliffe Labs Bhopal
+14. Navodaya Cancer Hospital
+15. Bansal Hospital
+16. AIIMS Bhopal
+17. Hamidia Hospital
+18. Chirayu Medical College and Hospital
+19. People's Hospital
+20. Other relevant hospitals and diagnostic facilities.
+
+This is an initial research list, not a claim that every provider publishes prices or offers every service.
+
+2.2 Research all healthcare service categories
+
+A. MRI Scans
+
+Collect separate records for:
+
+- MRI Brain Plain
+- MRI Brain With Contrast
+- MRI Brain Screening
+- MRI Brain With Epilepsy Protocol
+- MRI Brain With Stroke Protocol
+- MRI Cervical Spine
+- MRI Lumbar Spine
+- MRI Dorsal Spine
+- MRI Whole Spine
+- MRI Knee
+- MRI Shoulder
+- MRI Hip
+- MRI Abdomen
+- MRI Pelvis
+- MRI Whole Abdomen
+- MRI Angiography
+- MRCP
+- MRI Cardiac
+- MRI Prostate
+- MRI Orbit
+- MRI Breast
+
+Do not merge screening, plain, contrast, and specialized protocols into one test.
+
+B. CT Scans
+
+Research:
+
+- CT Brain Plain
+- CT Brain Contrast
+- CT Chest
+- HRCT Chest
+- CT Abdomen
+- CT KUB
+- CT PNS
+- CT Spine
+- CT Angiography
+- CT Whole Body
+- CT Coronary Angiography
+
+C. Ultrasound and Sonography
+
+Research:
+
+- USG Whole Abdomen
+- USG Upper Abdomen
+- USG Lower Abdomen
+- USG KUB
+- USG Pelvis
+- USG Pregnancy
+- USG NT Scan
+- USG Doppler
+- Color Doppler
+- Breast Ultrasound
+- Thyroid Ultrasound
+- Obstetric Ultrasound
+
+D. X-Ray
+
+Research:
+
+- Chest X-Ray
+- Digital X-Ray
+- Spine X-Ray
+- Knee X-Ray
+- Pelvis X-Ray
+- Hand X-Ray
+- Foot X-Ray
+- Other common radiology investigations.
+
+E. Pathology and Blood Tests
+
+Research:
+
+- CBC
+- Hemoglobin
+- ESR
+- Platelet Count
+- Blood Sugar Fasting
+- Blood Sugar PP
+- HbA1c
+- Lipid Profile
+- Liver Function Test
+- Kidney Function Test
+- Thyroid Profile
+- Vitamin D
+- Vitamin B12
+- Urine Routine
+- Urine Culture
+- D-Dimer
+- CRP
+- ESR
+- Blood Group
+- Complete Urine Examination
+- Other common investigations.
+
+F. Cardiac Tests
+
+Research:
+
+- ECG
+- 2D Echo
+- TMT
+- Holter Monitoring
+- Cardiac investigations.
+
+G. Procedures and Hospital Treatment
+
+Research available package prices and indicative cost ranges for:
+
+- Appendix Surgery
+- Hernia Surgery
+- Gallbladder Surgery
+- Normal Delivery
+- C-Section
+- Cataract Surgery
+- Knee Replacement
+- Dialysis
+- Chemotherapy
+- Other commonly published procedure packages.
+
+For procedures, collect room category, surgeon fees, anesthesia, medicines, implants, consumables, ICU, and length-of-stay inclusion information wherever available.
+
+Do not treat a package rate as an all-inclusive retail bill unless the source explicitly confirms it.
+
+2.3 Research sources
+
+Prioritize:
+
+1. Official hospital websites.
+2. Official diagnostic centre price lists.
+3. Official downloadable rate-card PDFs.
+4. Published government healthcare rate lists.
+5. PM-JAY Health Benefit Package documents.
+6. CGHS published package rates.
+7. Hospital-authorized quotations.
+8. Reputable diagnostic booking portals.
+9. Other credible public healthcare directories.
+
+Use third-party listings as secondary evidence, not automatically as verified official prices.
+
+For every price record save:
+
+- Provider name
+- Provider branch
+- Provider address
+- City
+- Service category
+- Test name
+- Exact test protocol
+- Body part
+- Contrast status
+- Hospital category
+- Room category where applicable
+- Original published price
+- Discounted price
+- Currency
+- Source URL
+- Source type
+- Date collected
+- Date last verified
+- Price validity
+- Verification status
+- Confidence level
+- Additional notes
+
+Do not silently replace unavailable prices with estimated values.
+
+If a provider does not publish a price, mark it as:
+"Price not publicly available - Contact provider".
+
+Where permitted, create a provider quotation workflow to collect authorized prices.
+
+2.4 Initial research examples
+
+Use the following already identified public references as starting research leads, and recheck their current contents before inserting records.
+
+- Choice Pathlab: https://choicepathlab.com/services.html?svc=MRI+Scan
+- RKMCHRC Radiology: https://www.rkmchrc.in/radio.php
+- RKMCHRC Pathology: https://www.rkmchrc.in/pathology.php
+- Medifee MRI Bhopal: https://www.medifee.com/tests/mri-scan-cost-in-bhopal/
+- Mediscan Centre: https://www.medifee.com/dc/13701-mediscan-centre/
+- Sanket MRI Centre: https://www.medifee.com/dc/13697-sanket-mri-centre/
+- Venus MRI Centre: https://www.medifee.com/dc/13699-venus-mri-mdct-centre/
+- MRI Bhopal Diagnostic Centre: https://mribhopal.com/services
+
+Examples of publicly listed prices found during initial research:
+
+MRI Brain Plain:
+
+- Mediscan Centre: ₹6,000
+- Sanket MRI Centre: ₹6,000
+- Venus MRI Centre: ₹6,000
+
+MRI Brain With Contrast:
+
+- Mediscan Centre: ₹8,500
+- Sanket MRI Centre: ₹9,000
+- Venus MRI Centre: ₹8,500
+
+Choice Pathlab:
+
+- Brain + Pituitary Fossa: published market price ₹6,300, listed discounted price ₹3,780.
+- MRI Brain Screening: published market price ₹2,630, listed discounted price ₹1,578.
+
+Diwakar Diagnostic Centre:
+
+- MRI Brain: ₹2,499 listed by a third-party provider directory.
+- CT Brain Plain: ₹1,499 listed by a third-party provider directory.
+- USG Complete Abdomen: ₹999 listed by a third-party provider directory.
+
+RKMCHRC:
+
+- CT Brain Plain: ₹2,600
+- CT Brain Contrast: ₹3,600
+- CBC: ₹250
+- ESR: ₹150
+- Hemoglobin: ₹250
+- D-Dimer: ₹1,000
+- USG Whole Abdomen: ₹1,000
+
+These are research leads, not guaranteed current quotations. Store their source and provenance and verify the exact branch and service before treating them as current prices.
+
+---
+
+3. MEDICAL COST ESTIMATION ENGINE
+
+Build a complete cost estimation and comparison engine.
+
+This is one of the most important modules.
+
+3.1 User inputs
+
+The user should be able to select:
+
+- City
+- Area or locality
+- Test category
+- Test name
+- Body part
+- Contrast / Plain
+- Hospital or diagnostic centre
+- Hospital category
+- Room category for inpatient procedures
+- Additional requirements
+
+Example input:
+
+{
+"city": "Bhopal",
+"test_type": "MRI",
+"body_part": "Brain",
+"protocol": "Plain",
+"contrast": false,
+"hospital_category": "Private",
+"currency": "INR"
+}
+
+3.2 Expected response
+
+Example only; actual values must be computed from available verified data.
+
+{
+"city": "Bhopal",
+"test_type": "MRI",
+"body_part": "Brain",
+"protocol": "Plain",
+"estimated_cost": {
+"minimum": 2499,
+"expected": 6000,
+"maximum": 6000
+},
+"currency": "INR",
+"confidence": "Medium",
+"data_source": "Verified and attributed provider price records",
+"providers_compared": 3,
+"last_updated": "2026-12-20",
+"disclaimer": "Indicative estimate. Confirm final charges with the provider."
+}
+
+The numbers above illustrate the response structure and are not a universal current market estimate.
+
+3.3 Cost calculation logic
+
+Implement these steps:
+
+1. Normalize test names and protocols.
+2. Find matching provider price records.
+3. Exclude incompatible protocols.
+4. Exclude expired or invalid prices from current estimates.
+5. Separate official prices from third-party listings.
+6. Identify discounted versus standard rates.
+7. Calculate minimum, median/expected and maximum.
+8. Record sample size and provider coverage.
+9. Calculate confidence using data quality, source quality, freshness, and sample size.
+10. Return the matching source records.
+
+Never present a single provider's price as the entire city's average.
+
+If insufficient comparable data exists:
+
+- Return "Insufficient verified data".
+- Show the available provider prices separately.
+- Do not invent confidence.
+- Do not fabricate a minimum or maximum.
+
+3.4 Additional cost breakdown
+
+For inpatient procedures, support:
+
+{
+"consultation": 500,
+"diagnostics": 1500,
+"procedure": 30000,
+"room": 5000,
+"medicines": 2500,
+"follow_up": 500,
+"additional_charges": 1000,
+"total_estimated_cost": 41000,
+"currency": "INR"
+}
+
+Use actual data where available. Clearly identify assumptions and missing components.
+
+---
+
+4. MACHINE LEARNING IMPLEMENTATION
+
+Implement genuine ML functionality.
+
+Model 1: Medical Cost Prediction
+
+Algorithm:
+
+- XGBoost Regressor
+- CatBoost Regressor as alternative.
+- Scikit-learn baseline.
+
+Input features:
+
+- City
+- Locality
+- Provider category
+- Test category
+- Test name
+- Body part
+- Protocol
+- Contrast
+- Room category
+- Procedure type
+- Historical provider pricing
+- Date of observation
+
+Output:
+
+- Estimated cost
+- Lower and upper estimate
+- Confidence category
+- Feature explanation
+- Data source
+
+Training requirements:
+
+- Remove duplicates.
+- Normalize names and protocols.
+- Handle missing values correctly.
+- Prevent data leakage.
+- Split training and testing data.
+- Evaluate MAE, RMSE, and R².
+- Save model version and training dataset version.
+- Maintain a baseline model.
+- Retrain only when sufficient new validated data exists.
+
+Do not train a model on a tiny synthetic dataset and describe it as a real market prediction model.
+
+For sparse data use a transparent statistical baseline and mark the model status as insufficiently trained.
+
+Model 2: Hospital Recommendation Engine
+
+Use:
+
+- Content-based filtering
+- Weighted ranking
+- Distance calculations
+- Cost matching
+- Specialty matching
+- Service availability matching
+
+Possible ranking features:
+
+- Specialty relevance
+- Price competitiveness
+- Distance
+- Verified services
+- User preferences
+- Data freshness
+
+Make recommendation reasons visible.
+
+Never rank a hospital as medically superior using reviews alone.
+
+Model 3: Medical Specialty Navigation
+
+Start with a curated, clinically reviewed rule-based mapping.
+
+Later evaluate:
+
+- Logistic Regression
+- Random Forest
+- Multiclass classification.
+
+Input:
+User-described concerns.
+
+Output:
+Possible relevant medical specialty and appropriate navigation.
+
+Never provide definitive diagnosis or treatment instructions.
+
+---
+
+5. AI HEALTHCARE ASSISTANT
+
+Use Gemini API as the primary LLM.
+
+Features:
+
+- Hindi conversation
+- English conversation
+- Hinglish understanding
+- Natural-language questions
+- Healthcare navigation
+- Specialty suggestions
+- Cost estimation assistance
+- Hospital discovery
+- Medical terminology explanations
+- Appointment preparation
+- Healthcare plan generation
+
+Implement Retrieval-Augmented Generation (RAG).
+
+RAG architecture:
+
+- Curated verified healthcare documents
+- Multilingual embeddings
+- PostgreSQL pgvector
+- Semantic retrieval
+- Source-grounded answers
+- Gemini response generation
+
+Every answer based on retrieved medical knowledge should include source references where available.
+
+Add safeguards against:
+
+- Medical hallucinations
+- Unsupported claims
+- Diagnosis claims
+- Prescription generation
+- Unsafe emergency guidance
+
+For emergency situations, direct users toward appropriate emergency services.
+
+---
+
+6. MULTILINGUAL VOICE ASSISTANT
+
+Integrate Sarvam AI.
+
+Speech-to-Text:
+Saaras v4.
+
+Text-to-Speech:
+Bulbul v4 Flash.
+
+Implement:
+
+1. Microphone permission.
+2. Record user speech.
+3. Send audio securely to backend.
+4. Transcribe speech.
+5. Detect language.
+6. Send text to AI assistant.
+7. Generate response.
+8. Convert response to speech.
+9. Stream or play audio in the application.
+
+Support:
+
+- Hindi
+- English
+- Hinglish
+- Other supported Indian languages where practical.
+
+Provide:
+
+- Voice input button
+- Listening indicator
+- Processing indicator
+- Audio playback
+- Stop audio button
+- Text fallback
+- Language selector
+
+Do not expose provider API keys in frontend or mobile application.
+
+Store API credentials as server-side environment variables.
+
+---
+
+7. HOSPITAL AND DOCTOR DISCOVERY
+
+Integrate Google Maps Platform.
+
+APIs:
+
+- Places API
+- Routes API
+- Geocoding API
+- Maps SDK
+
+Features:
+
+- Nearby hospitals
+- Diagnostic centres
+- Clinics
+- Specialty filters
+- Distance filters
+- Price filters
+- Map view
+- List view
+- Directions
+- Contact details
+- Verified facility information
+
+For Bhopal, organize discovery by localities such as:
+
+- Ayodhya Nagar
+- Narela Shankri
+- Indrapuri
+- MP Nagar
+- Arera Colony
+- TT Nagar
+- New Market
+- Kolar Road
+- BHEL
+- Other Bhopal localities.
+
+Use actual provider coordinates and official addresses where possible.
+
+Do not fabricate doctors, consultation availability, or hospital services.
+
+---
+
+8. HOSPITAL COMPARISON
+
+Allow users to compare up to four providers.
+
+Display:
+
+- Provider name
+- Address
+- Distance
+- Test/procedure availability
+- Published price
+- Estimated price
+- Source
+- Last verified date
+- Rating where legitimately sourced
+- Facilities
+- Contact details
+
+Comparison should clearly separate:
+
+- Official hospital price
+- Third-party listed price
+- Promotional/discounted price
+- Estimated price
+- Unavailable price
+
+Add an explanation:
+"Why this provider matches your preferences."
+
+Do not automatically recommend a provider solely because it is cheapest.
+
+---
+
+9. MEDICAL REPORT ANALYZER
+
+Implement:
+
+- PDF upload
+- JPG/PNG upload
+- OCR extraction
+- Document parsing
+- Structured result extraction
+- AI summarization
+- Hindi explanation
+- English explanation
+- Medical terminology glossary
+
+Use Sarvam Vision or PaddleOCR where suitable.
+
+The AI should:
+
+- Summarize the uploaded report.
+- Explain terms in simple language.
+- Preserve units and reference ranges.
+- Flag OCR uncertainty.
+- Allow users to verify extracted values.
+- Recommend discussing findings with a qualified clinician.
+
+Do not generate diagnoses from an uploaded report.
+
+Use private storage and strict authorization.
+
+---
+
+10. PERSONALIZED HEALTHCARE PLANNER
+
+Users should be able to:
+
+- Create a healthcare plan.
+- Add appointments.
+- Add diagnostic tests.
+- Track estimated expenses.
+- Track actual expenses.
+- Add follow-up reminders.
+- View budget progress.
+- Export a healthcare expense summary.
+
+Implement notification support using Firebase Cloud Messaging.
+
+---
+
+11. EMERGENCY FACILITY DISCOVERY
+
+Implement:
+
+- Nearby emergency hospitals
+- Emergency department contact information
+- Directions
+- Verified opening/availability information where available
+- Emergency contact information
+
+Do not claim real-time bed availability unless connected to a verified live source.
+
+---
+
+12. COMPLETE WEB AND MOBILE APPLICATION
+
+Web:
+Next.js + TypeScript.
+
+Mobile:
+React Native + Expo + TypeScript.
+
+Design separate interfaces for:
+
+A. Patient
+B. Administrator
+C. Healthcare provider, if provider onboarding is implemented.
+
+Patient screens
+
+1. Splash screen
+2. Onboarding
+3. Login/Register
+4. Patient dashboard
+5. AI healthcare chat
+6. Voice assistant
+7. Cost estimator
+8. Hospital finder
+9. Map view
+10. Hospital details
+11. Hospital comparison
+12. Medical report upload
+13. Report summary
+14. Healthcare planner
+15. Appointment calendar
+16. Expense tracker
+17. Health profile
+18. Notification centre
+19. Privacy settings
+20. Help and support
+
+Admin screens
+
+1. Admin login
+2. Analytics dashboard
+3. Hospital management
+4. Doctor management
+5. Pricing dataset management
+6. Price verification queue
+7. Research source management
+8. User management
+9. Feedback management
+10. AI monitoring
+11. Model version management
+12. Audit logs
+
+---
+
+13. PREMIUM UI/UX DESIGN SYSTEM
+
+Design should look like a high-quality modern healthcare product.
+
+Avoid generic AI-generated dashboard aesthetics.
+
+Design principles:
+
+- Clean white/light background
+- Premium typography
+- Subtle glass surfaces
+- Soft borders
+- Controlled shadows
+- Clear visual hierarchy
+- Professional medical iconography
+- Responsive layouts
+- Accessible contrast
+- Smooth but restrained animations
+
+Avoid:
+
+- Excessive gradients
+- Random colors
+- Oversized decorative cards
+- Excessive rounded containers
+- Fake analytics
+- Fake patient statistics
+- Fake provider ratings
+
+The interface should be usable by people with limited technical experience.
+
+Prioritize mobile accessibility and Hindi readability.
+
+---
+
+14. BACKEND ARCHITECTURE
+
+Use Python FastAPI.
+
+Suggested structure:
+
+backend/
+app/
+main.py
+config.py
+api/
+auth.py
+users.py
+hospitals.py
+doctors.py
+costs.py
+predictions.py
+recommendations.py
+assistant.py
+voice.py
+reports.py
+appointments.py
+planner.py
+admin.py
+emergency.py
+services/
+gemini_service.py
+sarvam_service.py
+maps_service.py
+ocr_service.py
+rag_service.py
+pricing_service.py
+recommendation_service.py
+ml/
+train_cost_model.py
+predict_cost.py
+train_specialty_model.py
+evaluate_models.py
+artifacts/
+database/
+models.py
+schemas.py
+session.py
+migrations/
+security/
+authentication.py
+authorization.py
+encryption.py
+tests/
+
+Implement:
+
+- Request validation
+- Error handling
+- Logging
+- API versioning
+- Authentication
+- Authorization
+- Rate limiting
+- CORS restrictions
+- Health checks
+- API documentation
+
+---
+
+15. DATABASE DESIGN
+
+Use PostgreSQL with PostGIS and pgvector.
+
+Create normalized tables:
+
+users
+roles
+user_profiles
+health_profiles
+consent_records
+hospitals
+hospital_branches
+doctors
+specialties
+hospital_services
+procedures
+diagnostic_tests
+pricing_records
+pricing_sources
+price_verifications
+cost_predictions
+model_versions
+appointments
+healthcare_plans
+healthcare_plan_items
+medical_reports
+report_extractions
+ai_conversations
+ai_messages
+notifications
+user_expenses
+audit_logs
+feedback
+
+Pricing table should include:
+
+id
+provider_id
+branch_id
+service_id
+service_name
+service_category
+body_part
+protocol
+contrast
+standard_price
+discounted_price
+currency
+source_url
+source_type
+verification_status
+collected_at
+last_verified_at
+valid_until
+confidence_level
+notes
+
+Use appropriate indexes, foreign keys, constraints and geospatial indexes.
+
+Implement database migrations safely.
+
+Do not drop or overwrite existing production tables.
+
+---
+
+16. DATA RESEARCH PIPELINE
+
+Build an admin-accessible pricing research workflow.
+
+Pipeline:
+
+1. Discover healthcare provider.
+2. Discover public price source.
+3. Extract published pricing.
+4. Normalize test names.
+5. Match test protocols.
+6. Identify provider branch.
+7. Detect duplicates.
+8. Flag conflicting prices.
+9. Store source URL.
+10. Review verification status.
+11. Approve price record.
+12. Make approved data available to the estimator.
+
+Every price change should retain history.
+
+Use official websites and permitted APIs.
+
+Respect website terms, robots policies, copyright, and rate limits.
+
+Do not bypass logins, access controls, or anti-bot protections.
+
+If data extraction is unavailable, provide a manual price-entry and verification workflow.
+
+---
+
+17. API ENDPOINTS
+
+Implement REST APIs with version prefix /api/v1.
+
+Authentication:
+POST /auth/register
+POST /auth/login
+POST /auth/refresh
+POST /auth/logout
+
+Hospitals:
+GET /hospitals
+GET /hospitals/{id}
+GET /hospitals/nearby
+GET /hospitals/{id}/services
+
+Costs:
+GET /costs/catalog
+POST /costs/estimate
+GET /costs/providers
+GET /costs/history
+
+Predictions:
+POST /predictions/cost
+GET /predictions/{id}
+
+Comparison:
+POST /comparison/hospitals
+
+AI:
+POST /assistant/chat
+POST /assistant/feedback
+
+Voice:
+POST /voice/transcribe
+POST /voice/synthesize
+
+Reports:
+POST /reports/upload
+GET /reports/{id}
+POST /reports/{id}/summarize
+
+Healthcare plans:
+POST /plans
+GET /plans
+PUT /plans/{id}
+POST /plans/{id}/items
+
+Appointments:
+POST /appointments
+GET /appointments
+PUT /appointments/{id}
+
+Admin:
+GET /admin/analytics
+POST /admin/pricing
+PUT /admin/pricing/{id}
+POST /admin/pricing/{id}/verify
+
+Document request and response schemas.
+
+---
+
+18. SECURITY AND RESPONSIBLE AI
+
+Healthcare data is sensitive.
+
+Implement:
+
+- Strong authentication
+- Role-based access
+- Row Level Security
+- Consent management
+- Encryption in transit
+- Encryption at rest
+- Private document storage
+- Short-lived signed download URLs
+- Audit logging
+- Secure secret management
+- Input validation
+- Rate limiting
+- Secure backups
+- Data retention controls
+- User data deletion workflows
+
+Follow applicable Indian data protection and healthcare requirements, including the DPDP Act and relevant rules.
+
+Do not claim legal compliance without an actual compliance assessment.
+
+Never expose API keys, medical documents, or private user information.
+
+Do not train models on personal health data without an appropriate legal basis and explicit required permissions.
+
+---
+
+19. DEPLOYMENT
+
+Preferred architecture:
+
+Frontend:
+Vercel.
+
+Backend:
+Render.
+
+Database:
+Neon PostgreSQL.
+
+Object storage:
+Private S3-compatible storage or another secure provider.
+
+Mobile:
+Expo EAS Build.
+
+Environment variables:
+
+GEMINI_API_KEY=
+SARVAM_API_KEY=
+GOOGLE_MAPS_API_KEY=
+DATABASE_URL=
+JWT_SECRET=
+STORAGE_ACCESS_KEY=
+STORAGE_SECRET_KEY=
+FIREBASE_SERVICE_ACCOUNT=
+
+Never place secret credentials inside frontend environment variables.
+
+Add:
+
+- Production health endpoint
+- Database connection check
+- AI provider health check
+- Voice service health check
+- Structured logs
+- Deployment documentation
+- Rollback instructions
+
+---
+
+20. TESTING REQUIREMENTS
+
+Test all major workflows.
+
+Cost estimation tests:
+
+- MRI Brain Plain
+- MRI Brain Contrast
+- CT Brain Plain
+- CT Brain Contrast
+- USG Whole Abdomen
+- CBC
+- HbA1c
+- Different hospital categories
+- No price available
+- Conflicting prices
+- Expired price records
+
+AI tests:
+
+- Hindi query
+- English query
+- Hinglish query
+- Out-of-scope medical query
+- Emergency-related query
+- Missing source information
+
+Voice tests:
+
+- Microphone permissions
+- Speech transcription
+- Language detection
+- Speech synthesis
+- Playback failures
+
+Security tests:
+
+- Unauthorized access
+- Role restrictions
+- Document access
+- API rate limits
+- Input validation
+
+Do not report a test as passed unless it was actually executed.
+
+---
+
+21. IMPLEMENTATION RULES
+
+Follow these rules strictly:
+
+1. First inspect the existing repository.
+2. Identify the current framework, dependencies, deployment and database.
+3. Preserve working functionality.
+4. Do not delete existing production data.
+5. Create a detailed implementation plan.
+6. Research Bhopal pricing before building the estimator.
+7. Create a research source registry.
+8. Populate the database only with attributable records.
+9. Implement the cost estimator.
+10. Implement AI and RAG.
+11. Implement voice.
+12. Implement hospital discovery.
+13. Implement mobile and web screens.
+14. Implement admin controls.
+15. Add tests.
+16. Deploy and verify the application.
+
+Do not stop after creating the frontend.
+
+Do not use mock API responses in production.
+
+Synthetic data is allowed for clearly labelled demonstrations and model pipeline testing, but never present it as actual hospital pricing.
+
+Do not claim that a model is trained when it is not.
+
+Do not claim that a hospital's price is verified when it has only been scraped from an unverified third-party listing.
+
+---
+
+22. FINAL DELIVERABLES
+
+Provide:
+
+1. Complete working web application.
+2. Complete working Android application.
+3. Backend source code.
+4. Database schema and migrations.
+5. Bhopal healthcare provider database.
+6. Attributed healthcare pricing dataset.
+7. Medical cost estimation engine.
+8. ML training pipeline.
+9. Trained model artifacts where sufficient data exists.
+10. AI assistant with RAG.
+11. Hindi and English voice assistant.
+12. Hospital discovery and comparison.
+13. Medical report OCR.
+14. Healthcare planner.
+15. Admin dashboard.
+16. API documentation.
+17. Deployment configuration.
+18. Test results.
+19. Environment variable template.
+20. Complete architecture documentation.
+21. Known limitations and unverified data report.
+
+FINAL ACCEPTANCE CRITERIA:
+
+A user must be able to:
+
+- Open the application.
+- Register securely.
+- Select Bhopal.
+- Select MRI.
+- Select Brain.
+- Select Plain or Contrast.
+- See real attributable provider pricing where available.
+- See a calculated indicative cost range.
+- See the data sources and verification dates.
+- Compare healthcare providers.
+- Find nearby hospitals.
+- Ask the AI assistant questions in Hindi or English.
+- Use voice interaction.
+- Upload a medical report.
+- Receive a basic report explanation.
+- Create a healthcare plan.
+- Track indicative and actual expenses.
+
+The administrator must be able to add, review, verify, and update provider pricing.
+
+The system must never invent unavailable medical pricing.
+
+Build this as a scalable Indian healthcare technology platform, with Bhopal as the initial launch city and a clean architecture for future expansion.
