@@ -29,6 +29,8 @@ type Value = {
 };
 type ReportDetail = {
   report: ReportRow;
+  file_available?: boolean;
+  message?: string | null;
   extraction: {
     values: Value[];
     text_excerpt: string | null;
@@ -40,6 +42,8 @@ type ReportDetail = {
 };
 
 const MAX_REPORT_BYTES = 10 * 1024 * 1024;
+const MISSING_FILE_COPY =
+  "The server restarted and removed its local copy of this file. The database entry is still here, but the original must be uploaded again. You can remove this old entry below.";
 
 const flagTone: Record<string, "accent" | "alert" | "neutral"> = {
   within_range: "accent",
@@ -133,16 +137,41 @@ export default function ReportsPage() {
     }
   }
 
+  function missingFileDetail(message: string) {
+    setError(MISSING_FILE_COPY);
+    setDetail((previous) => previous
+      ? { ...previous, file_available: false, message }
+      : previous);
+  }
+
   async function regenerateSummary() {
     if (!detail) return;
+    setError(null);
     try {
-      await api(`/reports/${detail.report.id}/summarize`, {
-        method: "POST",
-        body: { language: summaryLang },
-      });
+      const result = await api<{ status?: string; message?: string }>(
+        `/reports/${detail.report.id}/summarize`,
+        { method: "POST", body: { language: summaryLang } }
+      );
+      if (result.status === "file_missing") {
+        setError(result.message || "The stored file is no longer available. Please upload it again.");
+      }
       await openReport(detail.report.id);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not regenerate the summary");
+      const message = err instanceof ApiError ? err.message : "Could not regenerate the summary";
+      if (/stored file is missing/i.test(message)) missingFileDetail(message);
+      else setError(message);
+    }
+  }
+
+  async function removeReport(id: string) {
+    setError(null);
+    try {
+      await api(`/reports/${id}`, { method: "DELETE" });
+      if (detail?.report.id === id) setDetail(null);
+      await loadReports();
+      setNotice("Old report entry removed. Upload the file again if you still need it.");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not remove the report entry");
     }
   }
 
@@ -152,7 +181,9 @@ export default function ReportsPage() {
       const token = await api<{ token: string }>(`/reports/${detail.report.id}/download-token`);
       window.open(`/api/v1/reports/${detail.report.id}/download?token=${token.token}`, "_blank");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Download link failed");
+      const message = err instanceof ApiError ? err.message : "Download link failed";
+      if (/stored file is missing/i.test(message)) missingFileDetail(message);
+      else setError(message);
     }
   }
 
@@ -273,9 +304,24 @@ export default function ReportsPage() {
                         </button>
                       ))}
                     </div>
-                    <Button size="sm" variant="secondary" onClick={download}>Original</Button>
+                    <Button size="sm" variant="secondary" onClick={download}
+                            disabled={detail.file_available === false}>Original</Button>
                   </div>
                 </div>
+
+                {detail.file_available === false && (
+                  <div className="mt-4 rounded-lg border border-alert/25 bg-alert-soft p-3">
+                    <p className="text-[12px] font-medium text-alert">Original file is no longer stored</p>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-alert">
+                      {detail.message || "The server restarted and removed its local copy. The database entry is still here, but the file must be uploaded again."}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button size="sm" variant="secondary" onClick={() => removeReport(detail.report.id)}>
+                        Remove this entry
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
                 {summary ? (
                   <p className="mt-4 whitespace-pre-wrap rounded-lg border border-line bg-canvas/60 p-3 text-[12.5px] leading-relaxed text-ink">
@@ -289,7 +335,7 @@ export default function ReportsPage() {
                   </div>
                 )}
 
-                {detail.report.status === "needs_manual_text" && (
+                {(detail.report.status === "needs_manual_text" || detail.report.status === "file_missing") && (
                   <div className="mt-4 rounded-lg border border-gold/30 bg-gold-soft/60 p-3">
                     <p className="text-[12px] font-medium text-[#6b5312]">Type the printed values</p>
                     <p className="mt-1 text-[11px] leading-relaxed text-[#6b5312]">

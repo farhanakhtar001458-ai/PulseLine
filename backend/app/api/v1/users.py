@@ -79,7 +79,7 @@ def delete_account(request: Request, user: User = Depends(get_current_user),
     from app.services import report_service
 
     for report in report_service.user_reports(db, user.id):
-        report_service.delete_file(report)
+        report_service.delete_file(db, report)
     write_audit(db, actor_id=None, action="account.delete", entity="user", meta={"user_id": user.id},
                 ip=client_ip(request))
     db.delete(user)

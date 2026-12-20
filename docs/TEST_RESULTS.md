@@ -7,7 +7,7 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-141 passed, 6 warnings in 11.88s
+143 passed, 6 warnings in 10.71s
 ```
 
 Coverage by module (11 test files):
@@ -207,7 +207,7 @@ following are request/response contract tests with a fake HTTP transport, not a 
 $ pytest app/tests/test_sarvam_voice.py -q
 22 passed
 $ pytest -q
-127 passed, 6 warnings in 12.12s
+143 passed, 6 warnings in 10.71s   # current full suite
 ```
 
 Covered and passing:

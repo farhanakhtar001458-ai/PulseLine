@@ -18,6 +18,7 @@ from sqlalchemy import (
     Index,
     Integer,
     JSON,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -302,6 +303,27 @@ class MedicalReport(Base):
     status: Mapped[str] = mapped_column(String(30), default="uploaded")
     ocr_engine: Mapped[str | None] = mapped_column(String(60), nullable=True)
     ocr_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ReportFile(Base):
+    """The uploaded bytes, kept in PostgreSQL so a Render restart cannot orphan a report.
+
+    Render's free web service has an ephemeral disk. The medical_reports row lives in Neon,
+    but a file written under storage_dir disappears on redeploy/restart. Keeping the bytes in
+    a separate table (created by init_db; no ALTER of an existing table) makes the report,
+    extraction and download survive those restarts.
+    """
+
+    __tablename__ = "report_files"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    report_id: Mapped[str] = mapped_column(
+        ForeignKey("medical_reports.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.core.errors import AppError, NotFound, UpstreamUnavailable
-from app.models import MedicalReport, ReportExtraction, User
+from app.models import MedicalReport, ReportExtraction, ReportFile, User
 from app.services import ocr_service
 
 settings = get_settings()
@@ -53,22 +53,84 @@ async def save_upload(db: Session, user: User, upload: UploadFile) -> MedicalRep
     if len(data) > MAX_BYTES:
         raise AppError(f"File is larger than {settings.max_report_upload_mb} MB")
 
-    key = f"{user.id}/{uuid.uuid4().hex}{Path(upload.filename or 'report').suffix.lower() or '.bin'}"
-    path = settings.storage_dir / key
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-
+    suffix = Path(upload.filename or "report").suffix.lower() or ".bin"
+    # Render's web-service disk is ephemeral. The bytes live in PostgreSQL (Neon) so a
+    # restart/redeploy cannot leave a medical_reports row pointing at a deleted file.
     report = MedicalReport(user_id=user.id, filename=(upload.filename or "report")[:255],
-                           content_type=content_type, size_bytes=len(data), storage_key=key,
-                           status="uploaded")
+                           content_type=content_type, size_bytes=len(data),
+                           storage_key=f"db/{uuid.uuid4().hex}{suffix}", status="uploaded")
     db.add(report)
+    db.flush()
+    db.add(ReportFile(report_id=report.id, data=data, content_type=content_type,
+                      size_bytes=len(data)))
     db.commit()
     db.refresh(report)
     return report
 
 
+MISSING_FILE_MESSAGE = (
+    "The stored copy of this report is no longer available because the server restarted. "
+    "The database entry is intact, but the original bytes were on local disk. Please upload "
+    "the file again; you can delete this old entry."
+)
+
+
 def report_path(report: MedicalReport) -> Path:
     return settings.storage_dir / report.storage_key
+
+
+def _legacy_path(report: MedicalReport) -> Path | None:
+    path = report_path(report)
+    try:
+        if path.exists() and path.is_file():
+            return path
+    except OSError:
+        pass
+    return None
+
+
+def read_report_bytes(db: Session, report: MedicalReport) -> bytes:
+    """Prefer the database copy; lazily migrate old local-disk uploads when they still exist."""
+    record = db.scalar(select(ReportFile).where(ReportFile.report_id == report.id))
+    if record is not None and record.data:
+        return bytes(record.data)
+    legacy = _legacy_path(report)
+    if legacy is not None:
+        data = legacy.read_bytes()
+        db.add(ReportFile(report_id=report.id, data=data, content_type=report.content_type,
+                          size_bytes=len(data)))
+        db.commit()
+        return data
+    raise NotFound(MISSING_FILE_MESSAGE)
+
+
+def has_report_file(db: Session, report: MedicalReport) -> bool:
+    if db.scalar(select(ReportFile.id).where(ReportFile.report_id == report.id)):
+        return True
+    return _legacy_path(report) is not None
+
+
+def store_report_file(db: Session, report: MedicalReport, data: bytes) -> None:
+    record = db.scalar(select(ReportFile).where(ReportFile.report_id == report.id))
+    if record is None:
+        db.add(ReportFile(report_id=report.id, data=data, content_type=report.content_type,
+                          size_bytes=len(data)))
+    else:
+        record.data = data
+        record.size_bytes = len(data)
+    db.commit()
+
+
+def delete_file(db: Session, report: MedicalReport) -> None:
+    record = db.scalar(select(ReportFile).where(ReportFile.report_id == report.id))
+    if record is not None:
+        db.delete(record)
+    legacy = _legacy_path(report)
+    if legacy is not None:
+        try:
+            legacy.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def get_for_user(db: Session, report_id: str, user: User) -> MedicalReport:
@@ -82,14 +144,6 @@ def user_reports(db: Session, user_id: str) -> list[MedicalReport]:
     return db.scalars(select(MedicalReport).where(MedicalReport.user_id == user_id)).all()
 
 
-def delete_file(report: MedicalReport) -> None:
-    path = report_path(report)
-    try:
-        path.unlink(missing_ok=True)
-    except OSError:
-        pass
-
-
 def latest_extraction(db: Session, report_id: str) -> ReportExtraction | None:
     return db.scalar(select(ReportExtraction).where(ReportExtraction.report_id == report_id)
                      .order_by(ReportExtraction.created_at.desc()))
@@ -97,10 +151,17 @@ def latest_extraction(db: Session, report_id: str) -> ReportExtraction | None:
 
 def process_report(db: Session, report: MedicalReport, *, language: str = "en") -> dict:
     """Extract text and values, then produce a reading-aid summary."""
-    path = report_path(report)
-    if not path.exists():
-        raise NotFound("Stored file is missing")
-    data = path.read_bytes()
+    try:
+        data = read_report_bytes(db, report)
+    except NotFound:
+        report.status = "file_missing"
+        db.commit()
+        return {
+            "report_id": report.id,
+            "status": "file_missing",
+            "message": MISSING_FILE_MESSAGE,
+            "next_step": "Upload the original file again, or type the printed values manually.",
+        }
     try:
         extracted = ocr_service.extract_text(data, report.content_type, report.filename)
     except UpstreamUnavailable as exc:

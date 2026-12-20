@@ -80,6 +80,15 @@ Chat history (authenticated):
 The web client uses these for its sidebar, delete-with-confirmation and regenerate actions. No schema
 change was required — the existing `ai_conversations` / `ai_messages` tables are reused.
 
+### Reports storage
+
+`POST /reports/upload` writes the original bytes to the `report_files` table (PostgreSQL BYTEA;
+SQLite BLOB in development) instead of relying on Render's ephemeral disk. `GET /reports/{id}`
+returns `file_available`; when an older row has lost its file, the response includes a clear
+message and the UI offers to remove the stale entry. Downloads read from the database, with a
+lazy migration for files still present under `backend/storage/`. No column on `medical_reports`
+was altered; `init_db` creates the new table.
+
 ### Voice
 
 - `POST /voice/transcribe` — multipart `file` (WAV, MP3, M4A/MP4, AAC, FLAC, OGG/Opus, AIFF, AMR,

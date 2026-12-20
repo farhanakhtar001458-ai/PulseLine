@@ -41,7 +41,7 @@ labelled as demo data in the UI and README.
 | Sarvam Saaras v4 STT | `optional_not_configured` | `/voice/transcribe` → 503 when the key is absent, 502 with Sarvam's reason when it rejects the audio; clients keep text input available (no substitute speech provider) |
 | Sarvam Bulbul v4 Flash TTS | Same | `/voice/synthesize` → 503 when absent, 502 on a rejected key/speaker; no substitute TTS provider, text stays available |
 | Google Maps Platform | Not configured | Distances use haversine from locality centroids (±1–2 km error) |
-| S3 storage | Not configured | Reports stored on local disk under `backend/storage/` |
+| S3 storage | Not configured | Report bytes are stored in PostgreSQL (`report_files`, BYTEA) so Render restarts do not orphan them; legacy local files under `backend/storage/` are migrated on first read |
 | FCM push | Not configured | Reminders are stored and shown in-app only |
 | Sarvam Vision OCR | Endpoint not provisioned | PaddleOCR PP-OCR v4 models run locally via RapidOCR/ONNX and are labelled as such |
 
