@@ -62,7 +62,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert  # noqa: E402
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
-from app.core.database import SessionLocal, engine, init_db  # noqa: E402
+from app.core.database import SessionLocal, engine  # noqa: E402
 from app.models import Hospital, MedicalRate  # noqa: E402
 
 TODAY = date.today().isoformat()
@@ -713,10 +713,13 @@ def parse_pmjay_csv(path: Path, source: Source) -> tuple[list[dict], dict]:
             rows.append(build_rate(
                 source_name=source.name, source_url=source.url, code=code, procedure_name=name,
                 category=category, base_amount=amount, specialty=specialty,
-                policy="cghs_2025_reference",
+                policy="none_pmjay_national_package",
                 source_amounts={"pmjay_national_package_amount": amount},
                 inclusions=inclusions,
-                notes="PM-JAY HBP 2022 national package amount; tier/accreditation/ward factors are an indicative CGHS-style reference, not an NHA-published tier rate.",
+                city_tier="national",
+                accreditation="not_applicable",
+                ward="not_applicable",
+                notes="PM-JAY HBP 2022 package amount retained exactly as published in the source extraction; no CGHS tier, accreditation, or ward multiplier is applied. Source mirror extraction; verify against the current official NHA HBP schedule before clinical or billing use.",
             ))
     return rows, invalid
 
@@ -1032,9 +1035,19 @@ def main(argv: list[str] | None = None) -> int:
     hospital_sha = write_backup(hospital_path, hospital_rows)
     rate_sha = write_backup(rate_path, rate_rows)
 
+    # Production ingestion must never bootstrap or mutate the database schema.
+    # The required tables must already exist; schema changes are handled separately.
+    existing_tables = sorted(inspect(engine).get_table_names()) if not args.dry_run else []
+    required_tables = {"hospitals", "medical_rates"}
+    missing_tables = sorted(required_tables - set(existing_tables))
+    if not args.dry_run and missing_tables:
+        raise RuntimeError(
+            "Required ingestion table(s) are missing; refusing schema creation: "
+            + ", ".join(missing_tables)
+        )
+
     db_totals = {"hospitals": 0, "medical_rates": 0}
     if not args.dry_run:
-        init_db()
         db = SessionLocal()
         try:
             db_totals["hospitals"] = upsert(db, Hospital, hospital_rows, ("external_id",))
@@ -1046,8 +1059,10 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             db.close()
 
-    existing_tables = sorted(inspect(engine).get_table_names())
-    cache_summary = populate_cache(rate_rows, hospital_rows, {})
+    cache_summary = (
+        {"status": "skipped", "reason": "Dry-run mode; no external cache writes performed."}
+        if args.dry_run else populate_cache(rate_rows, hospital_rows, {})
+    )
 
     bhopal = sum(1 for row in hospital_rows
                  if "bhopal" in f"{row.get('city') or ''} {row.get('district') or ''}".lower())
