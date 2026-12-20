@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import select
+from sqlalchemy import select, text as sql_text
 from sqlalchemy.orm import Session
 
 from app.config import DATA_DIR, get_settings
@@ -69,6 +69,61 @@ def providers_for_service(service_key: str = Query(...), db: Session = Depends(g
         "service": pricing_service.service_to_dict(service),
         "providers": [p.as_dict() for p in prices],
         "note": "One current price per provider. Third-party listings are labelled.",
+    }
+
+
+@router.get("/reference-rates")
+def reference_rates(
+    q: str | None = Query(default=None, max_length=120),
+    category: str | None = Query(default=None, max_length=60),
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100000),
+    db: Session = Depends(get_db),
+):
+    """Paginated read-only view of the imported CGHS/PM-JAY reference-rate catalogue."""
+    conditions = []
+    params: dict = {"limit": limit, "offset": offset}
+    if q and q.strip():
+        conditions.append(
+            "(procedure_name ILIKE :pattern OR code ILIKE :pattern OR specialty ILIKE :pattern "
+            "OR source_name ILIKE :pattern)"
+        )
+        params["pattern"] = f"%{q.strip()}%"
+    if category and category.strip():
+        conditions.append("LOWER(category) = LOWER(:category)")
+        params["category"] = category.strip()
+    where_sql = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    total = db.execute(
+        sql_text("SELECT COUNT(*) FROM medical_rates" + where_sql), params
+    ).scalar_one()
+    rows = db.execute(
+        sql_text(
+            "SELECT id, source_name, source_url, code, procedure_name, category, specialty, "
+            "base_amount, amount, currency, unit, city_tier, accreditation, ward, "
+            "tier_multiplier, accreditation_multiplier, ward_multiplier, multiplier_policy, "
+            "source_amounts, inclusions, notes, is_indicative "
+            "FROM medical_rates" + where_sql +
+            " ORDER BY category, procedure_name, code LIMIT :limit OFFSET :offset"
+        ),
+        params,
+    ).mappings().all()
+    categories = db.execute(
+        sql_text("SELECT category, COUNT(*) AS records FROM medical_rates "
+                 "GROUP BY category ORDER BY category")
+    ).mappings().all()
+    return {
+        "results": [dict(row) for row in rows],
+        "count": len(rows),
+        "total": int(total),
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + len(rows) < total,
+        "total_records": int(db.execute(sql_text("SELECT COUNT(*) FROM medical_rates")).scalar_one()),
+        "categories": [{"category": row["category"], "records": int(row["records"])} for row in categories],
+        "note": (
+            "CGHS/PM-JAY amounts are government reference/package rates, not a confirmed quote from "
+            "a particular hospital. Check source, category, unit, ward and inclusions before comparing."
+        ),
     }
 
 
