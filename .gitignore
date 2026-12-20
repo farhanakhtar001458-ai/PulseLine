@@ -39,3 +39,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# Large raw government datasets: reproducible via scripts/ingest_healthcare_data.py
+data/raw/*
+!data/raw/README.md

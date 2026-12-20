@@ -130,12 +130,12 @@ Details and gaps: [`docs/DATA_RESEARCH.md`](docs/DATA_RESEARCH.md).
 ## Testing
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest -q     # 156 passed
+cd backend && ../.venv/bin/python -m pytest -q     # 161 passed, 2 skipped (OCR libGL here)
 cd web && npm run build && npx tsc --noEmit        # clean
 cd mobile && npx tsc --noEmit                      # clean
 ```
 
-Executed evidence and the list of what was **not** tested: [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md). The live patient-simulation audit (118 checks, bug IDs, deployment status, patient verdict) is [`docs/AUDIT_PATIENT_SIM.md`](docs/AUDIT_PATIENT_SIM.md).
+Executed evidence and the list of what was **not** tested: [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md). The live patient-simulation audit (118 checks, bug IDs, deployment status, patient verdict) is [`docs/AUDIT_PATIENT_SIM.md`](docs/AUDIT_PATIENT_SIM.md). Hospital-directory and CGHS/PM-JAY ingestion: [`docs/DATA_INGESTION.md`](docs/DATA_INGESTION.md).
 
 ## Deliverables
 
@@ -163,6 +163,7 @@ Executed evidence and the list of what was **not** tested: [`docs/TEST_RESULTS.m
 | 20 | Architecture documentation | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | 21 | Limitations + unverified-data report | [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) |
 | 22 | Live patient-simulation audit report | [`docs/AUDIT_PATIENT_SIM.md`](docs/AUDIT_PATIENT_SIM.md) |
+| 23 | Hospital + CGHS/PM-JAY data ingestion | `scripts/ingest_healthcare_data.py`, [`docs/DATA_INGESTION.md`](docs/DATA_INGESTION.md) |
 
 ## Security and privacy
 
