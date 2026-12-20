@@ -78,7 +78,10 @@ def readiness(db: Session = Depends(get_db)):
     storage_ok = settings.storage_dir.exists() and settings.storage_dir.is_dir()
     checks["storage"] = {
         "status": "ok" if storage_ok else "error",
-        "detail": ("local private directory" if not settings.storage_bucket else
+        "backend": "postgres_bytea",
+        "detail": ("uploaded report bytes live in PostgreSQL report_files; "
+                   "legacy local files are migrated on first read"
+                   if not settings.storage_bucket else
                    "S3-compatible bucket configured; verify credentials in deployment"),
     }
 
