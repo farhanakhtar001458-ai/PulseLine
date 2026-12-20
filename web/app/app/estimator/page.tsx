@@ -138,9 +138,9 @@ export default function EstimatorPage() {
       <Card className="p-4">
         <p className="text-[12px] font-medium text-ink">Explore the complete imported data</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <LinkButton href="/app/rates" variant="secondary" className="h-9 text-[12px]">All 3,478 government reference rates</LinkButton>
-          <LinkButton href="/app/provider-prices" variant="secondary" className="h-9 text-[12px]">All 74 provider price records</LinkButton>
-          <LinkButton href="/app/directory" variant="secondary" className="h-9 text-[12px]">Search 30,292 hospitals</LinkButton>
+          <LinkButton href="/app/rates" variant="secondary" className="h-9 text-[12px]">Browse government reference rates</LinkButton>
+          <LinkButton href="/app/provider-prices" variant="secondary" className="h-9 text-[12px]">Browse provider price records</LinkButton>
+          <LinkButton href="/app/directory" variant="secondary" className="h-9 text-[12px]">Search national hospital directory</LinkButton>
         </div>
         <p className="mt-2 text-[11px] leading-relaxed text-muted">Reference rates are not hospital quotations. Provider records retain their own source and verification status.</p>
       </Card>
