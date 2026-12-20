@@ -13,7 +13,9 @@ import {
   assistantStatus,
   deleteConversation,
   getConversation,
+  isRawContentBlock,
   listConversations,
+  normalizeAnswer,
   streamChat,
   type AssistantStatus,
   type ChatLanguage,
@@ -246,7 +248,7 @@ export default function AssistantPage() {
           key: `loaded-${message.id}`,
           id: message.id,
           role: message.role,
-          content: message.content,
+          content: normalizeAnswer(message.content),
           sources: message.sources,
           safety_flags: message.safety_flags,
           engine: message.engine,
@@ -327,7 +329,7 @@ export default function AssistantPage() {
       if (conversationTitle === "New chat") setConversationTitle(content.slice(0, 60));
       patchMessage(assistantKey, {
         id: reply.message_id,
-        content: reply.answer,
+        content: normalizeAnswer(reply.answer),
         sources: reply.sources,
         safety_flags: reply.safety_flags,
         engine: reply.engine,
@@ -347,7 +349,7 @@ export default function AssistantPage() {
         onDone: (done) => {
           patchMessage(assistantKey, {
             id: done.message_id,
-            content: done.answer,
+            content: normalizeAnswer(done.answer),
             sources: done.sources,
             safety_flags: done.safety_flags,
             engine: done.engine,
@@ -967,7 +969,9 @@ const AssistantMessage = memo(function AssistantMessage({
 }) {
   const emergency = message.safety_flags?.includes("emergency_escalation");
   const refused = message.safety_flags?.includes("refused_diagnosis_or_prescription");
-  const showTyping = message.streaming && !message.content;
+  // A lagging backend may still stream a serialised block; keep the typing state until the
+  // final (normalised) answer arrives instead of showing the dict.
+  const showTyping = message.streaming && (!message.content || isRawContentBlock(message.content));
 
   return (
     <div className="group flex gap-3">
@@ -1001,7 +1005,7 @@ const AssistantMessage = memo(function AssistantMessage({
         ) : (
           <div className={cx(message.streaming && "cursor-default")}>
             <ChatMarkdown content={message.content} />
-            {message.streaming && (
+            {message.streaming && !showTyping && (
               <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse-soft rounded bg-accent" />
             )}
           </div>
