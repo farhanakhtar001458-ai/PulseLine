@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     sarvam_api_key: str | None = None
     sarvam_stt_model: str = "saaras:v4"
     sarvam_tts_model: str = "bulbul:v4-flash"
+    # Must belong to sarvam_tts_model. Empty = safe default for the model
+    # (persona ID for v4-flash, "meera" for v3).
+    sarvam_tts_speaker: str | None = None
     google_maps_api_key: str | None = None
 
     # Storage: local private dir by default; S3-compatible config for production

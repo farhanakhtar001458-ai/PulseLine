@@ -48,6 +48,13 @@ class UpstreamUnavailable(AppError):
     code = "provider_unavailable"
 
 
+class UpstreamError(AppError):
+    """The provider was reachable but rejected the request (bad key, payload, etc.)."""
+
+    status_code = 502
+    code = "provider_error"
+
+
 async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,

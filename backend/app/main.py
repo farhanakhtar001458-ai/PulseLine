@@ -107,7 +107,28 @@ def startup() -> None:
                 logger.info("seeded development dataset: %s", result)
             else:
                 logger.warning("Production database has no providers. Run the seed/import job manually.")
+    from app.services import sarvam_service
+
+    voice = sarvam_service.health()
+    if voice["configured"]:
+        logger.info(
+            "Sarvam voice ready (stt=%s, tts=%s, speaker=%s)",
+            voice["stt_model"], voice["tts_model"], voice["tts_speaker"],
+        )
+    else:
+        logger.warning(
+            "Sarvam voice disabled: missing environment variable(s) %s. "
+            "Voice endpoints return 503 with provider_unavailable until SARVAM_API_KEY is set.",
+            ", ".join(voice["missing_env"]),
+        )
     logger.info("PulseLine API ready (environment=%s, ai=%s)", settings.environment, settings.ai_status())
+
+
+@app.on_event("shutdown")
+def shutdown() -> None:
+    from app.services import sarvam_service
+
+    sarvam_service.close()
 
 
 @app.get("/", include_in_schema=False)
