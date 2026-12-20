@@ -166,15 +166,14 @@ These are marked separately from the passing automated tests; no claim of real-d
 
 ## 7. Deployment status
 
-- **Vercel:** a preview build of this branch (`fe78d95`) is **READY**:
-  `dpl_8hGGyBEXdRt1Czcejp6mr3BZ4Bhx` (`https://pulseline-4iouamuhv-farhanakhtar001458-ai.vercel.app`,
-  branch alias `pulseline-git-arena-35786bdb-pulseline-farhanakhtar001458-ai.vercel.app`).
-  The previous production deployment is `https://pulseline-seven.vercel.app`
-  (`dpl_4bDJj8kiEZrF5Sz3z99a6Aa5j4or`), built from the previous merged commit. Production is not
-  updated until this branch is merged/deployed.
+- **Vercel:** PR #6 was merged as `9481815`. The production deployment
+  `dpl_DBearP7siG1rV85jso1pPPjfR6eo` is **READY/PROMOTED** at
+  `https://pulseline-seven.vercel.app` (built from `9481815`; the public `/login` page returns
+  HTTP 200). A preview build of the feature commit `fe78d95` also succeeded
+  (`dpl_8hGGyBEXdRt1Czcejp6mr3BZ4Bhx`).
 - **Render backend:** still on the old commit. This sandbox has no Render access, so the user must
   run a Manual Deploy. Until then, production's new assistant/voice-mode behaviour is not live even
-  if the web build is.
+  though the web build is. This is the one deployment step the agent could not perform.
 - No database migration is required for this change.
 
 ## 8. Remaining limitations
