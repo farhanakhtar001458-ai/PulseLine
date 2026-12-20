@@ -23,9 +23,9 @@ deleted, no real appointment or emergency call was placed, and no production pri
 | Backend test suite | **156 passed, 0 failed, 0 skipped** (`pytest -q`, 12.9 s). |
 | Bugs found and fixed during the audit | **7** (2 High/Medium assistant defects, 2 appointment-validation defects, 1 coordinate-validation defect, 1 data-integrity warning, 1 stale health label). |
 | Bugs found and not fixed | **1 documented limitation** (logout does not revoke an already-issued access token) and **1 non-defect** (no dedicated appointments page). |
-| Is production fully deployed? | **No.** The frontend was at `4279bc8`; the Render backend was still serving the older build with local-directory storage. A redeploy is required — see section E. |
+| Is production fully deployed? | **No.** The frontend was at `4279bc8`; the Render backend was still serving the older build with local-directory storage at 14:47 UTC. A redeploy is required — see section E. |
 | Could browser interaction be verified? | **No.** Chromium could not be installed in this sandbox (`ECONNRESET`). All web checks are HTTP status + server-rendered shell checks, not click-through browser automation. |
-| Are live Gemini, Sarvam or Google Maps calls verified? | **No.** The sandbox had no keys. Those paths ran in their documented degraded modes; voice correctly returned 503 and the assistant labelled itself `grounded_kb_fallback`. |
+| Are live Gemini, Sarvam or Google Maps calls verified? | **No.** The local audit stack had no keys. Those paths ran in their documented degraded modes; voice correctly returned 503 and the assistant labelled itself `grounded_kb_fallback`. Production reports Gemini and Sarvam keys as configured, but no live model/voice call was made from this audit. |
 
 **Verdict in one line:** the product is coherent and honest for a Bhopal patient using the
 verified dataset, and the important safety paths (emergency, diagnosis refusal, no invented
@@ -158,10 +158,14 @@ regression that PR #9 was written for and it held.
 At 13:48–13:51 UTC the public frontend was live at commit `4279bc8` and advertised 74 prices,
 81 tests/procedures and 58 official-site sources. Its `/api/v1/health` showed `degraded` only for
 `cost_model: not_trained`; database, pricing dataset, embeddings and vector store were healthy.
-The same health payload still said storage was a **local private directory**, which proves the
-Render backend had not picked up the PostgreSQL bytea storage change. A re-check at 14:45 UTC
-failed with a sandbox network error, so this is the last verified production observation, not a
-claim about the current minute.
+
+A fresh public health read at **14:47:17 UTC** (after this audit's PR was merged to `main`)
+confirmed the same picture: 74 prices / 19 providers / 81 services, pgvector 12/12, Gemini
+`gemini-3.5-flash-lite` **configured**, Sarvam **configured** (`saaras:v4`, `bulbul:v4-flash`,
+`simran_en_customer`), Maps `local_fallback`, FCM `not_configured`, and storage still
+**`local private directory`**. That last field proves the Render backend had not picked up the
+PostgreSQL bytea storage change, even though the frontend was current. No live Gemini or Sarvam
+call was made from this audit, so "configured" is not read as "verified working" here.
 
 ---
 
@@ -356,9 +360,9 @@ quality or data integrity; **S4** cosmetic/documentation.
 | Surface | State | Evidence |
 | --- | --- | --- |
 | Vercel frontend | **Live at `4279bc8`** (promoted deployment #9) | Public site and `/api/v1/health` reachable at 13:48–13:51 UTC; site advertises 74 prices / 81 services / 58 sources |
-| Render backend | **Stale — redeploy required** | Public health still says storage is a local private directory, while the source now reports `postgres_bytea` |
+| Render backend | **Stale — redeploy required** | Public health at 14:47:17 UTC still says storage is a local private directory, while the source now reports `postgres_bytea` |
 | Fixes from this audit | **Not deployed** | They exist in the working branch and pass locally; no push/deploy was performed as part of this audit |
-| Environment variables | Not verifiable from the sandbox | Render dashboard not available; the public health payload shows Gemini/Sarvam/Maps/FCM as not configured |
+| Environment variables | Partly visible | Public health at 14:47 UTC: Gemini and Sarvam configured; Maps `local_fallback`; FCM `not_configured`. Render dashboard itself is not available from the sandbox, and no live model/voice call was made. |
 | Database migrations | None added | No schema changes were needed for these fixes |
 
 **Do not read the frontend deployment as a backend deployment.** The correctly deployed frontend
@@ -401,8 +405,8 @@ successful observation, not a claim that nothing changed afterwards.
 | --- | --- |
 | No dedicated appointments page; appointments inside planner | Discoverability, not functionality |
 | Logout leaves the access token valid until expiry | Shared-device risk; needs architecture decision |
-| No live Gemini/RAG generation | Answers are curated/grounded but less conversational; labelled honestly |
-| No live Sarvam STT/TTS | Voice mode returns an explicit 503; text still works; **no substitute TTS is used** |
+| Live Gemini/RAG generation not exercised (production key exists) | Local answers are curated/grounded but less conversational; labelled honestly. Production model quality remains unverified by this audit. |
+| Live Sarvam STT/TTS not exercised (production key exists) | The local stack returns an explicit 503; text still works; **no substitute TTS is used**. Production voice quality remains unverified by this audit. |
 | No live Google Maps | Distances are haversine from locality centroids, ±1–2 km |
 | No browser automation | Visual layout, responsive behaviour, focus states, and hydration errors are not verified |
 | Production backend stale | Patients on the public site may still hit the old storage path until Render redeploys |
