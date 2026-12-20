@@ -181,6 +181,9 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     language: Literal["en", "hi", "hinglish"] | None = None
     conversation_id: str | None = None
+    # Regenerate the previous answer in place: the duplicate user turn is not stored and the
+    # last assistant message is replaced. Default keeps the existing contract unchanged.
+    regenerate: bool = False
 
 
 class ChatResponse(BaseModel):

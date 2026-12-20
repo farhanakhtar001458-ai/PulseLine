@@ -79,7 +79,10 @@ Total JSON API routes: **88**. Base path `/api/v1`. All responses use the error 
 | Method | Path | Handler |
 | --- | --- | --- |
 | POST | `/api/v1/assistant/chat` | `chat` |
+| POST | `/api/v1/assistant/chat/stream` | `chat_stream` (SSE) |
+| GET | `/api/v1/assistant/conversations` | `conversations` |
 | GET | `/api/v1/assistant/conversations/{conversation_id}` | `conversation` |
+| DELETE | `/api/v1/assistant/conversations/{conversation_id}` | `delete_conversation` |
 | POST | `/api/v1/assistant/feedback` | `feedback` |
 | POST | `/api/v1/assistant/specialty` | `specialty` |
 | GET | `/api/v1/assistant/status` | `status` |

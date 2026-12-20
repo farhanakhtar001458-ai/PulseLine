@@ -7,10 +7,10 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-92 passed, 4 warnings in 10.09s
+97 passed, 4 warnings in 11.21s
 ```
 
-Coverage by module (8 test files):
+Coverage by module (9 test files):
 
 | File | What it proves |
 | --- | --- |
@@ -22,6 +22,7 @@ Coverage by module (8 test files):
 | `test_admin.py` | price add/verify/history, source URL required, negative price 422, quote approval → `verified_quotation`, model registry, feedback resolve |
 | `test_vector_pipeline.py` | 768-dim deterministic embeddings, shared query/document space, vector store coverage, assistant sources name the retriever, `/health` exposes OCR/embeddings/vector store |
 | `test_planner_reports.py` (OCR) | image lab report read by RapidOCR with flags; scanned PDF rendered + OCR'd |
+| `test_chat_ui_api.py` | history list scoped to the owner, delete ownership (404 for others), regenerate replaces instead of duplicating, SSE deltas reconstruct the stored answer, emergency guardrail survives streaming |
 
 The four warnings are Starlette's `on_event` deprecation notice and PyMuPDF's `fitz` alias
 notice — no test failures, no errors.
@@ -54,6 +55,21 @@ uvicorn on :8000):
 /app/finder       200      /admin           200
 /app/compare      200
 ```
+
+### Chat surface (`/app/assistant`)
+
+```
+POST /assistant/chat/stream (through the Next proxy)
+→ event: meta → 29 × event: delta → event: done
+→ joined deltas === done.answer (newlines preserved), engine pricing_engine, language hinglish
+GET  /assistant/conversations            → owner's chats only (another account sees none)
+POST /assistant/chat {regenerate:true}   → stays at 2 messages, new assistant message id
+DELETE /assistant/conversations/{id}     → 204, then 404 on re-read
+```
+
+Streaming, history, regenerate and delete were exercised through the running stack. The markdown
+renderer and composer are covered by `tsc` and the production build; no headless browser was
+available in this sandbox, so there is no Playwright/screenshot evidence yet.
 
 ## 3. Mobile
 
