@@ -70,6 +70,10 @@ Run against `http://127.0.0.1:3000/api/v1/*` (the exact path the browser uses):
 ```
 POST /costs/estimate {"service_key":"mri_brain_plain","city":"Bhopal"}
 → status ok, min 4098, expected 6000, max 6000, confidence Medium
+POST /costs/estimate {"service_key":"mri_brain_contrast","city":"Bhopal"}
+→ status ok, min 8500, expected 8500, max 9000, confidence Low (2 providers)
+POST /costs/estimate {"service_key":"cbc","city":"Bhopal"}
+→ insufficient_verified_data: "1 attributable provider price(s) found; at least 3 are required"
 
 GET /health
 → status ok; checks include database, pricing_dataset, cost_model, gemini, sarvam
@@ -89,6 +93,44 @@ POST /assistant/chat {"message":"सीने में दर्द और स�
 
 The Hindi emergency case proves the safety gate fires **before** any model call — and no model is
 configured at all in this environment.
+
+## 4b. Full patient journey over HTTP (register → plan → report → delete)
+
+Executed against the live proxy with a throwaway account:
+
+```
+POST /auth/register                       201
+POST /plans {"title":"Knee care","budget":15000}   201
+POST /plans/{id}/items {"estimated_cost":6500}    201  totals: est 6500, actual 0, remaining 15000
+PUT  /plans/{id}/items/{item} status=completed actual_cost=6200
+                                             200  totals: actual 6200, remaining 8800, 41.3%
+POST /expenses                             201
+POST /appointments                         201
+POST /reports/upload (PDF with text layer) 201  report id issued
+GET  /reports/{id}                         status processed, engine pypdf_text_layer
+   HbA1c 7.2 % above_range · Hemoglobin 13.4 within_range
+   Fasting Blood Sugar 118 above_range · Total Cholesterol 212 above_range
+   summary: "read 4 value(s) … 3 fall outside the reference range"
+DELETE /users/me                           204
+GET  /plans with the deleted user's token  401   ← immediate revocation
+GET  /admin/analytics                      users back to 2 (1 patient, 1 admin)
+```
+
+Voice without a key:
+
+```
+GET  /voice/status   → {"configured": false, "status": "not_configured", "detail": "Set SARVAM_API_KEY…"}
+POST /voice/transcribe → 503 provider_unavailable (explicit, machine-readable)
+```
+
+Hinglish pricing answer (engine `pricing_engine`, flag `pricing_from_verified_records`):
+
+> Indicative cost for MRI Brain Plain in Bhopal: ₹4,098 to ₹6,000, typically around ₹6,000.
+> Based on 4 providers' published prices (confidence: Medium).
+> • Choice Pathlab: ₹4,098 (official price list, verified 2026-12-20)
+> • Mediscan Centre: ₹6,000 (third-party listing, verified 2026-12-20) …
+
+The same four numbers then appear as clickable sources in the reply payload.
 
 ## 5. Data pipeline
 
