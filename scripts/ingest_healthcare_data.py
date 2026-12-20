@@ -243,6 +243,11 @@ def parse_coordinates(value: Any) -> tuple[float | None, float | None, str]:
         return None, None, "out_of_range"
     if lat == 0 and lon == 0:
         return None, None, "null_island"
+    # This source is an India-only directory. Keep the hospital row for text search,
+    # but never publish a coordinate outside India's mainland/island bounding envelope.
+    # Includes Lakshadweep and Andaman & Nicobar Islands.
+    if not (6.0 <= lat <= 38.5 and 68.0 <= lon <= 98.5):
+        return None, None, "outside_india"
     return round(lat, 7), round(lon, 7), "source_coordinates"
 
 
@@ -461,7 +466,9 @@ def build_rate(*, source_name: str, source_url: str, code: str, procedure_name: 
 # ----------------------------------------------------------------------------- parsers
 def parse_hospital_csv(path: Path, source: Source, retrieved_at: str = TODAY) -> tuple[list[dict], dict]:
     rows: list[dict] = []
-    invalid = {"missing_name": 0, "bad_coordinates_kept": 0, "duplicate_external_id": 0,
+    invalid = {"missing_name": 0, "coordinates_missing": 0, "coordinates_unparseable": 0,
+               "coordinates_out_of_range": 0, "coordinates_null_island": 0,
+               "coordinates_outside_india": 0, "duplicate_external_id": 0,
                "implausible_beds": 0, "implausible_established_year": 0}
     seen: set[str] = set()
     with path.open("r", encoding="utf-8-sig", errors="replace", newline="") as handle:
@@ -479,7 +486,7 @@ def parse_hospital_csv(path: Path, source: Source, retrieved_at: str = TODAY) ->
             seen.add(external_id)
             lat, lon, geo_precision = parse_coordinates(raw.get("Location_Coordinates"))
             if lat is None:
-                invalid["bad_coordinates_kept"] += 1
+                invalid[f"coordinates_{geo_precision}"] += 1
             state = clean_text(raw.get("State"), 120)
             district = clean_text(raw.get("District"), 120)
             subdistrict = clean_text(raw.get("Subdistrict"), 120)
