@@ -4,16 +4,70 @@
 **Branch:** `arena/915860a6-pulseline`
 **Target:** production API `https://pulseline-api.onrender.com`, production web
 `https://pulseline-seven.vercel.app`, production PostgreSQL (documented as Neon)
-**Status:** **BLOCKED BEFORE ANY PRODUCTION WRITE. No migration, ETL run, backup or SQL was executed
+**Status:** **BLOCKED BEFORE ANY PRODUCTION WRITE. No migration, ETL run or SQL was executed
 against production.** The production database has no hospital rows before or after this audit.
 A guard-railed production workflow (`scripts/production_ingest.py`) was added and unit-tested in this
-branch, but it has **not** been run against production and cannot be until the access and backup
-requirements in section 4 are met. The previously missing PM-JAY input has now been obtained from
-its documented mirror and its SHA-256 matches; that removes the input gap, not the production-access
-blocker.
+branch, but it has **not** been run against production. A Neon backup branch is reported READY
+(`br-young-grass-bihvinnu`), so the source-input and backup-preparation gaps are closed; the remaining
+gap is direct database access from this sandbox. The previously missing PM-JAY input has been
+obtained from its documented mirror and its SHA-256 matches.
 
 This report records only what was observed or executed. Where a fact could not be verified, it says
 so instead of filling the gap.
+
+---
+
+## 0. Read-only preflight — 2026-12-20
+
+Scope: verify the supplied Neon backup identity, raw-file hashes, production target identity and ETL
+safety **without connecting to production**. No INSERT/UPDATE/DELETE, migration, merge or deployment
+was executed in this pass.
+
+### 0.1 Neon connector evidence (operator-supplied)
+
+| Item | Value | Status |
+| --- | --- | --- |
+| Neon project | `pulseline-healthcare` (`damp-lab-85157408`) | supplied, not independently re-queried here |
+| Production branch | `main` (`br-rapid-dream-bi5zk2ww`) | supplied |
+| Backup branch | `pulseline-pre-directory-2026-12-20` (`br-young-grass-bihvinnu`) | supplied; parent `main`; state ready |
+| Database | `pulseline` | supplied |
+| Production counts | hospitals 0, medical_rates 0, providers 19, pricing_records 74, services 81 | supplied |
+| Backup counts | hospitals 0, medical_rates 0, providers 19, pricing_records 74, services 81 | supplied |
+
+The two count sets match exactly. That is consistent with a copy-on-write branch taken before any
+directory import. **This sandbox could not independently connect to Neon:** `DATABASE_URL` and
+`NEON_API_KEY` are unset, `psql`/`pg_dump` are absent, and `list_connector_tools("neon")` returns
+`unsupported` in this session. Therefore the branch ID, state and counts above are recorded as
+connector-supplied evidence, not as a second independent query from this workspace.
+
+### 0.2 Independently verified in this workspace
+
+| Check | Result |
+| --- | --- |
+| `data/raw/hospital_directory.csv` | SHA-256 `1136ffe3…2f97`, matches expected |
+| `data/raw/cghs_rate_2025.pdf` | SHA-256 `7ced56e4…3b14`, matches expected |
+| `data/raw/hbp_package_rates.csv` | SHA-256 `05c8f44e…fd399`, matches expected; 494,932 bytes |
+| Raw-input status | `ok: true`, no missing or mismatched files |
+| PM-JAY parser | 1,602 source rows → 201 blank/zero skipped → 1,401 positive, 0 duplicates |
+| Guard `--preflight` | refused with exit 2 because `DATABASE_URL` is not set; no connection attempted |
+| ETL destructive SQL | none found; only `ON CONFLICT DO UPDATE` on `hospitals`/`medical_rates` |
+| Preflight SQL | `SELECT`/catalog introspection only; no DDL or DML |
+| Test suite | **178 passed, 2 skipped** |
+| PR #16 | OPEN, not merged, `MERGEABLE` / `CLEAN` |
+
+### 0.3 Production public-API probe
+
+The Render service returned its 503 wake page during this read-only run, so the public API did not
+provide a fresh count confirmation. The last confirmed production API state remains
+`total_hospitals=0`; the supplied Neon counts agree.
+
+### 0.4 Preflight conclusion
+
+**No production write is authorized or possible from this sandbox.** The backup branch is supplied
+and internally consistent, and the raw inputs are complete. The exact remaining blocker for the
+read-only DB preflight is a protected production `DATABASE_URL` (or a working Neon connector tool)
+that this session can use without exposing it in chat or logs.
+
 
 ---
 
@@ -178,9 +232,10 @@ No safe production database access is configured in this environment:
    `list_connector_tools("render")` both return `unsupported`.
 4. The Render service environment cannot be read without a Render API key. The GitHub token cannot
    read Actions secrets (`gh secret list` → HTTP 403).
-5. Without a database connection there is no way to create a Neon branch/PITR snapshot or run a
-   `pg_dump`; `pg_dump` is also not installed in this sandbox. Therefore the required pre-deployment
-   backup/snapshot is unavailable.
+5. A Neon backup branch is reported READY by the connector (`br-young-grass-bihvinnu`, parent
+   `main`), but this sandbox cannot query it: no `DATABASE_URL`, no Neon connector tool, and no
+   `psql`/`pg_dump`. The backup is prepared; independent branch and production identity checks are
+   still blocked on access.
 
 The third input file is no longer a blocker: its exact documented bytes are now present in the
 git-ignored `data/raw` directory and match the expected SHA-256 (section 3.2). The remaining blockers
@@ -198,7 +253,7 @@ No production write was attempted, and no credentials were guessed or searched f
 | Production medical rates in ETL table | unknown, not queried | unchanged |
 | Curated providers | 19 | 19 (untouched) |
 | Curated prices | 74 | 74 (untouched) |
-| Production backup | none | none |
+| Production backup | none | **branch `br-young-grass-bihvinnu` reported READY (connector-supplied)** |
 | Production ETL execution | not run | not run |
 | Full three-file raw input set | incomplete (`hbp_package_rates.csv` missing) | **complete locally; hash verified** |
 | Guard-railed workflow | not present | present, unit-tested, **not run** |
@@ -350,7 +405,7 @@ checks before the ETL.
 - [x] 178 tests pass, 2 OCR tests skipped; local `tsc` and Next build pass.
 - [x] Vercel preview build READY.
 - [ ] `DATABASE_URL` stored as a protected `production` environment secret (direct Neon endpoint).
-- [ ] Neon branch/PITR created, ID and timestamp recorded, branch read-checked.
+- [x] Neon backup branch reported READY (`br-young-grass-bihvinnu`, parent `main`); independent query still blocked.
 - [ ] `--preflight` run against production and the fingerprint recorded.
 - [ ] PR merged and backend deployed so `is_verified` / `verification_label` are live.
 - [ ] Backup reference and expected fingerprint passed to `--execute`.
@@ -365,11 +420,11 @@ closed; production deployment is still not claimed.
 
 ## 11. What is needed to finish
 
-1. Store a **`DATABASE_URL`** for the production Neon database as a protected `production`
-   environment secret (section 8), with SSL enabled and a read/write role. Do not paste it into chat.
-   The guarded runner needs it; a read-only role cannot complete the ETL.
-2. Create a **Neon branch or PITR snapshot** immediately before the run, or provide a way to run
-   `pg_dump`. Record its identifier/timestamp.
+1. Give the guarded runner access to the production Neon database through a protected
+   `production` environment secret (section 8), with SSL enabled and a read/write role. Do not paste
+   it into chat. A read-only role is enough for the preflight, but not for the later ETL.
+2. Independently query the supplied backup branch `br-young-grass-bihvinnu` with a read-only role
+   and record its counts/timestamp; then use that branch as the `--backup-ref`.
 3. Re-verify that `data/raw/hbp_package_rates.csv` still matches the SHA-256 above immediately
    before the run. It is git-ignored and must not be committed.
 4. Run `python scripts/production_ingest.py --preflight --raw-dir data/raw` and record the printed
