@@ -134,16 +134,6 @@ export default function EstimatorPage() {
         description="Pick the exact test and protocol. The range uses attributable provider prices only; government reference rates and every imported price record are available separately. PulseLine never merges plain, contrast or screening scans into one number."
       />
 
-      <Card className="p-4">
-        <p className="text-[12px] font-medium text-ink">Explore the complete imported data</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <LinkButton href="/app/rates" variant="secondary" className="h-9 text-[12px]">Browse government reference rates</LinkButton>
-          <LinkButton href="/app/provider-prices" variant="secondary" className="h-9 text-[12px]">Browse provider price records</LinkButton>
-          <LinkButton href="/app/directory" variant="secondary" className="h-9 text-[12px]">Search national hospital directory</LinkButton>
-        </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">Reference rates are not hospital quotations. Provider records retain their own source and verification status.</p>
-      </Card>
-
       <Card className="p-5">
         <div className="flex flex-wrap gap-1.5">
           {(catalog?.categories || Object.keys(CATEGORY_LABELS)).map((cat) => (
@@ -562,6 +552,22 @@ export default function EstimatorPage() {
           action={<Button onClick={() => window.location.reload()}>Retry</Button>}
         />
       )}
+
+      <Card className="p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[12.5px] font-semibold text-ink">Need the complete imported dataset?</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+              Government reference rates and provider price records are kept separate from this estimate and retain their own source labels.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <LinkButton href="/app/rates" variant="secondary" size="sm">Reference rates</LinkButton>
+            <LinkButton href="/app/provider-prices" variant="secondary" size="sm">Provider records</LinkButton>
+            <LinkButton href="/app/directory" variant="secondary" size="sm">Directory</LinkButton>
+          </div>
+        </div>
+      </Card>
     </div>
   );
 }
