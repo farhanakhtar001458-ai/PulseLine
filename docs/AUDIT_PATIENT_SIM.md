@@ -21,7 +21,7 @@ deleted, no real appointment or emergency call was placed, and no production pri
 | Is the patient journey usable end to end? | **Yes, with the limitations in section F.** A new patient can register, complete a profile, find a provider, estimate a price, compare providers, ask the assistant, upload a report, plan a budget and manage an appointment. |
 | Did the live end-to-end script pass? | **117 of 118 checks passed (99.2%).** The single failure is the absence of a dedicated `/app/appointments` route — a documented layout choice, not a functional defect. The appointments API and the planner UI both work. |
 | Backend test suite | **156 passed, 0 failed, 0 skipped** (`pytest -q`, 12.9 s). |
-| Bugs found and fixed during the audit | **7** (2 High/Medium assistant defects, 2 appointment-validation defects, 1 coordinate-validation defect, 1 data-integrity warning, 1 stale health label). |
+| Bugs found and fixed during the audit | **8** (3 assistant defects, 2 appointment-validation defects, 1 coordinate-validation defect, 1 data-integrity warning, 1 stale health label). |
 | Bugs found and not fixed | **1 documented limitation** (logout does not revoke an already-issued access token) and **1 non-defect** (no dedicated appointments page). |
 | Is production fully deployed? | **No.** The frontend was at `4279bc8`; the Render backend was still serving the older build with local-directory storage at 14:47 UTC. A redeploy is required — see section E. |
 | Could browser interaction be verified? | **No.** Chromium could not be installed in this sandbox (`ECONNRESET`). All web checks are HTTP status + server-rendered shell checks, not click-through browser automation. |
