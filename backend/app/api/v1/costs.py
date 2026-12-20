@@ -82,16 +82,16 @@ def reference_rates(
 ):
     """Paginated read-only view of the imported CGHS/PM-JAY reference-rate catalogue."""
     conditions = []
-    params: dict = {"limit": limit, "offset": offset}
+    filter_params: dict = {}
     if q and q.strip():
         conditions.append(
             "(procedure_name ILIKE :pattern OR code ILIKE :pattern OR specialty ILIKE :pattern "
             "OR source_name ILIKE :pattern)"
         )
-        params["pattern"] = f"%{q.strip()}%"
+        filter_params["pattern"] = f"%{q.strip()}%"
     if category and category.strip():
         conditions.append("LOWER(category) = LOWER(:category)")
-        params["category"] = category.strip()
+        filter_params["category"] = category.strip()
     where_sql = (" WHERE " + " AND ".join(conditions)) if conditions else ""
     total = db.execute(
         sql_text("SELECT COUNT(*) FROM medical_rates" + where_sql), params
