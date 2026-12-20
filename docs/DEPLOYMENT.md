@@ -12,18 +12,30 @@ Targets: **Vercel** (web), **Render** (API), **Neon** (Postgres + PostGIS + pgve
 psql "$DATABASE_URL" -f infra/db/postgres_init.sql
 ```
 
-The init SQL creates `postgis` + `vector`, the RLS helper, and the vector index used by the
-assistant when Gemini embeddings are enabled.
+The init SQL enables `vector` (pgvector) and, when the extension is available, `postgis`, plus
+the RLS helper policies. `vector` is required for the assistant; PostGIS is optional and only
+used for future geometry columns — distances currently use haversine in Python.
 
-3. Seed the research dataset once:
+3. Seed and build the vector index:
 
 ```bash
 cd backend
-DATABASE_URL=... SECRET_KEY=... python -m app.scripts.seed
+export DATABASE_URL='postgresql+psycopg://…'
+SECRET_KEY=... python -m app.scripts.seed
+python -m app.scripts.index_vectors
 ```
 
-The seed is idempotent and never deletes existing rows or production data. It upserts by
-natural keys (service key, provider slug, source URL).
+`index_vectors` creates the `knowledge_vectors` table with a `vector(768)` column and an HNSW
+cosine index, then upserts one row per knowledge document. Re-run it after changing the
+embedding provider (Gemini ↔ offline fallback). Both are idempotent and never delete existing
+rows or production data.
+
+Verify:
+
+```bash
+curl -s $API/api/v1/health | jq '.checks.vector_store'
+# {"status":"ok","backend":"pgvector","detail":"12/12 documents embedded · 768 dims"}
+```
 
 ## 2. API (Render)
 
@@ -100,6 +112,12 @@ python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
 cd backend && ../.venv/bin/python -m app.scripts.seed
 ../.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
+# 1b. Optional but recommended: real PostgreSQL 16 + pgvector
+../.venv/bin/python -m app.scripts.dev_postgres --data-dir /tmp/pulseline_pgdata &
+export DATABASE_URL='postgresql+psycopg://postgres:@/postgres?host=/tmp/pulseline_pgdata'
+../.venv/bin/python -m app.scripts.seed
+../.venv/bin/python -m app.scripts.index_vectors
+
 # 2. Web
 cd web && npm install && npm run dev     # http://localhost:3000
 
@@ -112,7 +130,8 @@ Demo accounts (created by the seed): `patient@pulseline.in / Patient@12345`,
 
 ## 6. Post-deploy checklist
 
-- [ ] `GET /health` shows `postgis`/`vector` enabled and the configured AI services as `ok`
+- [ ] `GET /health` shows `vector_store.backend = pgvector`, `ocr.engine = rapidocr_onnx_ppocr_v4`,
+      and configured AI services as `ok`
 - [ ] Signup → consent → estimator shows the `insufficient_verified_data` branch for CBC
 - [ ] Report upload with a scanned image returns `needs_manual_text` and the manual path works
 - [ ] Admin verify action writes an audit row

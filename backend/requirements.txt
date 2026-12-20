@@ -16,11 +16,26 @@ scikit-learn==1.6.0
 joblib==1.6.0
 pytest==8.3.4
 
-# Production database driver. Development and tests run on SQLite.
-# psycopg[binary]==3.2.3
-# pgvector==0.3.6
+# --- OCR: PaddleOCR PP-OCR v4 models via RapidOCR + ONNX Runtime (offline) ---
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.32.0
+pymupdf==2.3
+pillow==13.0.0
+# Keep headless last: RapidOCR pulls full opencv, which needs libGL on servers.
+# Installing headless afterwards replaces it with a GUI-free build.
+opencv-python-headless==5.1.0.95
 
-# Optional better boosters. The pipeline prefers them when installed,
-# falls back to scikit-learn HistGradientBoostingRegressor otherwise.
-# xgboost==2.1.3
-# catboost==1.2.7
+# --- ML: XGBoost for the model pipeline, scikit-learn as the baseline ---
+xgboost==3.2.0
+
+# --- RAG: LangChain + Gemini, pgvector client types ---
+langchain-core==1.9.5
+langchain-google-genai==4.6.0
+pgvector==0.5.1
+
+# --- Database: production Postgres driver; SQLite needs nothing extra ---
+psycopg[binary]==3.3.10
+
+# Development convenience: boots a disposable PostgreSQL 16 + pgvector locally.
+# Not needed in production (use Neon / RDS / Supabase instead).
+pgserver==0.1.4

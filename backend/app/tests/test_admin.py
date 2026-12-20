@@ -118,6 +118,12 @@ def test_audit_log_records_admin_actions(client, admin_headers):
 def test_model_registry_reports_insufficient_training(client, admin_headers):
     data = client.get("/api/v1/admin/models", headers=admin_headers).json()
     assert data["current"]["status"] in {"insufficient_data", "not_trained"}
+    # XGBoost is exercised as a benchmark even below the training threshold, and is
+    # explicitly not served to patients.
+    benchmark = data["current"]["metrics"].get("xgboost_benchmark")
+    if benchmark:
+        assert benchmark["mae"] > 0
+        assert "used_for_predictions" not in data["current"] or data["current"]["used_for_predictions"] is False
     if data["versions"]:
         assert data["versions"][0]["sample_count"] >= 70
 

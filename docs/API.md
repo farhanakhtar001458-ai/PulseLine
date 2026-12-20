@@ -16,8 +16,10 @@ Interactive docs: `/docs` (Swagger) and `/redoc`.
 - **Money**: integer rupees in the response (JSON numbers, INR only).
 - **Provenance**: pricing responses include `source_url`, `source_type`, `verification_status`,
   `last_verified_at`, `confidence` per provider — never a number without an origin.
-- **Health**: `GET /health` returns `status` plus per-dependency checks. `degraded` means an
-  optional service is missing; read the check, do not assume failure.
+- **Health**: `GET /health` returns `status` plus per-dependency checks (`database`, `ocr`,
+  `embeddings`, `vector_store`, `gemini`, `sarvam`, `maps`, `fcm`, `cost_model`). A `fallback`
+  status means the deterministic path is active (offline embeddings or in-process cosine);
+  `not_configured` means an optional provider has no key. Read the check — do not assume failure.
 
 ## Core examples
 

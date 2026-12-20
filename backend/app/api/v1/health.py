@@ -9,7 +9,9 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.core.database import get_db
 from app.models import ModelVersion, PricingRecord, Provider, Service
-from app.services import gemini_service, maps_service, notification_service, sarvam_service
+from app.services import (gemini_service, maps_service, notification_service, ocr_service,
+                          sarvam_service, vector_store)
+from app.services.embeddings import status as embedding_status
 
 router = APIRouter(tags=["health"])
 settings = get_settings()
@@ -45,6 +47,29 @@ def readiness(db: Session = Depends(get_db)):
                    if latest_model else "No training run recorded"),
     }
 
+    ocr = ocr_service.ocr_status()
+    checks["ocr"] = {
+        "status": "ok" if ocr["engine"] else "not_configured",
+        "engine": ocr["engine"],
+        "detail": (f"{ocr['engine']} (PaddleOCR PP-OCR v4 via ONNX Runtime) · "
+                   f"pdf_render={ocr['pdf_render']} · tesseract={ocr['tesseract_binary']}"
+                   if ocr["engine"] else "No local OCR engine installed"),
+    }
+    embeddings = embedding_status()
+    checks["embeddings"] = {
+        "status": "ok" if embeddings["configured"] else "fallback",
+        "provider": embeddings["provider"],
+        "dimensions": embeddings["dimensions"],
+        "detail": (f"{embeddings['dimensions']} dims · "
+                   + ("Gemini multilingual embeddings" if embeddings["configured"]
+                      else "offline multilingual hashing (not a neural model)")),
+    }
+    vectors = vector_store.stats(db)
+    checks["vector_store"] = {
+        "status": "ok" if vectors["backend"] == "pgvector" else "fallback",
+        "backend": vectors["backend"],
+        "detail": f"{vectors['embedded']}/{vectors['documents']} documents embedded · {vectors['dimensions']} dims",
+    }
     checks["gemini"] = gemini_service.health()
     checks["sarvam"] = sarvam_service.health()
     checks["maps"] = maps_service.health()

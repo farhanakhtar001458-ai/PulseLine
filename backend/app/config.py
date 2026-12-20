@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     # AI providers (all optional — the app degrades explicitly when absent)
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.0-flash"
+    gemini_embedding_model: str = "text-embedding-004"
     sarvam_api_key: str | None = None
     sarvam_stt_model: str = "saaras:v4"
     sarvam_tts_model: str = "bulbul:v4-flash"

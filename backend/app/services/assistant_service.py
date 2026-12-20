@@ -272,8 +272,12 @@ def chat(
             "Answer only from the context. If the context is insufficient, say so plainly."
         )
         try:
-            answer = gemini_service.generate(prompt, language=language)
-            engine = f"gemini:{gemini_service.settings.gemini_model}"
+            answer = gemini_service.generate_via_langchain(prompt, language=language)
+            if answer:
+                engine = f"langchain:gemini:{gemini_service.settings.gemini_model}"
+            else:
+                answer = gemini_service.generate(prompt, language=language)
+                engine = f"gemini:{gemini_service.settings.gemini_model}"
             safety_flags.append("llm_grounded_answer")
         except UpstreamUnavailable:
             answer = _grounded_fallback(message, docs, language)

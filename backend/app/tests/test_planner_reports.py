@@ -168,3 +168,60 @@ def test_account_deletion_removes_access(client, patient_headers):
     client.post("/api/v1/plans", json={"title": "Temp plan"}, headers=headers)
     assert client.delete("/api/v1/users/me", headers=headers).status_code == 204
     assert client.get("/api/v1/plans", headers=headers).status_code == 401
+
+
+def make_lab_png() -> bytes:
+    """A realistic printed lab row, rendered to an image so the OCR path is exercised."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    image = Image.new("RGB", (1000, 360), "white")
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 28)
+    except Exception:  # pragma: no cover - host without DejaVu
+        font = ImageFont.load_default()
+    draw.text((30, 20), "CITY DIAGNOSTICS, BHOPAL", fill="black", font=font)
+    draw.text((30, 90), "HbA1c 7.2 % 4.0 - 5.6", fill="black", font=font)
+    draw.text((30, 160), "Hemoglobin 13.4 g/dL 13.0 - 17.0", fill="black", font=font)
+    draw.text((30, 230), "Fasting Sugar 118 mg/dL 70 - 100", fill="black", font=font)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def test_image_report_is_read_by_local_ocr(client, patient_headers):
+    import pytest
+
+    pytest.importorskip("rapidocr_onnxruntime")
+    upload = client.post("/api/v1/reports/upload",
+                         files={"file": ("scan.png", make_lab_png(), "image/png")},
+                         headers=patient_headers)
+    assert upload.status_code == 201, upload.text
+    data = upload.json()
+    assert data["status"] == "processed", data
+    assert data["ocr"]["engine"] == "rapidocr_onnx_ppocr_v4"
+    assert data["ocr"]["confidence"] and data["ocr"]["confidence"] > 0.5
+    values = {v["test"].lower(): v for v in data["values"]}
+    hba1c = next((v for k, v in values.items() if "hba" in k), None)
+    assert hba1c is not None, values
+    assert hba1c["value"] == 7.2
+    assert hba1c["flag"] == "above_range"
+
+
+def test_scanned_pdf_without_text_layer_is_rendered_and_ocred(client, patient_headers):
+    import pytest
+    from PIL import Image
+
+    pytest.importorskip("rapidocr_onnxruntime")
+    pytest.importorskip("pymupdf")
+    image = Image.open(io.BytesIO(make_lab_png())).convert("RGB")
+    pdf_buffer = io.BytesIO()
+    image.save(pdf_buffer, format="PDF")
+    upload = client.post("/api/v1/reports/upload",
+                         files={"file": ("scanned.pdf", pdf_buffer.getvalue(), "application/pdf")},
+                         headers=patient_headers)
+    assert upload.status_code == 201, upload.text
+    data = upload.json()
+    assert data["status"] == "processed", data
+    assert data["ocr"]["engine"] == "rapidocr_onnx_ppocr_v4"
+    assert len(data["values"]) >= 2

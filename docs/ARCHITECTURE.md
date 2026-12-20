@@ -31,7 +31,7 @@ next** — without inventing prices, doctors or medical advice.
 | Layer | Path | Responsibility |
 | --- | --- | --- |
 | API | `backend/app/api/v1/` | 15 routers, request validation, RBAC dependencies |
-| Domain services | `backend/app/services/` | Pricing, RAG, Gemini, Sarvam, Maps, OCR, recommendations, plans, exports |
+| Domain services | `backend/app/services/` | Pricing, embeddings, pgvector store, RAG, LangChain/Gemini, Sarvam, Maps, PaddleOCR, recommendations, plans, exports |
 | ML | `backend/app/ml/` | Feature building, sklearn/catboost training, honest status reporting |
 | Data model | `backend/app/models/entities.py` | 20 ORM tables incl. provenance + audit |
 | Seeds | `backend/app/data/seed/*.json` | Attributed research rows, catalogue, knowledge base |
@@ -59,13 +59,17 @@ The ML model is never allowed to replace that. `predict_cost` returns
 ```
 message → scope gate → emergency keyword check (108/112, stop)
         → pricing intent?  → pricing engine → grounded answer with ₹ + source URLs
-        → knowledge intent?→ pgvector/SQLite cosine retrieval → Gemini if configured
+        → knowledge intent?→ embeddings → pgvector cosine → LangChain/Gemini if configured
         → otherwise        → honest "no verified information"
 ```
 
-Every reply carries `engine`, `safety_flags` and `sources`. When `GEMINI_API_KEY` is absent the
-reply is explicitly labelled `grounded_kb_fallback` + `llm_not_configured`; it never pretends a
-model was consulted.
+Retrieval is `services/embeddings.py` + `services/vector_store.py`: Gemini
+`text-embedding-004` (768d) when keyed, deterministic multilingual hashing otherwise; pgvector
+`<=>` on PostgreSQL, in-process cosine on SQLite. Generation prefers LangChain
+(`langchain_google_genai`), falls back to the direct REST client, then to a grounded extractive
+answer. Every reply carries `engine`, `safety_flags` and `sources`, and each source names its
+`retriever`. When `GEMINI_API_KEY` is absent the reply is explicitly labelled
+`grounded_kb_fallback` + `llm_not_configured`; it never pretends a model was consulted.
 
 ## Voice
 
@@ -78,7 +82,9 @@ ever sent to a browser or bundled in the mobile app.
 
 - **Web** → Vercel (`web/vercel.json`); rewrites `/api/v1/*` to the API origin.
 - **API** → Render (`infra/render.yaml`) running uvicorn, autoscaled off by default.
-- **DB** → Neon Postgres with `postgis` and `vector` extensions (`infra/db/postgres_init.sql`).
+- **DB** → Neon Postgres with `vector` (pgvector) and, where available, `postgis`
+  (`infra/db/postgres_init.sql`). Local development can run the real thing with
+  `python -m app.scripts.dev_postgres`, which boots PostgreSQL 16 + pgvector 0.6.2 from a wheel.
 - **Objects** → S3-compatible bucket for reports; download links are short-lived signed tokens.
 - **Mobile** → Expo EAS build (`infra/eas.json`).
 
@@ -91,7 +97,8 @@ accounts; switching to Postgres is a `DATABASE_URL` change plus the init SQL.
 | --- | --- | --- |
 | `SECRET_KEY` | yes (prod) | dev fallback key, warning logged |
 | `DATABASE_URL` | no | SQLite `backend/pulseline.db` |
-| `GEMINI_API_KEY` | no | RAG uses local retrieval; labelled fallback |
+| `GEMINI_API_KEY` | no | RAG uses local retrieval + hashing embeddings; labelled fallback |
+| `GEMINI_EMBEDDING_MODEL` | no | defaults to `text-embedding-004` |
 | `SARVAM_API_KEY` | no | voice endpoints return 503 |
 | `GOOGLE_MAPS_API_KEY` | no | haversine from locality centroids |
 | `STORAGE_*` | no | local `backend/storage/` |

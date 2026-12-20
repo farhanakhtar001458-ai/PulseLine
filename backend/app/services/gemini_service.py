@@ -33,6 +33,49 @@ def is_configured() -> bool:
     return bool(settings.gemini_api_key)
 
 
+def langchain_available() -> bool:
+    try:
+        import langchain_google_genai  # noqa: F401
+        from langchain_core.messages import HumanMessage, SystemMessage  # noqa: F401
+
+        return True
+    except Exception:
+        return False
+
+
+def generate_via_langchain(prompt: str, *, language: str = "en",
+                           temperature: float = 0.2, max_tokens: int = 900) -> str | None:
+    """Answer through LangChain's Gemini chat integration.
+
+    Returns ``None`` when LangChain or its Gemini package is not installed, so the caller
+    can fall back to the direct REST client. Raises UpstreamUnavailable when the chain is
+    available but the call itself fails, so failures are not silently swallowed.
+    """
+    if not settings.gemini_api_key or not langchain_available():
+        return None
+    try:
+        from langchain_core.messages import HumanMessage, SystemMessage
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        model = ChatGoogleGenerativeAI(
+            model=settings.gemini_model,
+            google_api_key=settings.gemini_api_key,
+            temperature=temperature,
+            max_output_tokens=max_tokens,
+        )
+        response = model.invoke([
+            SystemMessage(content=SYSTEM_PROMPT),
+            HumanMessage(content=f"Reply language: {language}\n\n{prompt}"),
+        ])
+        content = response.content
+        if isinstance(content, list):
+            content = " ".join(str(part) for part in content)
+        text = str(content).strip()
+        return text or None
+    except Exception as exc:  # pragma: no cover - network dependent
+        raise UpstreamUnavailable(f"LangChain Gemini call failed: {type(exc).__name__}") from exc
+
+
 def generate(prompt: str, *, language: str = "en", temperature: float = 0.2,
              max_tokens: int = 900) -> str:
     if not settings.gemini_api_key:
@@ -72,7 +115,9 @@ def generate(prompt: str, *, language: str = "en", temperature: float = 0.2,
 
 
 def health() -> dict:
+    framework = "langchain" if langchain_available() else "direct_rest"
     if not settings.gemini_api_key:
-        return {"configured": False, "status": "not_configured",
+        return {"configured": False, "status": "not_configured", "framework": framework,
                 "detail": "Set GEMINI_API_KEY on the server to enable LLM answers."}
-    return {"configured": True, "status": "configured", "model": settings.gemini_model}
+    return {"configured": True, "status": "configured", "model": settings.gemini_model,
+            "framework": framework}

@@ -96,6 +96,12 @@ export default function AdminPage() {
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
   const [ai, setAi] = useState<Record<string, unknown> | null>(null);
+  const [pipeline, setPipeline] = useState<{
+    ocr?: { status: string; engine: string | null; detail: string };
+    embeddings?: { status: string; provider: string; dimensions: number; detail: string };
+    vector_store?: { status: string; backend: string; detail: string };
+    gemini?: { configured: boolean; framework?: string; model?: string };
+  } | null>(null);
   const [catalog, setCatalog] = useState<{ categories: string[]; services: { key: string; name: string; category: string }[] } | null>(null);
   const [providerList, setProviderList] = useState<{ slug: string; name: string }[]>([]);
   const [editing, setEditing] = useState<{ id: string; price: string } | null>(null);
@@ -137,7 +143,11 @@ export default function AdminPage() {
       if (key === "models") setModels(await api<ModelInfo>("/admin/models"));
       if (key === "audit") setAudit((await api<{ logs: AuditRow[] }>("/admin/audit-logs?limit=60")).logs);
       if (key === "feedback") setFeedback((await api<{ feedback: FeedbackRow[] }>("/admin/feedback")).feedback);
-      if (key === "ai") setAi(await api<Record<string, unknown>>("/admin/ai-monitor"));
+      if (key === "ai") {
+        setAi(await api<Record<string, unknown>>("/admin/ai-monitor"));
+        const health = await api<{ checks: Record<string, never> }>("/health", { auth: false });
+        setPipeline(health.checks as unknown as typeof pipeline);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load this view");
     } finally {
@@ -530,6 +540,47 @@ export default function AdminPage() {
           )}
 
           {tab === "ai" && ai && (
+            <div className="space-y-4">
+            {pipeline && (
+              <div className="grid gap-3 md:grid-cols-3">
+                <Card className="p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted">OCR engine</p>
+                    <Badge tone={pipeline.ocr?.engine ? "accent" : "gold"}>
+                      {pipeline.ocr?.engine ? "active" : "off"}
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 text-[12.5px] font-medium">
+                    {pipeline.ocr?.engine?.replaceAll("_", " ") || "none"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{pipeline.ocr?.detail}</p>
+                </Card>
+                <Card className="p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted">Embeddings</p>
+                    <Badge tone={pipeline.embeddings?.provider?.startsWith("gemini") ? "accent" : "gold"}>
+                      {pipeline.embeddings?.dimensions ?? 768} dims
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 text-[12.5px] font-medium">
+                    {pipeline.embeddings?.provider?.replaceAll(":", " · ") || "unknown"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{pipeline.embeddings?.detail}</p>
+                </Card>
+                <Card className="p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted">Vector store</p>
+                    <Badge tone={pipeline.vector_store?.backend === "pgvector" ? "accent" : "gold"}>
+                      {pipeline.vector_store?.backend === "pgvector" ? "pgvector" : "fallback"}
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 text-[12.5px] font-medium">
+                    {pipeline.vector_store?.backend?.replaceAll("_", " ") || "unknown"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{pipeline.vector_store?.detail}</p>
+                </Card>
+              </div>
+            )}
             <div className="grid gap-4 md:grid-cols-2">
               <Card className="p-5">
                 <h3 className="text-[13px] font-medium">Assistant engines</h3>
@@ -554,6 +605,7 @@ export default function AdminPage() {
                 </ul>
                 <div className="mt-4"><DataNote>{String(ai.note || "")}</DataNote></div>
               </Card>
+            </div>
             </div>
           )}
 

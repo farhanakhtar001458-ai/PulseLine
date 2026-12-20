@@ -25,6 +25,10 @@ from app.models import ModelVersion
 ARTIFACT_DIR = Path(__file__).resolve().parent / "artifacts"
 MIN_SAMPLES = 300
 MIN_SERVICES = 25
+# ColumnTransformer treats strings as column names and therefore needs a DataFrame.
+# We pass plain lists of values, so select columns by position instead.
+CAT_IDX = list(range(len(CATEGORICAL)))
+NUM_IDX = list(range(len(CATEGORICAL), len(CATEGORICAL) + len(NUMERIC)))
 
 
 def _baseline(train: list[tuple[str, float]]) -> dict:
@@ -100,8 +104,8 @@ def train() -> dict:
                     algorithm = "sklearn_gradient_boosting"
 
                 pre = ColumnTransformer([
-                    ("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL),
-                    ("num", "passthrough", NUMERIC),
+                    ("cat", OneHotEncoder(handle_unknown="ignore"), CAT_IDX),
+                    ("num", "passthrough", NUM_IDX),
                 ])
                 pipeline = Pipeline([("pre", pre), ("model", regressor)])
                 pipeline.fit([[_row_value(r, c) for c in CATEGORICAL + NUMERIC] for r in train_rows],
@@ -117,6 +121,45 @@ def train() -> dict:
                 artifact.update({"algorithm": algorithm, "feature_columns": CATEGORICAL + NUMERIC})
             else:
                 artifact["status"] = "insufficient_data"
+                # XGBoost is fitted anyway, purely to prove the pipeline works end to end and to
+                # record honest benchmark metrics. It is explicitly NOT used for patient estimates
+                # while the dataset is below the threshold.
+                try:
+                    from xgboost import XGBRegressor
+
+                    pre = ColumnTransformer([
+                        ("cat", OneHotEncoder(handle_unknown="ignore"), CAT_IDX),
+                        ("num", "passthrough", NUM_IDX),
+                    ])
+                    benchmark = Pipeline([("pre", pre), ("model", XGBRegressor(
+                        n_estimators=200, max_depth=3, learning_rate=0.08,
+                        subsample=0.9, colsample_bytree=0.9, random_state=42,
+                    ))])
+                    benchmark.fit(
+                        [[_row_value(r, c) for c in CATEGORICAL + NUMERIC] for r in train_rows],
+                        train_targets,
+                    )
+                    preds = benchmark.predict(
+                        [[_row_value(r, c) for c in CATEGORICAL + NUMERIC] for r in test_rows]
+                    )
+                    benchmark_metrics = {
+                        "mae": round(float(mean_absolute_error(test_targets, preds)), 2),
+                        "rmse": round(float(np.sqrt(mean_squared_error(test_targets, preds))), 2),
+                        "r2": round(float(r2_score(test_targets, preds)), 4),
+                        "n_test": len(test_targets),
+                    }
+                    joblib.dump(benchmark, ARTIFACT_DIR / "cost_model_benchmark.joblib")
+                    artifact["benchmark"] = {
+                        "algorithm": "xgboost",
+                        "used_for_predictions": False,
+                        "metrics": benchmark_metrics,
+                        "note": ("Benchmark only: the pipeline is exercised with XGBoost, but the model is "
+                                 "not served while attributable records are below the 300-row threshold."),
+                    }
+                    metrics["xgboost_benchmark"] = benchmark_metrics
+                except Exception as exc:  # pragma: no cover - optional dependency
+                    artifact["benchmark"] = {"status": "not_available",
+                                             "detail": f"{type(exc).__name__}"}
         joblib.dump(artifact, ARTIFACT_DIR / "cost_baseline.joblib")
 
         record = ModelVersion(

@@ -7,10 +7,10 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-85 passed, 3 warnings in 5.88s
+92 passed, 4 warnings in 10.09s
 ```
 
-Coverage by module (7 test files):
+Coverage by module (8 test files):
 
 | File | What it proves |
 | --- | --- |
@@ -20,9 +20,11 @@ Coverage by module (7 test files):
 | `test_plans.py` | plan totals (est ₹6,800 / actual ₹700 / remaining ₹7,300 / 8.8%), expenses CRUD, CSV + PDF (`%PDF`) export, appointment → notification |
 | `test_reports.py` | PDF extraction (HbA1c 7.2 `above_range`), image → `needs_manual_text` → manual text → `processed_manual`, signing TTL, Hindi summary |
 | `test_admin.py` | price add/verify/history, source URL required, negative price 422, quote approval → `verified_quotation`, model registry, feedback resolve |
-| `test_ml.py` | training reports `insufficient_data` at 74 samples, prediction engine labelled `pricing_engine_statistical` |
+| `test_vector_pipeline.py` | 768-dim deterministic embeddings, shared query/document space, vector store coverage, assistant sources name the retriever, `/health` exposes OCR/embeddings/vector store |
+| `test_planner_reports.py` (OCR) | image lab report read by RapidOCR with flags; scanned PDF rendered + OCR'd |
 
-The three warnings are Starlette's `on_event` deprecation notices — no test failures, no errors.
+The four warnings are Starlette's `on_event` deprecation notice and PyMuPDF's `fitz` alias
+notice — no test failures, no errors.
 
 ## 2. Web
 
@@ -132,25 +134,62 @@ Hinglish pricing answer (engine `pricing_engine`, flag `pricing_from_verified_re
 
 The same four numbers then appear as clickable sources in the reply payload.
 
-## 5. Data pipeline
+## 5. OCR and vector pipeline (executed)
+
+Image report, through the full web → API → PostgreSQL stack:
+
+```
+POST /reports/upload  (PNG, 1000×360 printed lab rows)
+→ status processed · engine rapidocr_onnx_ppocr_v4 · confidence 0.944
+   HbAlc        7.2  %      above_range
+   Hemoglobin  13.4  g/dL   within_range
+   Fasting Sugar 118 mg/dL  above_range
+   summary: "2 value(s) fall outside the reference range printed on the report."
+```
+
+Scanned PDF (rendered at 200 dpi with PyMuPDF, no text layer) → same engine, 3 values parsed.
+A deliberately corrupt JPEG still returns `needs_manual_text`, so the fallback is intact.
+
+pgvector, against PostgreSQL 16.2 with pgvector 0.6.2 (`pgserver` wheel):
+
+```
+python -m app.scripts.index_vectors
+→ {"documents": 12, "embedded_with": "local_multilingual_hash_v2",
+   "pgvector": {"status": "ok", "detail": "pgvector ready (768 dims, hnsw cosine)"},
+   "pgvector_rows": 12, "stats": {"backend": "pgvector"}}
+
+GET /health → vector_store {"status": "ok", "backend": "pgvector", "detail": "12/12 documents embedded · 768 dims"}
+POST /assistant/chat "MRI scan se pehle kya taiyari…"
+→ sources: [("MRI scans: what to expect and how to prepare", retriever="pgvector_cosine", 0.165),
+            ("CT scans: what to expect and how to prepare", retriever="pgvector_cosine", 0.131)]
+```
+
+PostGIS could not be enabled in this PostgreSQL build (`extension "postgis" is not available`);
+the init SQL remains reviewed-only.
+
+## 5b. Data pipeline
 
 ```
 $ python -m app.scripts.seed
 [seed] 2026-12-20 {'providers': 19, 'services': 81, 'sources': 11, 'prices': 74, 'users': 2, 'knowledge': 12}
 
 $ python -m app.ml.train_cost_model
-status: insufficient_data · samples: 74 · MAE: 1704.47 · R²: 0.239 · version 20261220.0957
+status: insufficient_data · samples: 74 · version 20261220.1043
+baseline_median:   MAE 1704.47 · R² 0.239
+xgboost_benchmark: MAE  965.07 · RMSE 2058.44 · R² 0.4021   (used_for_predictions: false)
 ```
 
 ## 6. Not tested (and why)
 
 | Claim | Status |
 | --- | --- |
-| Gemini RAG with a live key | No key in this environment — fallback path tested instead |
+| Gemini RAG with a live key | No key in this environment — fallback path tested; LangChain import verified |
+| Gemini embeddings with a live key | Same; offline 768d fallback executed and named in responses |
+| PostGIS geometry queries | Extension unavailable in the local PostgreSQL build |
 | Sarvam STT/TTS with a live key | Same; 503 path and client fallback tested |
 | Google Maps distances | Not configured; haversine path tested |
-| PostgreSQL / PostGIS / pgvector / RLS | No Postgres in the sandbox; SQL reviewed only |
-| Tesseract OCR | Not installed; `needs_manual_text` path tested |
+| PostgreSQL / pgvector / RLS | PostgreSQL 16.2 + pgvector executed end to end; RLS policies still reviewed-only |
+| Tesseract OCR | Not installed; RapidOCR is the engine that ran |
 | FCM push delivery | No Firebase project; in-app reminder row tested |
 | Android device build | No SDK/EAS credentials |
 | Load, penetration, DPDP audit | Out of scope for this environment |

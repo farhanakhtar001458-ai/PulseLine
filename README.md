@@ -5,12 +5,13 @@ people actually ask: *who treats this*, *what does it cost here*, and *what do I
 attributed prices, Hindi/English/Hinglish guidance, and an explicit "I don't have verified data"
 when the data isn't there.
 
-> **Status honesty.** This repository runs end-to-end today on SQLite with no external AI keys.
-> 85 backend tests pass, the web app builds, and a live stack was exercised. Gemini, Sarvam,
-> Google Maps, S3, FCM, PostgreSQL/PostGIS/pgvector and Android builds are **implemented and
-> configuration-ready but not exercised in this environment**. Read
-> [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) before judging any claim. No price here is synthetic;
-> the demo *plan history* is labelled demo data.
+> **Status honesty.** This repository runs end-to-end today, including on real PostgreSQL 16 +
+> pgvector and with local PaddleOCR models — no external AI keys required. **92 backend tests
+> pass**, the web app builds, and the stack was exercised through the browser's own API path.
+> Gemini, Sarvam, Google Maps, S3, FCM and Android builds are implemented and configuration-ready
+> but not exercised without keys. PostGIS is provided as SQL but unavailable in the local
+> PostgreSQL build. Read [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) before judging any claim.
+> No price here is synthetic; the demo *plan history* is labelled demo data.
 
 ---
 
@@ -27,6 +28,27 @@ Most "healthcare price" products invent a number. PulseLine refuses to:
 - Emergency messages skip the model entirely and return 108/112.
 - The assistant labels itself `grounded_kb_fallback` when Gemini is absent instead of pretending.
 
+## Tech stack (as executed)
+
+| Layer | Technology | State |
+| --- | --- | --- |
+| Web | Next.js 14 + TypeScript + Tailwind | built, typechecked, running |
+| Mobile | React Native + Expo SDK 52 | typechecked (no APK here) |
+| Backend | Python 3.11 + FastAPI | 88 routes, 92 tests |
+| Main AI | Gemini (direct REST + LangChain) | keyed path; honest fallback |
+| RAG | LangChain Core + pgvector retrieval | pgvector live |
+| Embeddings | Gemini `text-embedding-004` / offline 768d fallback | named in every response |
+| Vector DB | pgvector 0.6.2 on PostgreSQL 16 | HNSW cosine, 12 vectors |
+| ML | XGBoost 3.2 + scikit-learn | benchmark fitted, not served (<300 records) |
+| OCR | PaddleOCR PP-OCR v4 via RapidOCR/ONNX | images + scanned PDFs read locally |
+| Speech | Sarvam Saaras v4 + Bulbul v4 Flash | 503 + client fallback without key |
+| Maps | Google Maps Platform | haversine fallback |
+| Database | PostgreSQL (+ PostGIS SQL) | Postgres live; PostGIS not in local build |
+| Notifications | Firebase Cloud Messaging | in-app reminders always stored |
+| Hosting | Vercel + Render + EAS | configs included |
+
+Full row-by-row evidence: [`docs/TECH_STACK.md`](docs/TECH_STACK.md).
+
 ## Quickstart
 
 ```bash
@@ -36,6 +58,11 @@ python3 -m venv .venv
 cd backend
 ../.venv/bin/python -m app.scripts.seed
 ../.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+# Optional: run on real PostgreSQL + pgvector instead of SQLite
+python -m app.scripts.dev_postgres --data-dir /tmp/pulseline_pgdata
+export DATABASE_URL='postgresql+psycopg://postgres:@/postgres?host=/tmp/pulseline_pgdata'
+python -m app.scripts.seed && python -m app.scripts.index_vectors
 
 # Web (Node 20+)
 cd web && npm install && npm run dev        # http://localhost:3000
@@ -78,12 +105,13 @@ backend/app
   api/v1/          15 routers, 88 JSON routes
   core/            database, security (bcrypt+JWT), deps, rate limit, audit
   models/          ORM entities incl. provenance, consents, audit logs
-  services/        pricing (honesty core), rag, gemini, sarvam, maps, ocr,
+  services/        pricing (honesty core), embeddings, vector_store, rag,
+                   gemini (LangChain + REST), sarvam, maps, ocr (PaddleOCR),
                    recommendations, assistant, analytics, notifications, exports
   ml/              features, training, prediction, artifacts/
   data/seed/       providers, services, pricing, sources, knowledge (JSON)
   scripts/         seed.py, build_research_dataset.py
-  tests/           7 modules, 85 tests
+  tests/           8 modules, 92 tests
 web/               Next.js 14 + TS + Tailwind (patient + admin)
 mobile/            Expo SDK 52 + RN (Android-first)
 infra/             render.yaml, Vercel headers, Dockerfile, compose, Postgres init, EAS
@@ -101,7 +129,7 @@ Details and gaps: [`docs/DATA_RESEARCH.md`](docs/DATA_RESEARCH.md).
 ## Testing
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest -q     # 85 passed
+cd backend && ../.venv/bin/python -m pytest -q     # 92 passed
 cd web && npm run build && npx tsc --noEmit        # clean
 cd mobile && npx tsc --noEmit                      # clean
 ```

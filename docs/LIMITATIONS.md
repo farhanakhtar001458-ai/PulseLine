@@ -23,36 +23,40 @@ labelled as demo data in the UI and README.
 ## 2. Model status
 
 - Training set: **74 attributable records**, threshold for a trustworthy model: **300**.
-- Last run: `status = insufficient_data`, MAE ₹1,704.47, R² 0.239, version `20261220.0957`.
-- The statistical pricing engine is authoritative. ML bands are not shown to patients while the
-  registry says `insufficient_data`.
-- XGBoost/CatBoost are not installed in this environment; the pipeline prefers them when
-  available and falls back to scikit-learn `HistGradientBoostingRegressor`, recording which
-  algorithm was actually used.
+- Last run: `status = insufficient_data`, dataset `bhopal-2026-12-20-n74`.
+- XGBoost 3.2 **is** installed and the pipeline fits it as a benchmark:
+  MAE ₹965.07, RMSE ₹2,058.44, R² 0.4021 on 19 held-out rows
+  (`cost_model_benchmark.joblib`, `used_for_predictions: false`). The sklearn median baseline
+  scores MAE ₹1,704.47 / R² 0.239.
+- The statistical pricing engine remains authoritative. No ML number is shown to patients while
+  the registry says `insufficient_data`.
 
 ## 3. Services not configured in this deployment
 
 | Capability | Status | Behaviour |
 | --- | --- | --- |
 | Gemini 2.0 Flash | `optional_not_configured` | Assistant answers from local knowledge/pricing and labels itself `grounded_kb_fallback` |
-| pgvector embeddings | Table/columns exist; embeddings not generated without Gemini | Retrieval uses deterministic lexical/cosine fallback over 12 documents |
+| Gemini embeddings | `optional_not_configured` | 768d offline multilingual hashing is used and labelled `local_multilingual_hash_v2` (not a neural model) |
 | Sarvam Saaras v4 STT | `optional_not_configured` | `/voice/transcribe` → 503 with reason; clients fall back to text/browser dictation |
 | Sarvam Bulbul v4 Flash TTS | Same | `/voice/synthesize` → 503; web falls back to `speechSynthesis` |
 | Google Maps Platform | Not configured | Distances use haversine from locality centroids (±1–2 km error) |
 | S3 storage | Not configured | Reports stored on local disk under `backend/storage/` |
 | FCM push | Not configured | Reminders are stored and shown in-app only |
-| Tesseract OCR | Not installed | Image reports return `needs_manual_text`; user types printed values |
+| Sarvam Vision OCR | Endpoint not provisioned | PaddleOCR PP-OCR v4 models run locally via RapidOCR/ONNX and are labelled as such |
 
 ## 4. Platform constraints
 
-- **Database**: development and tests run on SQLite. PostGIS geometry columns, `vector`
-  columns and row-level security are provided as SQL (`infra/db/postgres_init.sql`) but were
-  **not executed against a live PostgreSQL instance** in this environment. Application-level
-  authorization is enforced in FastAPI instead, which is what the tests exercise.
+- **Database**: the default and the test suite use SQLite. The application was also executed
+  against a real **PostgreSQL 16.2 + pgvector 0.6.2** server booted from the `pgserver` wheel:
+  all 23 tables created, seeded, 12 vectors written to `knowledge_vectors` with an HNSW cosine
+  index, and retrieval served by `pgvector_cosine`. **PostGIS is not included** in that build,
+  so `infra/db/postgres_init.sql` (PostGIS + RLS) is reviewed but not executed; distances use
+  haversine in Python. Row-level policies are still application-enforced and tested on SQLite.
 - **Mobile**: TypeScript is type-checked; a device/APK build was **not** produced here (no
   Android SDK / EAS credentials). Expo config and EAS profile are included.
-- **OCR**: only PDFs with a text layer are parsed automatically (pypdf). Scanned images need a
-  real OCR engine or manual entry.
+- **OCR**: text-layer PDFs use pypdf; images and scanned PDFs use PaddleOCR PP-OCR v4 models
+  through RapidOCR + ONNX Runtime (offline). Extreme blur, handwriting and non-Latin-only
+  layouts can still fail and fall back to manual entry, which remains the honest path.
 - **Scraping**: performed manually from public pages; no crawler, no anti-bot bypass. A manual
   price-entry workflow exists in the admin API.
 

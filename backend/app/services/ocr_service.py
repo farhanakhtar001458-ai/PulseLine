@@ -2,17 +2,24 @@
 
 Engines, in order of preference:
 1. PyMuPDF/pypdf for PDFs that contain a real text layer (most lab PDFs).
-2. Sarvam Vision when SARVAM_API_KEY is configured (TODO: wire the exact endpoint once
-   the account's Vision API access is provisioned — the integration point is marked).
+2. RapidOCR (PaddleOCR PP-OCR v4 models via ONNX Runtime) for images and scanned PDFs.
+   This runs fully offline: the models ship inside the Python wheel, no network or key.
 3. Tesseract via pytesseract when the binary is installed on the host.
 
-If none is available the API returns a clear 503 and the UI offers manual entry. PulseLine
-never guesses a value it could not read.
+Sarvam Vision is the intended managed OCR provider, but the account endpoint is not
+provisioned in this deployment, so it is not called. Every response names the engine that
+actually ran; PulseLine never labels RapidOCR output as Sarvam.
+
+If no engine is available the API returns a clear 503 and the UI offers manual entry.
+PulseLine never guesses a value it could not read.
 """
 from __future__ import annotations
 
+import importlib.util
 import io
 import re
+import shutil
+import threading
 from dataclasses import dataclass
 
 from app.config import get_settings
@@ -84,37 +91,212 @@ def _tesseract_text(data: bytes) -> str | None:
         return None
 
 
+# ---------------------------------------------------------------------------
+# OCR engines
+# ---------------------------------------------------------------------------
+
+OCR_ENGINE = "rapidocr_onnx_ppocr_v4"
+_ENGINE_LOCK = threading.Lock()
+_ENGINE = None
+
+
+def _available(module: str) -> bool:
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def _rapidocr():
+    """Lazily build one RapidOCR engine. Model load is ~1s, so it is reused."""
+    global _ENGINE
+    if _ENGINE is not None:
+        return _ENGINE
+    if not _available("rapidocr_onnxruntime"):
+        return None
+    with _ENGINE_LOCK:
+        if _ENGINE is None:
+            try:
+                from rapidocr_onnxruntime import RapidOCR
+
+                _ENGINE = RapidOCR()
+            except Exception:
+                return None
+    return _ENGINE
+
+
+def _group_ocr_rows(result: list) -> list[str]:
+    """RapidOCR returns one box per word fragment; rebuild reading-order lines.
+
+    Boxes whose vertical centres are within ~60% of the box height belong to the
+    same physical line. That turns "HbA1c" / "7.2" / "%" / "4.0 - 5.6" into one
+    parseable row instead of four useless lines.
+    """
+    items = []
+    for box, text, score in result or []:
+        try:
+            ys = [float(point[1]) for point in box]
+            xs = [float(point[0]) for point in box]
+        except Exception:
+            continue
+        if not text:
+            continue
+        items.append({
+            "y": sum(ys) / len(ys),
+            "x": sum(xs) / len(xs),
+            "height": max(ys) - min(ys),
+            "text": str(text).strip(),
+        })
+    items.sort(key=lambda item: (item["y"], item["x"]))
+
+    rows: list[list[dict]] = []
+    for item in items:
+        if not rows:
+            rows.append([item])
+            continue
+        current = rows[-1]
+        ref_y = sum(entry["y"] for entry in current) / len(current)
+        tolerance = max(10.0, item["height"] * 0.6, current[0]["height"] * 0.6)
+        if abs(item["y"] - ref_y) <= tolerance:
+            current.append(item)
+        else:
+            rows.append([item])
+
+    lines = []
+    for row in rows:
+        row.sort(key=lambda entry: entry["x"])
+        lines.append("  ".join(entry["text"] for entry in row))
+    return lines
+
+
+def _rapidocr_text(data: bytes) -> tuple[str, float] | None:
+    engine = _rapidocr()
+    if engine is None:
+        return None
+    try:
+        result, _ = engine(data)
+    except Exception:
+        return None
+    if not result:
+        return None
+    lines = _group_ocr_rows(result)
+    text = "\n".join(lines)
+    if len(text.strip()) < 3:
+        return None
+    try:
+        confidence = min(float(row[2]) for row in result)
+    except Exception:
+        confidence = None
+    return text, confidence
+
+
+def _rapidocr_pdf(data: bytes, max_pages: int = 3) -> tuple[str, float] | None:
+    """Render scanned PDF pages and OCR them. Never used when a text layer exists."""
+    if not _available("pymupdf") and not _available("fitz"):
+        return None
+    try:
+        try:
+            import pymupdf as fitz
+        except ImportError:  # pragma: no cover - older installs
+            import fitz  # type: ignore
+
+        document = fitz.open(stream=data, filetype="pdf")
+    except Exception:
+        return None
+
+    texts: list[str] = []
+    confidences: list[float] = []
+    try:
+        for index, page in enumerate(document):
+            if index >= max_pages:
+                break
+            pixmap = page.get_pixmap(dpi=200)
+            outcome = _rapidocr_text(pixmap.tobytes("png"))
+            if outcome:
+                texts.append(outcome[0])
+                if outcome[1] is not None:
+                    confidences.append(outcome[1])
+    finally:
+        try:
+            document.close()
+        except Exception:
+            pass
+    if not texts:
+        return None
+    return "\n".join(texts), (min(confidences) if confidences else None)
+
+
+def ocr_status() -> dict:
+    """What can actually read an image on this host, without initialising models."""
+    return {
+        "engine": OCR_ENGINE if _available("rapidocr_onnxruntime") else None,
+        "rapidocr": _available("rapidocr_onnxruntime"),
+        "pdf_text_layer": _available("pypdf") or _available("pymupdf") or _available("fitz"),
+        "pdf_render": _available("pymupdf") or _available("fitz"),
+        "tesseract_binary": bool(shutil.which("tesseract")),
+        "sarvam_vision": bool(settings.sarvam_api_key),
+        "note": ("RapidOCR runs PaddleOCR PP-OCR v4 models locally via ONNX Runtime. Sarvam Vision "
+                 "is the managed alternative and is used only when its endpoint is provisioned."),
+    }
+
+
 def extract_text(data: bytes, content_type: str, filename: str) -> ExtractedText:
     is_pdf = content_type == "application/pdf" or filename.lower().endswith(".pdf")
     if is_pdf:
         text = _pdf_text(data)
         if text and len(text.strip()) > 30:
             return ExtractedText(text=text, engine="pypdf_text_layer", confidence=None)
-        if settings.sarvam_api_key:
-            # Integration point for Sarvam Vision OCR (scanned PDF).
-            raise UpstreamUnavailable(
-                "This PDF has no text layer (it looks scanned). Sarvam Vision OCR is configured "
-                "but this deployment does not yet have the Vision endpoint provisioned, so the "
-                "document cannot be read automatically. Please enter the values manually."
-            )
+        scanned = _rapidocr_pdf(data)
+        if scanned:
+            return ExtractedText(text=scanned[0], engine=OCR_ENGINE, confidence=scanned[1])
         raise UpstreamUnavailable(
-            "This PDF has no text layer. No OCR engine is configured on this server, so the "
-            "document cannot be read automatically. Please enter the values manually."
+            "This PDF has no text layer (it looks scanned) and the local OCR engine could not read "
+            "it. Please upload a clearer scan or enter the printed values manually."
         )
 
+    if not (content_type or "").startswith("image/") and not filename.lower().endswith(
+        (".jpg", ".jpeg", ".png", ".webp", ".heic")
+    ):
+        raise UpstreamUnavailable(
+            "Only PDF, JPG, PNG or WebP reports can be read. Please upload one of those formats."
+        )
+
+    scanned = _rapidocr_text(data)
+    if scanned:
+        return ExtractedText(text=scanned[0], engine=OCR_ENGINE, confidence=scanned[1])
     text = _tesseract_text(data)
     if text and text.strip():
         return ExtractedText(text=text, engine="tesseract", confidence=None)
     raise UpstreamUnavailable(
-        "Image OCR is not available on this server (no Tesseract binary and no Sarvam Vision "
-        "access). Please upload a text-based PDF or enter the values manually."
+        "The image could not be read by the local OCR engine (blur, low contrast or an unusual "
+        "layout). Please retake the photo or enter the printed values manually."
     )
+
+
+def _spaced_candidate(line: str) -> str:
+    """Insert the spaces OCR drops when boxes touch.
+
+    Handles common fusions such as ``HbA1c7.2%4.0-5.6`` or ``118mg/dL`` without
+    touching legitimate inner digits (``A1c``, ``25-OH``).
+    """
+    candidate = line
+    candidate = re.sub(r"(?<=[A-Za-z])(?=\d+\.\d)", " ", candidate)
+    candidate = re.sub(r"(?<=\d)(?=%)", " ", candidate)
+    candidate = re.sub(r"(?<=%)(?=\d)", " ", candidate)
+    candidate = re.sub(
+        r"(?<=\d)(?=(?:mg|g|mL|dL|ng|pg|mmol|µg|ug|IU|U|cells|mm|fL|mIU|sec)/)",
+        " ",
+        candidate,
+    )
+    candidate = re.sub(r"(?<=%)(?=-)", " ", candidate)
+    return re.sub(r"\s{2,}", " ", candidate)
 
 
 def parse_lab_values(text: str) -> list[dict]:
     values: list[dict] = []
     for line in (text or "").splitlines():
-        match = VALUE_LINE.match(line.strip())
+        stripped = line.strip()
+        match = VALUE_LINE.match(stripped) or VALUE_LINE.match(_spaced_candidate(stripped))
         if not match:
             continue
         name = match.group("test").strip(" :-")
@@ -150,10 +332,26 @@ def parse_lab_values(text: str) -> list[dict]:
     return unique
 
 
+TEST_ALIASES = {
+    "hbalc": "hba1c",
+    "hbaic": "hba1c",
+    "hba1c": "hba1c",
+    "haemoglobin": "hemoglobin",
+    "hb": "hemoglobin",
+    "esr ": "esr",
+    "tcholesterol": "cholesterol",
+}
+
+
+def canonical_test_name(name: str) -> str:
+    lowered = re.sub(r"\s+", " ", (name or "").lower()).strip()
+    return TEST_ALIASES.get(lowered, lowered)
+
+
 def glossary_for(values: list[dict]) -> list[dict]:
     terms = []
     for item in values:
-        name = item["test"].lower()
+        name = canonical_test_name(item["test"])
         for key, (title, explanation) in GLOSSARY.items():
             if key in name:
                 terms.append({"term": title, "explanation": explanation})
