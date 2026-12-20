@@ -8,7 +8,7 @@ import { api, ApiError } from "@/lib/api";
 import { cx } from "@/components/ui";
 import ChatMarkdown from "@/components/chat/Markdown";
 import Composer from "@/components/chat/Composer";
-import VoiceMode from "@/components/voice/VoiceMode";
+import VoiceExperience from "@/components/voice/VoiceExperience";
 import {
   StreamUnsupportedError,
   assistantStatus,
@@ -563,8 +563,8 @@ export default function AssistantPage() {
   const lastAssistantKey = [...messages].reverse().find((message) => message.role === "assistant")?.key;
   const activeTitle = conversationTitle === "New chat" ? "New chat" : conversationTitle;
   const statusLabel = status?.llm?.configured
-    ? `Gemini · ${status.llm.model || "configured"}`
-    : "Verified sources";
+    ? "AI + verified records"
+    : "Verified records";
 
   return (
     <div
@@ -572,7 +572,7 @@ export default function AssistantPage() {
       style={viewportHeight ? { height: `${viewportHeight}px` } : undefined}
     >
       {/* Desktop history rail */}
-      <aside className="hidden w-[272px] shrink-0 flex-col border-r border-line/80 bg-[#F7F6F2] md:flex">
+      <aside className="hidden w-[282px] shrink-0 flex-col overflow-hidden bg-night md:flex">
         <SidebarContent
           history={history}
           loading={historyLoading}
@@ -599,12 +599,12 @@ export default function AssistantPage() {
             onClick={() => setDrawerOpen(false)}
             className="absolute inset-0 bg-ink/25"
           />
-          <div className="absolute inset-y-0 left-0 flex w-[86%] max-w-[320px] flex-col border-r border-line bg-[#F7F6F2] shadow-xl">
+          <div className="absolute inset-y-0 left-0 flex w-[86%] max-w-[320px] flex-col bg-night shadow-2xl">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
               aria-label="Close chat history"
-              className="absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink"
+              className="absolute right-2 top-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-white/10 hover:text-white"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
@@ -630,7 +630,7 @@ export default function AssistantPage() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line/70 bg-canvas/95 px-3 md:px-5">
+        <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line/70 bg-white/85 px-3 backdrop-blur-xl md:px-5">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
@@ -643,25 +643,25 @@ export default function AssistantPage() {
           </button>
 
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-accent text-white md:hidden">
-              <PulseIcon className="h-3.5 w-3.5" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-white md:hidden">
+              <PulseIcon className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-[13.5px] font-medium leading-tight">
+              <p className="truncate text-[14px] font-bold leading-tight tracking-[-0.02em]">
                 <span className="md:hidden">PulseLine</span>
                 <span className="hidden md:inline">{activeTitle}</span>
               </p>
               <p className="truncate text-[10.5px] text-muted md:hidden">{activeTitle}</p>
-              <p className="hidden text-[10.5px] text-muted md:block">Bhopal · healthcare navigator</p>
+              <p className="hidden text-[11px] text-muted md:block">Answers grounded in PulseLine records · Bhopal</p>
             </div>
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <span
-              className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10.5px] text-muted sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[10.5px] font-semibold text-muted sm:inline-flex"
               title={
                 status?.llm?.configured
-                  ? "Gemini answers grounded in PulseLine sources"
+                  ? `AI (${status.llm.model || "configured"}) + PulseLine verified sources`
                   : "No LLM key on this server: answers are grounded in verified records and labelled as a fallback"
               }
             >
@@ -679,8 +679,8 @@ export default function AssistantPage() {
               onClick={() => setVoiceModeOpen(true)}
               disabled={busy}
               aria-label="Open full-screen voice conversation"
-              title="Voice mode — continuous conversation with Sarvam"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent/20 bg-accent-soft px-2.5 text-[11.5px] font-medium text-accent-deep transition-colors hover:bg-[#dcebe6] focus-ring"
+              title="Voice mode — live captions and spoken answers"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-accent/20 bg-accent-soft px-3 text-[12px] font-semibold text-accent-deep transition-colors hover:bg-indigo-100 focus-ring"
             >
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                 <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
@@ -696,7 +696,7 @@ export default function AssistantPage() {
               id="chat-language"
               value={language}
               onChange={(event) => setLanguage(event.target.value as LanguageChoice)}
-              className="h-8 max-w-[96px] rounded-lg border border-line bg-surface px-2 text-[16px] text-muted outline-none focus-ring md:text-[11.5px]"
+              className="h-10 max-w-[108px] rounded-xl border border-line bg-surface px-2.5 text-[16px] font-medium text-muted outline-none focus-ring md:text-[12px]"
             >
               {(Object.keys(LANGUAGE_LABELS) as LanguageChoice[]).map((code) => (
                 <option key={code} value={code}>
@@ -710,7 +710,7 @@ export default function AssistantPage() {
               onClick={startNewChat}
               disabled={busy}
               aria-label="Start a new chat"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[11.5px] font-medium text-ink transition-colors hover:bg-[#F3F1EB] disabled:opacity-50 md:hidden"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-[12px] font-semibold text-ink transition-colors hover:bg-canvas disabled:opacity-50 md:hidden"
             >
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path d="M12 5v14M5 12h14" strokeLinecap="round" />
@@ -780,7 +780,7 @@ export default function AssistantPage() {
       </div>
 
       {voiceModeOpen && (
-        <VoiceMode
+        <VoiceExperience
           open={voiceModeOpen}
           onClose={() => {
             setVoiceModeOpen(false);
@@ -835,40 +835,49 @@ function SidebarContent({
   userEmail?: string;
 }) {
   return (
-    <>
-      <div className="flex h-14 items-center px-4">
-        <Link href="/app" className="inline-flex items-center gap-2 rounded-md focus-ring">
-          <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-accent text-white">
-            <PulseIcon className="h-3.5 w-3.5" />
+    <div className="relative flex h-full min-h-0 flex-col">
+      <div className="pointer-events-none absolute inset-0 aurora-mesh opacity-95" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(255,255,255,0.08),transparent_45%)]" />
+
+      <div className="relative flex h-16 shrink-0 items-center px-4">
+        <Link href="/app" className="inline-flex items-center gap-2.5 rounded-xl focus-ring">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-[0_8px_20px_-10px_rgba(79,70,229,0.9)]">
+            <PulseIcon className="h-4 w-4" />
           </span>
-          <span className="font-display text-[17px] tracking-[-0.01em]">PulseLine</span>
+          <span>
+            <span className="block font-display text-[18px] font-bold leading-tight tracking-[-0.035em] text-white">PulseLine</span>
+            <span className="block text-[9.5px] font-semibold uppercase tracking-[0.14em] text-indigo-200/70">Assistant</span>
+          </span>
         </Link>
       </div>
 
-      <div className="px-3">
+      <div className="relative px-3">
         <button
           type="button"
           onClick={onNewChat}
           disabled={busy}
-          className="inline-flex w-full items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-[13px] font-medium text-ink shadow-[0_1px_2px_rgba(16,24,26,0.04)] transition-colors hover:bg-white disabled:opacity-50 focus-ring"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white text-[13px] font-bold text-night shadow-[0_10px_24px_-16px_rgba(0,0,0,0.9)] transition-all hover:bg-indigo-50 active:scale-[0.985] disabled:opacity-50 focus-ring"
         >
-          <svg viewBox="0 0 24 24" className="h-4 w-4 text-muted" fill="none" stroke="currentColor" strokeWidth="1.7">
+          <svg viewBox="0 0 24 24" className="h-4 w-4 text-accent" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M12 5v14M5 12h14" strokeLinecap="round" />
           </svg>
           New chat
         </button>
       </div>
 
-      <div className="mt-5 flex-1 overflow-y-auto px-2 pb-4">
-        <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Chats</p>
+      <div className="relative mt-5 flex-1 overflow-y-auto px-2.5 pb-4">
+        <div className="mb-2 flex items-center justify-between px-2.5">
+          <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-500">Recent chats</p>
+          {history.length > 0 && <span className="text-[9.5px] text-slate-600">{history.length}</span>}
+        </div>
 
         {error && (
-          <div className="mx-1 mb-2 rounded-lg border border-alert/20 bg-alert-soft/70 px-2 py-1.5">
-            <p className="text-[10.5px] leading-snug text-[#5c2a1c]">{error}</p>
+          <div className="mx-1 mb-2 rounded-xl border border-rose-400/20 bg-rose-400/10 px-2.5 py-2">
+            <p className="text-[10.5px] leading-snug text-rose-100">{error}</p>
             <button
               type="button"
               onClick={onRetry}
-              className="mt-1 text-[10.5px] font-medium text-alert underline underline-offset-2"
+              className="mt-1 text-[10.5px] font-semibold text-rose-200 underline underline-offset-2"
             >
               Retry
             </button>
@@ -878,34 +887,36 @@ function SidebarContent({
         {loading ? (
           <div className="space-y-1.5 px-1 pt-1">
             {[0, 1, 2].map((row) => (
-              <div key={row} className="h-11 animate-pulse rounded-lg bg-line/40" />
+              <div key={row} className="h-12 animate-pulse rounded-xl bg-white/[0.06]" />
             ))}
           </div>
         ) : history.length === 0 ? (
-          <p className="px-2 py-2 text-[11.5px] leading-relaxed text-muted">
-            No conversations yet. Ask something to start one.
-          </p>
+          <div className="mx-1 rounded-xl border border-dashed border-white/15 px-3 py-4">
+            <p className="text-[11.5px] leading-relaxed text-slate-400">
+              No conversations yet. Ask about a test, a hospital or a report to start one.
+            </p>
+          </div>
         ) : (
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {history.map((conversation) => {
               const active = conversation.id === activeId;
               return (
                 <li key={conversation.id} className="group relative">
                   {deletingId === conversation.id ? (
-                    <div className="rounded-lg border border-alert/25 bg-alert-soft/60 px-2.5 py-2">
-                      <p className="text-[11.5px] leading-snug text-[#5c2a1c]">Delete this chat?</p>
-                      <div className="mt-1.5 flex gap-1.5">
+                    <div className="rounded-xl border border-rose-400/25 bg-rose-400/10 px-2.5 py-2.5">
+                      <p className="text-[11.5px] leading-snug text-rose-100">Delete this chat?</p>
+                      <div className="mt-2 flex gap-1.5">
                         <button
                           type="button"
                           onClick={() => onDelete(conversation.id)}
-                          className="rounded-md bg-alert px-2 py-1 text-[10.5px] font-medium text-white"
+                          className="rounded-lg bg-rose-500 px-2.5 py-1 text-[10.5px] font-semibold text-white"
                         >
                           Delete
                         </button>
                         <button
                           type="button"
                           onClick={() => onAskDelete(null)}
-                          className="rounded-md border border-line bg-surface px-2 py-1 text-[10.5px] text-muted"
+                          className="rounded-lg border border-white/15 px-2.5 py-1 text-[10.5px] text-slate-300"
                         >
                           Cancel
                         </button>
@@ -919,14 +930,16 @@ function SidebarContent({
                         disabled={busy}
                         aria-current={active ? "true" : undefined}
                         className={cx(
-                          "w-full rounded-lg px-2.5 py-2 pr-8 text-left transition-colors focus-ring",
-                          active ? "bg-surface shadow-[0_1px_2px_rgba(16,24,26,0.04)]" : "hover:bg-surface/70"
+                          "w-full rounded-xl px-2.5 py-2.5 pr-8 text-left transition-colors focus-ring",
+                          active
+                            ? "bg-white/[0.10] ring-1 ring-white/10"
+                            : "hover:bg-white/[0.06]"
                         )}
                       >
-                        <p className="truncate text-[12.5px] font-medium leading-snug text-ink">
+                        <p className={cx("truncate text-[12.5px] font-semibold leading-snug", active ? "text-white" : "text-slate-300")}>
                           {conversation.title || "Untitled chat"}
                         </p>
-                        <p className="mt-0.5 truncate text-[10.5px] text-muted">
+                        <p className="mt-0.5 truncate text-[10px] text-slate-500">
                           {relativeTime(conversation.updated_at)}
                           {conversation.message_count ? ` · ${conversation.message_count} messages` : ""}
                         </p>
@@ -935,7 +948,7 @@ function SidebarContent({
                         type="button"
                         onClick={() => onAskDelete(conversation.id)}
                         aria-label={`Delete conversation ${conversation.title}`}
-                        className="absolute right-1.5 top-2 inline-flex h-6 w-6 items-center justify-center rounded-md text-muted opacity-100 transition-opacity hover:bg-canvas hover:text-alert focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                        className="absolute right-1.5 top-2.5 inline-flex h-6 w-6 items-center justify-center rounded-lg text-slate-500 opacity-100 transition-opacity hover:bg-white/10 hover:text-rose-300 focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                       >
                         <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
                           <path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6" strokeLinecap="round" />
@@ -950,59 +963,80 @@ function SidebarContent({
         )}
       </div>
 
-      <div className="border-t border-line/80 p-3">
+      <div className="relative border-t border-white/10 p-3">
         <Link
           href="/app"
-          className="mb-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] text-muted transition-colors hover:bg-surface hover:text-ink"
+          className="mb-2 flex min-h-[40px] items-center gap-2.5 rounded-xl px-2.5 text-[12px] font-medium text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
         >
-          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7">
             <path d="M4 12h16M4 12l6-6M4 12l6 6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           Back to app
         </Link>
-        <div className="px-2.5">
-          <p className="truncate text-[11.5px] font-medium text-ink">{userName || "Signed in"}</p>
-          <p className="truncate text-[10.5px] text-muted">{userEmail}</p>
+        <div className="flex items-center gap-2.5 px-1.5 py-1">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-fuchsia-400 text-[12px] font-bold text-white">
+            {(userName || "P").slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[11.5px] font-semibold text-white">{userName || "Signed in"}</p>
+            <p className="truncate text-[10px] text-slate-500">{userEmail}</p>
+          </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
 function Welcome({ onPrompt }: { onPrompt: (prompt: (typeof PROMPTS)[number]) => void }) {
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[720px] flex-col items-center justify-center px-5 py-10">
-      <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-accent text-white shadow-[0_6px_20px_rgba(11,79,74,0.18)]">
-        <PulseIcon className="h-5 w-5" />
+    <div className="mx-auto flex min-h-full w-full max-w-[780px] flex-col items-center justify-center px-4 py-10 sm:px-6">
+      <div className="relative w-full overflow-hidden rounded-3xl bg-night px-5 py-7 text-white shadow-lift sm:px-8 sm:py-8">
+        <div className="pointer-events-none absolute inset-0 aurora-mesh opacity-90" />
+        <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-fuchsia-400/20 blur-3xl" />
+        <div className="relative">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-100 backdrop-blur">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+            Grounded in PulseLine records
+          </span>
+          <h1 className="mt-4 max-w-[540px] font-display text-[27px] font-bold leading-[1.12] tracking-[-0.04em] sm:text-[34px]">
+            Ask about care, costs or a medical report.
+          </h1>
+          <p className="mt-2.5 max-w-[520px] text-[13px] leading-relaxed text-slate-300 sm:text-[14px]">
+            Prices come from the verified pricing engine. General guidance comes from PulseLine&apos;s
+            curated knowledge base. The assistant never invents a price or diagnoses you.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2 text-[10.5px] text-slate-300">
+            {["Hindi · English · Hinglish", "Every price has a source", "No diagnosis or prescription"].map((item) => (
+              <span key={item} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1">
+                {item}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
-      <h1 className="mt-5 text-center font-display text-[26px] tracking-[-0.02em] text-ink sm:text-[30px]">
-        How can I help you today?
-      </h1>
-      <p className="mt-2 max-w-[430px] text-center text-[13.5px] leading-relaxed text-muted">
-        Ask about healthcare services, hospitals, medical reports, and general health information.
-      </p>
 
-      <div className="mt-8 grid w-full gap-2.5 sm:grid-cols-2">
+      <div className="mt-5 grid w-full gap-2.5 sm:grid-cols-2">
         {PROMPTS.map((prompt) => (
           <button
             key={prompt.title}
             type="button"
             onClick={() => onPrompt(prompt)}
-            className="group flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-left shadow-[0_1px_2px_rgba(16,24,26,0.03)] transition-all hover:-translate-y-0.5 hover:border-ink/15 hover:shadow-[0_4px_14px_rgba(16,24,26,0.06)] focus-ring"
+            className="group flex min-h-[78px] items-start gap-3 rounded-2xl border border-line bg-surface px-3.5 py-3 text-left shadow-card transition-all hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-lift focus-ring"
           >
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-canvas text-accent transition-colors group-hover:bg-accent-soft">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent transition-colors group-hover:bg-indigo-100">
               {prompt.icon}
             </span>
-            <span className="min-w-0">
-              <span className="block text-[12.5px] font-medium leading-snug text-ink">{prompt.title}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold leading-snug text-ink">{prompt.title}</span>
               <span className="mt-0.5 block text-[11px] leading-relaxed text-muted">{prompt.hint}</span>
             </span>
+            <span aria-hidden className="mt-2 text-[13px] text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent">→</span>
           </button>
         ))}
       </div>
 
-      <p className="mt-8 text-center text-[10.5px] text-muted">
-        हिंदी, English और Hinglish में पूछ सकते हैं · Prices always carry a source
+      <p className="mt-6 text-center text-[10.5px] leading-relaxed text-muted">
+        हिंदी, English और Hinglish में पूछ सकते हैं · Answers are labelled when evidence is thin
       </p>
     </div>
   );
@@ -1011,8 +1045,8 @@ function Welcome({ onPrompt }: { onPrompt: (prompt: (typeof PROMPTS)[number]) =>
 const UserMessage = memo(function UserMessage({ message }: { message: UiMessage }) {
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="max-w-[86%] rounded-[18px] rounded-br-md bg-[#EDEBE4] px-4 py-2.5">
-        <p className="whitespace-pre-wrap break-words text-[14.5px] leading-[1.6] text-ink">{message.content}</p>
+      <div className="max-w-[86%] rounded-[20px] rounded-br-md bg-gradient-to-br from-indigo-600 to-violet-600 px-4 py-3 shadow-[0_10px_24px_-18px_rgba(79,70,229,0.9)]">
+        <p className="whitespace-pre-wrap break-words text-[14.5px] leading-[1.6] text-white">{message.content}</p>
       </div>
       {message.created_at && (
         <span className="pr-1 text-[10px] text-muted/80">{timeLabel(message.created_at)}</span>
@@ -1050,8 +1084,8 @@ const AssistantMessage = memo(function AssistantMessage({
 
   return (
     <div className="group flex gap-3">
-      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-accent">
-        <PulseIcon className="h-3.5 w-3.5" />
+      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-white shadow-[0_8px_18px_-12px_rgba(79,70,229,0.9)]">
+        <PulseIcon className="h-4 w-4" />
       </div>
 
       <div className="min-w-0 flex-1">
@@ -1062,9 +1096,22 @@ const AssistantMessage = memo(function AssistantMessage({
           </span>
         )}
         {refused && !emergency && (
-          <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold-soft px-2.5 py-0.5 text-[10.5px] font-medium text-[#6b5312]">
+          <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold-soft px-2.5 py-0.5 text-[10.5px] font-medium text-[#8a4b05]">
             No diagnosis or prescription
           </span>
+        )}
+
+        {!message.streaming && message.content && message.engine && (
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-muted">
+              <span className="h-1.5 w-1.5 rounded-full bg-mint" />
+              {message.engine.includes("pricing")
+                ? "From PulseLine price records"
+                : message.engine.includes("grounded")
+                ? "From PulseLine knowledge base"
+                : "Grounded in PulseLine data"}
+            </span>
+          </div>
         )}
 
         {showTyping ? (
@@ -1087,7 +1134,7 @@ const AssistantMessage = memo(function AssistantMessage({
         )}
 
         {message.error && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-alert/20 bg-alert-soft/60 px-3 py-2 text-[12px] text-[#5c2a1c]">
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-alert/20 bg-alert-soft/70 px-3.5 py-2.5 text-[12px] text-alert">
             <span>{message.error}</span>
             <button
               type="button"
@@ -1105,14 +1152,14 @@ const AssistantMessage = memo(function AssistantMessage({
         )}
 
         {message.sources && message.sources.length > 0 && (
-          <details className="mt-3 rounded-lg border border-line/80 bg-[#FBFAF6] px-3 py-2 text-[11.5px] open:bg-[#F8F7F2]">
+          <details className="mt-3 rounded-xl border border-line bg-accent-soft/45 px-3 py-2.5 text-[11.5px] open:bg-accent-soft/70">
             <summary className="cursor-pointer list-none select-none text-muted marker:hidden">
               <span className="inline-flex items-center gap-1.5 hover:text-ink">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
                   <path d="M4 5h7v14H4zM13 5h7v14h-7z" />
                 </svg>
-                {message.sources.length} source{message.sources.length > 1 ? "s" : ""}
-                <span className="text-muted/70">· {message.sources[0]?.retriever ? message.sources[0].retriever.replaceAll("_", " ") : "verified records"}</span>
+                Grounded in {message.sources.length} verified source{message.sources.length > 1 ? "s" : ""}
+                <span className="text-muted/70">· {message.sources[0]?.retriever ? message.sources[0].retriever.replaceAll("_", " ") : "PulseLine records"}</span>
               </span>
             </summary>
             <ul className="mt-2 space-y-1.5 border-t border-line/70 pt-2">

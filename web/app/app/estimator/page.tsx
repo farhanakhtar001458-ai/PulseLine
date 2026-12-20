@@ -14,6 +14,7 @@ import {
   SectionHeading,
   Select,
   Skeleton,
+  Stat,
   cx,
   dateShort,
   money,
@@ -51,7 +52,7 @@ export default function EstimatorPage() {
   const [category, setCategory] = useState("MRI");
   const [bodyPart, setBodyPart] = useState("Brain");
   const [serviceKey, setServiceKey] = useState("mri_brain_plain");
-  const [city, setCity] = useState("Bhopal");
+  const city = "Bhopal";
   const [locality, setLocality] = useState("");
   const [result, setResult] = useState<Estimate | null>(null);
   const [loading, setLoading] = useState(false);
@@ -112,17 +113,15 @@ export default function EstimatorPage() {
       const url = new URL(window.location.href);
       url.searchParams.set("service", key);
       window.history.replaceState({}, "", url.toString());
+      window.setTimeout(() => {
+        document.getElementById("estimate-result")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not calculate an estimate");
     } finally {
       setLoading(false);
     }
   }
-
-  useEffect(() => {
-    if (catalog && !result) void runEstimate("mri_brain_plain", "MRI");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog]);
 
   const shownProviders =
     result?.status === "ok" ? result.providers : result?.available_provider_prices || result?.providers || [];
@@ -132,18 +131,8 @@ export default function EstimatorPage() {
       <SectionHeading
         eyebrow="Cost estimator"
         title="What will this cost in Bhopal?"
-        description="This estimate uses attributable provider prices only. Government reference rates and every imported price record are available separately below. PulseLine never merges plain, contrast or screening scans into one number."
+        description="Pick the exact test and protocol. The range uses attributable provider prices only; government reference rates and every imported price record are available separately. PulseLine never merges plain, contrast or screening scans into one number."
       />
-
-      <Card className="p-4">
-        <p className="text-[12px] font-medium text-ink">Explore the complete imported data</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <LinkButton href="/app/rates" variant="secondary" className="h-9 text-[12px]">Browse government reference rates</LinkButton>
-          <LinkButton href="/app/provider-prices" variant="secondary" className="h-9 text-[12px]">Browse provider price records</LinkButton>
-          <LinkButton href="/app/directory" variant="secondary" className="h-9 text-[12px]">Search national hospital directory</LinkButton>
-        </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">Reference rates are not hospital quotations. Provider records retain their own source and verification status.</p>
-      </Card>
 
       <Card className="p-5">
         <div className="flex flex-wrap gap-1.5">
@@ -160,7 +149,7 @@ export default function EstimatorPage() {
                 setResult(null);
               }}
               className={cx(
-                "rounded-lg border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                "inline-flex h-11 items-center rounded-xl border px-4 text-[13px] font-semibold transition-colors",
                 category === cat
                   ? "border-accent bg-accent text-white"
                   : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"
@@ -185,7 +174,7 @@ export default function EstimatorPage() {
                     setResult(null);
                   }}
                   className={cx(
-                    "rounded-full border px-3 py-1 text-[12px] transition-colors",
+                    "inline-flex h-10 items-center rounded-full border px-4 text-[12.5px] font-medium transition-colors",
                     bodyPart === part
                       ? "border-accent/40 bg-accent-soft text-accent-deep"
                       : "border-line bg-surface text-muted hover:text-ink"
@@ -198,7 +187,7 @@ export default function EstimatorPage() {
           </div>
         )}
 
-        <div className="mt-5 grid gap-4 md:grid-cols-[1.4fr_1fr_1fr_auto] md:items-end">
+        <div className="mt-5 grid gap-4 md:grid-cols-[1.6fr_1fr_auto] md:items-end">
           <Field label="Protocol / exact test" htmlFor="service">
             <Select id="service" value={serviceKey} onChange={(event) => setServiceKey(event.target.value)}>
               {protocols.map((service) => (
@@ -210,11 +199,6 @@ export default function EstimatorPage() {
               ))}
             </Select>
           </Field>
-          <Field label="City" htmlFor="city">
-            <Select id="city" value={city} onChange={(event) => setCity(event.target.value)}>
-              <option value="Bhopal">Bhopal</option>
-            </Select>
-          </Field>
           <Field label="Locality (optional)" htmlFor="locality">
             <Select id="locality" value={locality} onChange={(event) => setLocality(event.target.value)}>
               <option value="">Anywhere in Bhopal</option>
@@ -223,9 +207,30 @@ export default function EstimatorPage() {
               ))}
             </Select>
           </Field>
-          <Button onClick={() => runEstimate()} disabled={loading} className="md:mb-0">
+          <Button onClick={() => runEstimate()} disabled={loading} className="h-12 md:min-w-[150px]">
             {loading ? "Calculating…" : "Calculate"}
           </Button>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-2 rounded-xl border border-line bg-canvas/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" />
+                <circle cx="12" cy="10" r="2.3" />
+              </svg>
+            </span>
+            <div>
+              <p className="text-[12px] font-semibold text-ink">Bhopal, Madhya Pradesh</p>
+              <p className="text-[11px] text-muted">This is the launch city for verified price records.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <Badge tone="accent" dot>Bhopal only for now</Badge>
+            <LinkButton href="/app/directory" variant="secondary" size="sm" className="border-line bg-surface">
+              All-India directory
+            </LinkButton>
+          </div>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -237,7 +242,7 @@ export default function EstimatorPage() {
                 void runEstimate(service.key, category);
               }}
               className={cx(
-                "rounded-full border px-2.5 py-1 text-[11.5px] transition-colors",
+                "inline-flex h-9 items-center rounded-full border px-3.5 text-[12px] font-medium transition-colors",
                 serviceKey === service.key
                   ? "border-accent/30 bg-accent-soft text-accent-deep"
                   : "border-line text-muted hover:text-ink"
@@ -251,6 +256,28 @@ export default function EstimatorPage() {
         <ErrorNote message={error} />
       </Card>
 
+      {!result && !loading && (
+        <Card className="overflow-hidden">
+          <div className="grid gap-5 p-6 sm:grid-cols-[1fr_auto] sm:items-center">
+            <div>
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-accent">Ready when you are</p>
+              <h2 className="mt-1.5 font-display text-[22px] font-bold tracking-[-0.03em] text-ink">
+                Choose a protocol, then tap Calculate
+              </h2>
+              <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-muted">
+                PulseLine will show the range, every provider price it used, the source link and the exact
+                number of official versus directory records. Nothing is estimated from a guess.
+              </p>
+            </div>
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <path d="M4 19V9m5 10V5m5 14v-7m5 7V8" strokeLinecap="round" />
+              </svg>
+            </div>
+          </div>
+        </Card>
+      )}
+
       {loading && !result && (
         <Card className="p-6">
           <Skeleton className="h-10 w-64" />
@@ -262,7 +289,7 @@ export default function EstimatorPage() {
 
       {result && result.status === "ok" && result.estimate && (
         <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-          <Card className="p-6">
+          <Card id="estimate-result" className="scroll-mt-24 p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
@@ -299,7 +326,14 @@ export default function EstimatorPage() {
               ))}
             </div>
 
-            <div className="mt-5 space-y-2 rounded-lg border border-line p-3">
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <Stat label="Providers compared" value={result.providers_compared ?? shownProviders.length} />
+              <Stat label="Official" value={result.official_price_count ?? 0} />
+              <Stat label="Directory" value={result.third_party_price_count ?? 0} />
+              <Stat label="Last updated" value={dateShort(result.last_updated)} />
+            </div>
+
+            <div className="mt-5 space-y-2 rounded-xl border border-line p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Confidence basis</p>
               <ul className="space-y-1.5">
                 {(result.confidence_basis || []).map((basis) => (
@@ -387,7 +421,7 @@ export default function EstimatorPage() {
       )}
 
       {result && result.status !== "ok" && (
-        <Card className="p-6">
+        <Card id="estimate-result" className="scroll-mt-24 p-6">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft text-gold">
               !
@@ -518,6 +552,22 @@ export default function EstimatorPage() {
           action={<Button onClick={() => window.location.reload()}>Retry</Button>}
         />
       )}
+
+      <Card className="p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[12.5px] font-semibold text-ink">Need the complete imported dataset?</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+              Government reference rates and provider price records are kept separate from this estimate and retain their own source labels.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <LinkButton href="/app/rates" variant="secondary" size="sm">Reference rates</LinkButton>
+            <LinkButton href="/app/provider-prices" variant="secondary" size="sm">Provider records</LinkButton>
+            <LinkButton href="/app/directory" variant="secondary" size="sm">Directory</LinkButton>
+          </div>
+        </div>
+      </Card>
     </div>
   );
 }

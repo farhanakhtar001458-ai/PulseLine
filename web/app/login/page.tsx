@@ -74,7 +74,7 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <div className="mt-6 rounded-lg border border-dashed border-line bg-surface/70 p-3">
+            <div className="mt-6 rounded-xl border border-dashed border-line bg-surface/70 p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
                 Development dataset accounts
               </p>
@@ -102,12 +102,13 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <aside className="hidden flex-col justify-between bg-accent px-12 py-10 text-white lg:flex">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-night px-12 py-10 text-white lg:flex">
+        <div className="pointer-events-none absolute inset-0 aurora-mesh opacity-90" />
+        <p className="relative text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-200">
           Why PulseLine exists
         </p>
-        <div>
-          <p className="font-display text-[30px] leading-[1.2]">
+        <div className="relative">
+          <p className="font-display text-[30px] font-bold leading-[1.2] tracking-[-0.035em]">
             “A scan should not be a financial surprise.”
           </p>
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/75">
@@ -115,7 +116,7 @@ export default function LoginPage() {
             date. If the evidence is thin, PulseLine says so instead of filling the gap with a guess.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-6 border-t border-white/15 pt-6 text-[12px] text-white/70">
+        <div className="relative grid grid-cols-2 gap-6 border-t border-white/15 pt-6 text-[12px] text-white/70">
           <div>
             <p className="text-white">Launch city</p>
             <p>Bhopal, MP</p>

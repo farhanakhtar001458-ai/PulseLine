@@ -78,8 +78,9 @@ answer. Every reply carries `engine`, `safety_flags` and `sources`, and each sou
 HTTP 503 with a machine-readable reason; clients keep the text input available. No alternative speech provider is used.
 `POST /voice/synthesize` calls Bulbul v4 Flash and returns base64 audio. No Sarvam credential is
 ever sent to a browser or bundled in the mobile app. The assistant page's full-screen Voice Mode
-loops turns with browser VAD and auto-resume; it is continuous turn-based voice, not real-time
-streaming. No browser speech synthesis or alternative provider is used as a substitute.
+prefers browser `SpeechRecognition` for real-time partial captions when available (no audio upload
+in that path), and otherwise uses the Sarvam turn loop with browser VAD and auto-resume. Browser
+speech synthesis is not used as a hidden substitute for Sarvam TTS.
 
 ## Deployment topology
 

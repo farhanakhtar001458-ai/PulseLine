@@ -7,10 +7,29 @@ Date: 2026-12-20 · Branch: `arena/35786bdb-pulseline` · Base: `1762862`
 Chat ka repeated fallback ek single hard-coded line se aa raha tha, aur usse pehle scope gate
 common health questions ko hi block kar deta tha. Ab jawab teen categories me differentiate hote
 hain: verified local record, general health education (saaf label ke saath), aur specific
-missing-data/provider error. Voice mode ab full-screen continuous **turn-based** conversation hai:
-mic start, silence par turn end, Sarvam STT, existing `/assistant/chat`, Sarvam TTS, playback ke
-baad listening auto-resume. Interruption aur mute supported hain. Ye Sarvam real-time streaming
-nahi hai — isliye UI bhi aisa claim nahi karta.
+missing-data/provider error.
+
+Voice mode ke do paths hain. Jahan browser `SpeechRecognition` deta hai (Chrome/Android aur recent
+Safari), wahan **Live** mode partial transcript stream karta hai aur user ke pause par seedha
+`/assistant/chat` ko text bhejta hai — audio upload ka wait nahi. Baaki browsers me Sarvam
+hands-free turn loop chalta hai: mic start, silence par turn end, Sarvam STT, `/assistant/chat`,
+Sarvam TTS, playback ke baad listening auto-resume. Live mode browser ke speech service se
+transcribe karta hai, isliye wahan audio PulseLine ko nahi bheja jaata; answer phir bhi PulseLine
+records se aata hai.
+
+## 0. UI rebuild and voice changes (2026-12-20, Aurora branch)
+
+- New **Aurora** theme: cool porcelain canvas, indigo/violet action colour, midnight navigation rail,
+sans display type and 44–48 px primary controls. The old cream/teal/serif identity is retired.
+- Chat surface rebuilt with a dark history rail, a grounded-record badge, visible engine provenance
+(`pricing_engine`, `grounded_kb_fallback`) and a larger composer.
+- Estimator no longer auto-runs an MRI estimate on load and no longer shows a one-option city
+`<select>`; Bhopal is displayed as the locked launch city with an all-India directory link. Results
+render below the form and include provider/official/directory/updated counts.
+- Dashboard’s automatic “Live cost check” block was removed; the estimator is the single place that
+calculates a range, so full provider data is not split between two surfaces.
+- Voice: live browser captions when supported; Sarvam hands-free fallback. Audio is unlocked inside
+  the Start tap for iOS autoplay, and “Type instead” returns to the text composer.
 
 ## 1. Root cause of the repetitive Hindi fallback
 

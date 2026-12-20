@@ -30,12 +30,12 @@ type Props = {
 
 const PHASE_LABEL: Record<Phase, string> = {
   idle: "Ready when you are",
-  requesting: "Microphone permission…",
-  listening: "Listening…",
-  recording: "Listening…",
-  processing: "Transcribing with Sarvam…",
-  thinking: "Thinking about your answer…",
-  speaking: "Speaking…",
+  requesting: "Allow microphone access…",
+  listening: "Listening — just start speaking",
+  recording: "I can hear you…",
+  processing: "Writing down what you said…",
+  thinking: "Checking PulseLine records…",
+  speaking: "Speaking — you can interrupt me",
   paused: "Tap play to hear the answer",
   muted: "Microphone muted",
   error: "Connection problem",
@@ -50,6 +50,11 @@ function pickMimeType() {
   const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
   return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || "";
 }
+
+// A tiny silent WAV. Playing it inside the Start tap unlocks HTMLAudioElement on iOS
+// so the first spoken answer is not blocked by the autoplay policy.
+const SILENT_WAV =
+  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
 export default function VoiceMode({
   open,
@@ -66,6 +71,7 @@ export default function VoiceMode({
   const [online, setOnline] = useState(true);
   const [needsTap, setNeedsTap] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
 
   const phaseRef = useRef<Phase>("idle");
   const sessionRef = useRef(false);
@@ -85,6 +91,7 @@ export default function VoiceMode({
   const lastVoiceAtRef = useRef(0);
   const speechStartRef = useRef(0);
   const ignoreVadUntilRef = useRef(0);
+  const levelAtRef = useRef(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playbackTokenRef = useRef(0);
@@ -197,6 +204,7 @@ export default function VoiceMode({
     mutedRef.current = false;
     openingRef.current = false;
     setSessionActive(false);
+    setMicLevel(0);
     updatePhase("idle");
     if (close) onCloseRef.current();
   }
@@ -412,6 +420,10 @@ export default function VoiceMode({
     const rms = Math.sqrt(sum / data.length);
     const now = performance.now();
     const current = phaseRef.current;
+    if (now - levelAtRef.current > 90) {
+      levelAtRef.current = now;
+      setMicLevel(Math.min(1, rms * 7));
+    }
 
     if (current === "speaking" && speakingActiveRef.current && now > ignoreVadUntilRef.current) {
       // Allow a spoken interruption, but require a louder, sustained signal so speaker
@@ -428,7 +440,7 @@ export default function VoiceMode({
     } else if (current === "listening" && !mutedRef.current && now > ignoreVadUntilRef.current) {
       if (rms > 0.035) {
         if (!speechStartRef.current) speechStartRef.current = now;
-        if (now - speechStartRef.current > 140) {
+        if (now - speechStartRef.current > 90) {
           speechStartRef.current = 0;
           void startRecording();
         }
@@ -440,7 +452,7 @@ export default function VoiceMode({
       const elapsed = now - recordingStartedRef.current;
       if (elapsed > 28_000) {
         finishRecording();
-      } else if (elapsed > 750 && now - lastVoiceAtRef.current > 1250) {
+      } else if (elapsed > 550 && now - lastVoiceAtRef.current > 650) {
         finishRecording();
       }
     }
@@ -465,6 +477,23 @@ export default function VoiceMode({
     setNeedsTap(false);
     updatePhase("requesting");
     try {
+      const audio = audioRef.current;
+      if (audio) {
+        // Start this inside the click instead of awaiting it: iOS keeps the user
+        // activation for getUserMedia only if we don't yield first.
+        audio.muted = true;
+        audio.src = SILENT_WAV;
+        void audio
+          .play()
+          .then(() => {
+            audio.pause();
+            audio.currentTime = 0;
+            audio.muted = false;
+          })
+          .catch(() => {
+            audio.muted = false;
+          });
+      }
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -599,8 +628,9 @@ export default function VoiceMode({
   const showStart = !sessionActive;
 
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-[#06110F] text-white">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(45,212,191,0.16),transparent_38%),radial-gradient(circle_at_15%_85%,rgba(11,79,74,0.35),transparent_45%)]" />
+    <div className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-[#070B1A] text-white">
+      <div className="pointer-events-none absolute inset-0 aurora-mesh opacity-70" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(129,140,248,0.20),transparent_38%),radial-gradient(circle_at_15%_85%,rgba(56,189,248,0.10),transparent_45%)]" />
 
       <header className="relative z-10 flex items-center justify-between px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
         <div className="flex items-center gap-2.5">
@@ -611,7 +641,7 @@ export default function VoiceMode({
           </span>
           <div>
             <p className="text-[13.5px] font-medium leading-tight">PulseLine Voice</p>
-            <p className="text-[10.5px] text-white/55">Sarvam Saaras v4 · Bulbul v4 Flash</p>
+            <p className="text-[10.5px] text-white/55">Hands-free voice · Sarvam</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -681,9 +711,24 @@ export default function VoiceMode({
           </p>
           <p className="mt-1 max-w-[340px] text-center text-[11.5px] leading-relaxed text-white/50">
             {sessionActive
-              ? "Bolna shuru karein. Aap AI ki awaaz ke beech mein bhi bol sakte hain."
-              : "Ek baar Start dabayein, phir bina button dobara dabaye continuous baat karein."}
+              ? "Bas bolna shuru karein. Aap AI ki awaaz ke beech mein bhi bol sakte hain."
+              : "Start dabayein, microphone allow karein, phir bina button dobara dabaye baat karein."}
           </p>
+
+          {sessionActive && (
+            <div className="mt-3 flex h-6 items-end gap-1" aria-hidden>
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((index) => (
+                <span
+                  key={index}
+                  className="w-1.5 rounded-full bg-indigo-300/80 transition-all duration-100"
+                  style={{
+                    height: `${6 + Math.min(18, micLevel * 22) * (0.45 + (index % 4) * 0.18)}px`,
+                    opacity: 0.35 + micLevel * 0.65,
+                  }}
+                />
+              ))}
+            </div>
+          )}
 
           {note && (
             <div className="mt-4 w-full max-w-[390px] rounded-xl border border-amber-200/20 bg-amber-100/[0.08] px-3.5 py-2.5 text-center text-[11.5px] leading-relaxed text-amber-100/90">
@@ -696,12 +741,27 @@ export default function VoiceMode({
               type="button"
               onClick={() => void startSession()}
               disabled={voiceConfigured === false}
-              className="mt-5 inline-flex h-12 items-center justify-center rounded-full bg-[#d7f7ef] px-7 text-[14px] font-semibold text-[#073733] shadow-[0_12px_40px_-12px_rgba(94,234,212,0.6)] transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+              className="mt-5 inline-flex h-12 items-center justify-center rounded-2xl bg-white px-8 text-[14px] font-bold text-night shadow-[0_16px_40px_-18px_rgba(255,255,255,0.55)] transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Start conversation
             </button>
           ) : (
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              {(phase === "listening" || phase === "recording") && (
+                <button
+                  type="button"
+                  onClick={onOrbClick}
+                  className="inline-flex h-12 items-center gap-2 rounded-2xl bg-white px-6 text-[13.5px] font-bold text-night shadow-[0_14px_34px_-18px_rgba(255,255,255,0.55)] transition-transform active:scale-[0.98]"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-white">
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="9" y="3" width="6" height="11" rx="3" />
+                      <path d="M5.5 11a6.5 6.5 0 0 0 13 0" strokeLinecap="round" />
+                    </svg>
+                  </span>
+                  {phase === "recording" ? "Send now" : "Tap to talk"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={toggleMute}
@@ -713,7 +773,7 @@ export default function VoiceMode({
                 <button
                   type="button"
                   onClick={() => void playPausedAnswer()}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[#d7f7ef] px-4 text-[12.5px] font-semibold text-[#073733]"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-[12.5px] font-bold text-night"
                 >
                   Play answer
                 </button>
@@ -721,9 +781,16 @@ export default function VoiceMode({
               <button
                 type="button"
                 onClick={endSession}
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-[#7f2d1d] px-4 text-[12.5px] font-medium text-white transition-colors hover:bg-[#963725] focus-ring"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-[12.5px] font-semibold text-white/80 transition-colors hover:bg-white/10 focus-ring"
               >
-                End conversation
+                Type instead
+              </button>
+              <button
+                type="button"
+                onClick={endSession}
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-rose-500/90 px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-rose-500 focus-ring"
+              >
+                End
               </button>
             </div>
           )}
@@ -746,8 +813,8 @@ export default function VoiceMode({
             {turns.length === 0 ? (
               <div className="flex h-full min-h-[120px] flex-col items-center justify-center px-6 text-center">
                 <p className="text-[12px] leading-relaxed text-white/45">
-                  Aapki baat aur PulseLine ka jawab yahan dikhega. Voice turn-based hai — Sarvam STT
-                  se transcript, phir Gemini se answer, phir Sarvam TTS.
+                  Aapki baat aur PulseLine ka jawab yahan dikhega. Boliye — PulseLine aapki awaaz
+                  sunkar jawab dega. Har jawab verified records se aata hai.
                 </p>
               </div>
             ) : (
@@ -759,7 +826,7 @@ export default function VoiceMode({
                   <div
                     className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed ${
                       turn.role === "user"
-                        ? "bg-[#d7f7ef] text-[#073733]"
+                        ? "bg-gradient-to-br from-indigo-500 to-violet-500 text-white"
                         : "border border-white/10 bg-white/[0.06] text-white/85"
                     }`}
                   >
@@ -781,8 +848,8 @@ export default function VoiceMode({
             <div ref={transcriptEndRef} />
           </div>
           <div className="border-t border-white/10 px-4 py-2.5 text-[9.5px] leading-relaxed text-white/35">
-            Turn-based continuous voice · Sarvam Saaras v4 STT + Bulbul v4 Flash TTS. This is not
-            native real-time streaming; each turn ends after a short silence.
+            Continuous hands-free conversation · it starts when you speak and sends shortly after you
+            pause. Answers are spoken with Sarvam. Tap “Type instead” if the microphone is unavailable.
           </div>
         </section>
       </div>

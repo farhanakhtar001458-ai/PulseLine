@@ -13,20 +13,23 @@ export function Card({
   children,
   className,
   as: Tag = "div",
+  ...props
 }: {
   children: React.ReactNode;
   className?: string;
   as?: "div" | "section" | "article" | "li";
-}) {
+} & Omit<React.HTMLAttributes<HTMLElement>, "children" | "className">) {
+  const Component = Tag as React.ElementType;
   return (
-    <Tag
+    <Component
       className={cx(
-        "rounded-xl border border-line bg-surface shadow-card",
+        "rounded-2xl border border-line/85 bg-surface shadow-card",
         className
       )}
+      {...props}
     >
       {children}
-    </Tag>
+    </Component>
   );
 }
 
@@ -38,19 +41,23 @@ export function Button({
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger";
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
 }) {
   const base =
-    "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-150 focus-ring disabled:opacity-50 disabled:cursor-not-allowed";
+    "inline-flex items-center justify-center gap-2 rounded-xl font-semibold tracking-[-0.01em] transition-all duration-150 focus-ring disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.985]";
   const variants = {
     primary:
-      "bg-accent text-white hover:bg-accent-deep shadow-[0_1px_0_rgba(255,255,255,0.12)_inset]",
+      "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-[0_10px_24px_-14px_rgba(79,70,229,0.85)] hover:from-indigo-500 hover:to-violet-500 hover:shadow-[0_14px_30px_-14px_rgba(79,70,229,0.9)]",
     secondary:
-      "border border-line bg-surface text-ink hover:border-ink/25 hover:bg-canvas",
-    ghost: "text-muted hover:text-ink hover:bg-canvas",
-    danger: "bg-alert text-white hover:brightness-95",
+      "border border-line bg-surface text-ink hover:border-accent/35 hover:bg-accent-soft/60",
+    ghost: "text-muted hover:bg-canvas hover:text-ink",
+    danger: "bg-alert text-white shadow-[0_10px_24px_-16px_rgba(225,29,72,0.8)] hover:brightness-105",
   } as const;
-  const sizes = { sm: "h-8 px-3 text-[13px]", md: "h-10 px-4 text-sm" } as const;
+  const sizes = {
+    sm: "h-10 px-4 text-[13px]",
+    md: "h-12 px-5 text-[15px]",
+    lg: "h-14 px-7 text-base",
+  } as const;
   return (
     <button className={cx(base, variants[variant], sizes[size], className)} {...props}>
       {children}
@@ -62,24 +69,33 @@ export function LinkButton({
   href,
   children,
   variant = "primary",
+  size = "md",
   className,
 }: {
   href: string;
   children: React.ReactNode;
   variant?: "primary" | "secondary" | "ghost";
+  size?: "sm" | "md" | "lg";
   className?: string;
 }) {
   const variants = {
-    primary: "bg-accent text-white hover:bg-accent-deep",
-    secondary: "border border-line bg-surface text-ink hover:bg-canvas",
-    ghost: "text-muted hover:text-ink",
+    primary:
+      "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-[0_10px_24px_-14px_rgba(79,70,229,0.8)] hover:from-indigo-500 hover:to-violet-500",
+    secondary: "border border-line bg-surface text-ink hover:border-accent/35 hover:bg-accent-soft/60",
+    ghost: "text-muted hover:bg-canvas hover:text-ink",
+  } as const;
+  const sizes = {
+    sm: "h-10 px-4 text-[13px]",
+    md: "h-12 px-5 text-[15px]",
+    lg: "h-14 px-7 text-base",
   } as const;
   return (
     <Link
       href={href}
       className={cx(
-        "inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors focus-ring",
+        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold tracking-[-0.01em] transition-all duration-150 focus-ring active:scale-[0.985]",
         variants[variant],
+        sizes[size],
         className
       )}
     >
@@ -95,26 +111,27 @@ export function Badge({
   title,
 }: {
   children: React.ReactNode;
-  tone?: "neutral" | "accent" | "gold" | "alert" | "info";
+  tone?: "neutral" | "accent" | "gold" | "alert" | "info" | "mint";
   dot?: boolean;
   title?: string;
 }) {
   const tones = {
     neutral: "bg-canvas text-muted border-line",
     accent: "bg-accent-soft text-accent-deep border-accent/20",
-    gold: "bg-gold-soft text-[#6b5312] border-gold/25",
+    gold: "bg-gold-soft text-[#8a4b05] border-gold/25",
     alert: "bg-alert-soft text-alert border-alert/20",
     info: "bg-info-soft text-info border-info/20",
+    mint: "bg-mint-soft text-mint border-mint/20",
   } as const;
   return (
     <span
       title={title}
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-[0.02em]",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-[0.01em]",
         tones[tone]
       )}
     >
-      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />}
+      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />}
       {children}
     </span>
   );
@@ -132,8 +149,8 @@ export function Field({
   htmlFor?: string;
 }) {
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-[12px] font-medium uppercase tracking-[0.08em] text-muted">
+    <div className="space-y-2">
+      <label htmlFor={htmlFor} className="block text-[11px] font-semibold uppercase tracking-[0.11em] text-muted">
         {label}
       </label>
       {children}
@@ -143,7 +160,7 @@ export function Field({
 }
 
 const control =
-  "h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted/60 focus-ring focus:border-accent/40";
+  "h-12 w-full rounded-xl border border-line bg-surface px-4 text-[15px] text-ink placeholder:text-muted/60 focus-ring focus:border-accent/45";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(control, props.className)} />;
@@ -151,7 +168,14 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...props} className={cx(control, "appearance-none bg-[right_0.6rem_center] pr-8", props.className)}>
+    <select
+      {...props}
+      className={cx(
+        control,
+        "appearance-none bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22none%22%20stroke%3D%22%235D6B85%22%20stroke-width%3D%221.8%22%3E%3Cpath%20d%3D%22m5%207%205%205%205-5%22%2F%3E%3C%2Fsvg%3E')] bg-[length:18px] bg-[right_0.85rem_center] bg-no-repeat pr-10",
+        props.className
+      )}
+    >
       {props.children}
     </select>
   );
@@ -161,13 +185,13 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
   return (
     <textarea
       {...props}
-      className={cx(control, "h-auto min-h-[96px] resize-y py-2.5 leading-relaxed", props.className)}
+      className={cx(control, "h-auto min-h-[108px] resize-y py-3 leading-relaxed", props.className)}
     />
   );
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse-soft rounded-md bg-line/60", className)} />;
+  return <div className={cx("animate-pulse-soft rounded-xl bg-line/60", className)} />;
 }
 
 export function EmptyState({
@@ -180,10 +204,10 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-dashed border-line bg-surface/60 p-8 text-center">
-      <p className="text-sm font-medium text-ink">{title}</p>
-      <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted">{body}</p>
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    <div className="rounded-2xl border border-dashed border-line bg-surface/70 p-8 text-center">
+      <p className="font-display text-base font-semibold text-ink">{title}</p>
+      <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-muted">{body}</p>
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );
 }
@@ -203,12 +227,15 @@ export function SectionHeading({
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         {eyebrow && (
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+          <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-deep">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
             {eyebrow}
           </p>
         )}
-        <h2 className="font-display text-2xl leading-tight tracking-[-0.01em] text-ink">{title}</h2>
-        {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">{description}</p>}
+        <h2 className="font-display text-[28px] font-bold leading-[1.1] tracking-[-0.03em] text-ink sm:text-[34px]">
+          {title}
+        </h2>
+        {description && <p className="mt-2 max-w-2xl text-[14.5px] leading-relaxed text-muted">{description}</p>}
       </div>
       {action}
     </div>
@@ -228,9 +255,15 @@ export function Stat({
 }) {
   return (
     <div className="rounded-xl border border-line bg-surface p-4">
-      <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">{label}</p>
-      <p className={cx("tabular mt-1.5 text-2xl font-semibold tracking-[-0.02em]",
-        tone === "accent" ? "text-accent" : "text-ink")}>{value}</p>
+      <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</p>
+      <p
+        className={cx(
+          "tabular mt-1.5 text-[22px] font-bold tracking-[-0.03em]",
+          tone === "accent" ? "text-accent" : "text-ink"
+        )}
+      >
+        {value}
+      </p>
       {sub && <p className="mt-1 text-[12px] leading-relaxed text-muted">{sub}</p>}
     </div>
   );
@@ -240,8 +273,8 @@ export function DataNote({ children, tone = "neutral" }: { children: React.React
   return (
     <p
       className={cx(
-        "rounded-lg border px-3 py-2 text-[12px] leading-relaxed",
-        tone === "warn" ? "border-gold/30 bg-gold-soft/60 text-[#5f4a10]" : "border-line bg-canvas text-muted"
+        "rounded-xl border px-3.5 py-2.5 text-[12px] leading-relaxed",
+        tone === "warn" ? "border-gold/30 bg-gold-soft/70 text-[#6b3d06]" : "border-line bg-canvas text-muted"
       )}
     >
       {children}
@@ -253,7 +286,7 @@ export function ConfidenceMeter({ level, label }: { level?: string; label?: stri
   const steps = ["insufficient", "low", "medium", "high"];
   const index = Math.max(0, steps.indexOf(level || "insufficient"));
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2.5">
       <div className="flex gap-1" aria-hidden>
         {steps.map((step, i) => (
           <span
@@ -271,7 +304,7 @@ export function ConfidenceMeter({ level, label }: { level?: string; label?: stri
           />
         ))}
       </div>
-      <span className="text-[12px] font-medium text-ink">{label}</span>
+      <span className="text-[12px] font-semibold text-ink">{label}</span>
     </div>
   );
 }
@@ -279,7 +312,7 @@ export function ConfidenceMeter({ level, label }: { level?: string; label?: stri
 export function ErrorNote({ message }: { message: string | null | undefined }) {
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-lg border border-alert/25 bg-alert-soft px-3 py-2 text-[12px] leading-relaxed text-alert">
+    <p role="alert" className="rounded-xl border border-alert/25 bg-alert-soft px-3.5 py-2.5 text-[12px] leading-relaxed text-alert">
       {message}
     </p>
   );

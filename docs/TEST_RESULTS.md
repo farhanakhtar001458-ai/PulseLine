@@ -229,8 +229,9 @@ Covered and passing:
   map upstream 400 to `502 provider_error`, non-audio upload → 400.
 
 Not exercised here: a real microphone recording, real Sarvam audio in Hindi/English/Hinglish, audio
-playback in Chrome on Android, and Render's live logs. The browser flow displays the backend message
-on 502 and records no fake success; recording auto-stops at 30 seconds. The continuous Voice Mode is turn-based, not token streaming.
+playback in Chrome on Android, browser `SpeechRecognition` in Live mode, and Render's live logs. The
+browser flow displays the backend message on 502 and records no fake success; recording auto-stops at
+30 seconds. The Sarvam fallback is turn-based; the Live path depends on the browser speech service.
 
 ## 6. Not tested (and why)
 
