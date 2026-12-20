@@ -232,3 +232,59 @@ def test_hindi_english_hinglish_general_question_stays_natural(
     assert prompts and f"Reply language: {display[expected_language]}" in prompts[0]
     assert "rest, fluids" in data["answer"]
     assert "सत्यापित जानकारी नहीं है, इसलिए मैं अनुमान नहीं लगाऊँगा" not in data["answer"]
+
+
+def test_appointment_question_explains_the_real_non_live_workflow(client):
+    data = chat(client, "Mujhe MRI ke liye appointment kaise milegi?")
+    assert data["engine"] == "appointment_guidance"
+    assert "appointment_workflow" in data["safety_flags"]
+    assert "no_live_booking" in data["safety_flags"]
+    assert "nahi karta" in data["answer"] or "does not book" in data["answer"]
+    assert "Appointments" in data["answer"]
+
+
+def test_price_context_survives_several_unrelated_turns(client):
+    greeting = chat(client, "Namaste, mujhe MRI Brain karwana hai. Bhopal mein kahan karwa sakta hoon?")
+    conversation = greeting["conversation_id"]
+    first = chat(client, "MRI brain plain ka available prices compare karo.",
+                 conversation_id=conversation)
+    assert first["engine"] == "pricing_engine"
+    chat(client, "Sabse economical option kaun sa hai?", conversation_id=conversation)
+    chat(client, "CT Scan aur MRI mein kya difference hai?", conversation_id=conversation)
+    chat(client, "Mujhe MRI ke liye appointment kaise milegi?", conversation_id=conversation)
+    follow_up = chat(client, "Kal jo hospital tumne suggest kiya tha uska price phir se batao.",
+                     conversation_id=conversation)
+    assert follow_up["engine"] == "pricing_engine"
+    assert "Choice Pathlab" in follow_up["answer"]
+    assert "4,098" in follow_up["answer"]
+
+
+def test_explicit_english_switch_reanswers_the_previous_topic_in_english(client):
+    first = chat(client, "MRI brain plain ka price kya hai?")
+    conversation = first["conversation_id"]
+    chat(client, "CT Scan aur MRI mein kya difference hai?", conversation_id=conversation)
+    chat(client, "Mujhe MRI ke liye appointment kaise milegi?", conversation_id=conversation)
+    chat(client, "Kal jo hospital tumne suggest kiya tha uska price phir se batao.",
+         conversation_id=conversation)
+    switched = chat(client, "English mein explain karo.", conversation_id=conversation)
+    assert switched["language"] == "en"
+    assert "language_switch" in switched["safety_flags"]
+    assert switched["engine"] == "pricing_engine"
+    assert "Indicative cost" in switched["answer"] or "Cheapest option" in switched["answer"]
+
+
+def test_non_health_request_is_blocked_inside_an_ongoing_conversation(client):
+    first = chat(client, "MRI brain plain ka price kya hai?")
+    flight = chat(client, "What is the price of a flight to Delhi?",
+                  conversation_id=first["conversation_id"])
+    assert flight["engine"] == "scope_guard"
+    assert "out_of_scope" in flight["safety_flags"]
+    assert "₹" not in flight["answer"]
+
+
+def test_unknown_package_price_is_named_as_missing_not_guessed(client):
+    data = chat(client, "Bhopal ke kis hospital mein robotic neurosurgery ka exact package price kitna hai?")
+    assert data["engine"] == "pricing_engine"
+    assert "no_verified_price" in data["safety_flags"]
+    assert "₹" not in data["answer"]
+    assert "verified Bhopal records" in data["answer"] or "verified Bhopal price records" in data["answer"]

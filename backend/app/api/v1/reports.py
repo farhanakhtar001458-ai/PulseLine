@@ -106,6 +106,7 @@ def download(report_id: str, token: str, db: Session = Depends(get_db)):
 def delete_report(report_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     report = report_service.get_for_user(db, report_id, user)
     report_service.delete_file(db, report)
+    db.flush()
     db.delete(report)
     db.commit()
     return None

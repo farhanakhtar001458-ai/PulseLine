@@ -7,24 +7,25 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-143 passed, 6 warnings in 10.71s
+156 passed, 6 warnings in 12.91s
 ```
 
-Coverage by module (11 test files):
+Coverage by module (12 test files, 156 tests):
 
-| File | What it proves |
-| --- | --- |
-| `test_costs.py` | estimator ranges, confidence rules, insufficient-data branch, expired records excluded, catalogue integrity |
-| `test_assistant.py` | English/Hindi/Hinglish answers, emergency escalation, diagnosis refusal, honest no-data reply, sources always present |
-| `test_security.py` | 401/403, role escalation blocked, weak passwords rejected, token separation, report ownership, rate limiting, headers |
-| `test_plans.py` | plan totals (est ₹6,800 / actual ₹700 / remaining ₹7,300 / 8.8%), expenses CRUD, CSV + PDF (`%PDF`) export, appointment → notification |
-| `test_reports.py` | PDF extraction (HbA1c 7.2 `above_range`), image → `needs_manual_text` → manual text → `processed_manual`, signing TTL, Hindi summary |
-| `test_admin.py` | price add/verify/history, source URL required, negative price 422, quote approval → `verified_quotation`, model registry, feedback resolve |
-| `test_vector_pipeline.py` | 768-dim deterministic embeddings, shared query/document space, vector store coverage, assistant sources name the retriever, `/health` exposes OCR/embeddings/vector store |
-| `test_planner_reports.py` (OCR) | image lab report read by RapidOCR with flags; scanned PDF rendered + OCR'd |
-| `test_chat_ui_api.py` | history list scoped to the owner, delete ownership (404 for others), regenerate replaces instead of duplicating, SSE deltas reconstruct the stored answer, emergency guardrail survives streaming |
-| `test_gemini_content.py` | Gemini 3 content blocks flatten to plain text (signatures/thought parts dropped), `_finalize` never stores a serialised block, legacy dict-repr answers are repaired on read |
-| `test_assistant_quality.py` | Hindi/English/Hinglish general education, voice-mode brevity, five-turn memory, price follow-ups, provider/empty/model-refusal differentiation, retrieval and pricing failures |
+| File | Tests | What it proves |
+| --- | ---: | --- |
+| `test_api_costs.py` | 18 | estimator HTTP contract: ranges, confidence, insufficient data, validation errors |
+| `test_pricing_engine.py` | 14 | statistical pricing rules, provider medians, stale/expired records excluded, catalogue integrity |
+| `test_assistant.py` | 15 | English/Hindi/Hinglish answers, emergency escalation, diagnosis refusal, honest no-data reply, sources always present |
+| `test_assistant_quality.py` | 19 | general education, voice brevity, five-turn memory, price follow-ups, long-conversation language switch, scope guard, provider/empty/model-refusal differentiation |
+| `test_security.py` | 15 | 401/403, role escalation blocked, weak passwords, token separation, report ownership, rate limiting, headers |
+| `test_planner_reports.py` | 16 | plan totals, item update, CSV + PDF export, appointments, PDF/image OCR, manual fallback, report delete/isolation |
+| `test_patient_journey.py` | 6 | register → profile → plan → report → appointment journey, past-date 422, coordinate bounds, ownership |
+| `test_admin.py` | 13 | price add/verify/history, source URL required, negative price 422, quote approval, model registry, feedback resolve |
+| `test_vector_pipeline.py` | 5 | 768-dim deterministic embeddings, shared query/document space, vector coverage, retriever naming, `/health` |
+| `test_chat_ui_api.py` | 5 | owner-scoped history, delete ownership 404, regenerate replaces, SSE deltas reconstruct the answer, emergency guard survives streaming |
+| `test_gemini_content.py` | 8 | Gemini content blocks flatten to text, `_finalize` never stores serialised blocks, legacy answers repaired on read |
+| `test_sarvam_voice.py` | 22 | Sarvam `saaras:v4` / `bulbul:v4-flash` request and response contracts with a fake transport (not a live sign-off) |
 
 The warnings are Starlette's `on_event` deprecation notice and PyMuPDF's `fitz` alias notice —
 no test failures, no errors and no skips (the OCR tests run with `opencv-python-headless`).
@@ -207,7 +208,7 @@ following are request/response contract tests with a fake HTTP transport, not a 
 $ pytest app/tests/test_sarvam_voice.py -q
 22 passed
 $ pytest -q
-143 passed, 6 warnings in 10.71s   # current full suite
+156 passed, 6 warnings in 12.91s   # current full suite
 ```
 
 Covered and passing:

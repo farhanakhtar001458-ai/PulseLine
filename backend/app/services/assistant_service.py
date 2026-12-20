@@ -104,6 +104,20 @@ NON_HEALTH_TERMS = [
     "cricket score", "share market", "mutual fund", "stock market", "write code",
     "python program", "recipe", "download song", "whatsapp", "instagram",
 ]
+
+APPOINTMENT_TERMS = [
+    "appointment", "appointments", "book a slot", "booking", "slot", "mil sakti", "milegi",
+    "mil sakta", "milenge", "अपॉइंटमेंट", "बुकिंग", "स्लॉट",
+]
+
+PRICE_CONTEXT_TERMS = [
+    *PRICE_TERMS, "₹", "published price", "price list", "indicative", "kharcha",
+]
+
+LOCAL_PACKAGE_TERMS = [
+    "hospital", "package", "surgery", "procedure", "treatment", "operation",
+    "अस्पताल", "पैकेज", "सर्जरी", "ऑपरेशन", "इलाज",
+]
 COMPARISON_TERMS = [
     "sasta", "sabse sasta", "cheapest", "lowest", "compare", "comparison", "kaun sasta",
     "कौन सस्ता", "सबसे सस्ता", "कम कीमत", "compare",
@@ -137,6 +151,68 @@ def detect_language(text: str) -> str:
     if any(w in hinglish_markers for w in words):
         return "hinglish"
     return "en"
+
+
+def requested_language_switch(text: str) -> str | None:
+    """An explicit "English mein" / "Hinglish mein" instruction overrides the stored language."""
+    lowered = (text or "").lower()
+    if re.search(r"\bhinglish\b", lowered):
+        return "hinglish"
+    if re.search(r"\benglish\b", lowered) and re.search(
+        r"\b(in english|english (?:mein|me|mein bolo|me bolo)|explain in english)\b", lowered
+    ):
+        return "en"
+    if re.search(r"\bhindi\b", lowered) and re.search(
+        r"\b(in hindi|hindi (?:mein|me|mein bolo|me bolo))\b", lowered
+    ):
+        return "hi"
+    if re.search(r"हिंदी में|हिन्दी में|हिंग्लिश में", text or ""):
+        return "hinglish" if "हिंग्लिश" in (text or "") else "hi"
+    return None
+
+
+def _language_switch_query(original: str, history: list[dict]) -> str:
+    """A bare "English mein explain karo" must re-answer the previous health question."""
+    previous = [m["content"] for m in history if m["role"] == "user"
+                and has_health_hint(m["content"])][-8:]
+    return " ".join([*previous, original])
+
+
+def _missing_price_answer(language: str) -> str:
+    if language == "hi":
+        return ("PulseLine के सत्यापित भोपाल मूल्य रिकॉर्ड में इस सटीक सेवा या पैकेज की प्रकाशित "
+                "कीमत नहीं है, इसलिए मैं अनुमान नहीं लगा रहा। कृपया सेवा का सटीक नाम बताएँ या "
+                "अस्पताल से लिखित कोटेशन माँगें।")
+    if language == "hinglish":
+        return ("PulseLine ke verified Bhopal price records me is exact service/package ki "
+                "published price nahi hai, isliye main anuman nahi laga raha. Service ka exact "
+                "naam batayein ya hospital se written quote maangein.")
+    return ("PulseLine's verified Bhopal records do not contain a published price for that exact "
+            "service or package, so I won't estimate one. Please share the exact service name or "
+            "ask the provider for a written quotation.")
+
+
+def _appointment_answer(language: str) -> str:
+    if language == "hi":
+        return ("PulseLine खुद अस्पताल की लाइव अपॉइंटमेंट बुक नहीं करता। व्यवहारिक तरीका: "
+                "1) Bhopal provider directory या price list से centre चुनें। "
+                "2) Centre के दिए फ़ोन नंबर पर कॉल करें या रिसेप्शन पर जाकर MRI का slot माँगें; "
+                "डॉक्टर का prescription और ID साथ रखें। "
+                "3) जो तारीख़ और समय मिले, उसे PulseLine → Appointments में save करें, ताकि reminder "
+                "मिल सके। PulseLine real-time slot availability की गारंटी नहीं देता।")
+    if language == "hinglish":
+        return ("PulseLine khud hospital ki live appointment book nahi karta. Practical workflow: "
+                "1) Bhopal provider directory ya price list se centre chunein. "
+                "2) Centre ke published phone number par call karein ya reception par jaakar MRI ka "
+                "slot maangein; doctor ka prescription aur ID saath rakhein. "
+                "3) Jo date/time mile, use PulseLine → Appointments me save karein taaki reminder "
+                "mil sake. PulseLine real-time slot availability guarantee nahi karta.")
+    return ("PulseLine does not book live hospital slots itself. Practical workflow: "
+            "1) Choose a centre from the Bhopal provider directory or price list. "
+            "2) Call the centre's published phone number or visit reception to request an MRI slot; "
+            "carry the doctor's prescription and ID. "
+            "3) Save the date and time in PulseLine → Appointments so you get an in-app reminder. "
+            "PulseLine cannot guarantee real-time slot availability.")
 
 
 def _load_kb_doc(slug: str) -> dict | None:
@@ -182,7 +258,7 @@ def _price_intent(db: Session, message: str) -> dict | None:
     return estimate(db, {"service_key": best["key"], "city": "Bhopal"})
 
 
-def _recent_history(db: Session, conversation_id: str, limit: int = 8) -> list[dict]:
+def _recent_history(db: Session, conversation_id: str, limit: int = 20) -> list[dict]:
     rows = db.scalars(
         select(AIMessage)
         .where(AIMessage.conversation_id == conversation_id)
@@ -215,8 +291,8 @@ def _is_price_followup(message: str, history: list[dict]) -> bool:
     ]
     if any(term in normalized for term in clinical_terms):
         return False
-    previous_user = [m["content"] for m in history if m["role"] == "user"][-3:]
-    had_price_context = any(any(term in text.lower() for term in PRICE_TERMS) for text in previous_user)
+    recent = [m["content"] for m in history[-8:]]
+    had_price_context = any(any(term in text.lower() for term in PRICE_CONTEXT_TERMS) for text in recent)
     if not had_price_context:
         return False
     word_count = len(re.findall(r"\S+", message))
@@ -232,8 +308,11 @@ def _is_price_followup(message: str, history: list[dict]) -> bool:
 def _price_query(message: str, history: list[dict]) -> str:
     if _match_service(message):
         return message
-    previous = [m["content"] for m in history if m["role"] == "user"][-3:]
-    return " ".join([message, *reversed(previous)])
+    # The user may now say only "uska price". Search recent USER turns, not assistant prose:
+    # an educational answer can mention an unrelated test (e.g. "kidney function test") and
+    # hijack the service match.
+    recent = [m["content"] for m in history[-10:] if m["role"] == "user"]
+    return " ".join([message, *reversed(recent)])
 
 
 def _format_price_answer(result: dict, language: str, *, comparison: bool = False) -> str:
@@ -513,7 +592,15 @@ def chat(
         if detected == "en" and conversation.language and len(re.findall(r"\S+", message)) <= 3:
             resolved_language = conversation.language
     language = resolved_language
-    normalized = message.lower()
+
+    switch = requested_language_switch(message)
+    effective_message = message
+    if switch:
+        language = switch
+        safety_flags.append("language_switch")
+        if not has_health_hint(message):
+            effective_message = _language_switch_query(message, history)
+    normalized = effective_message.lower()
 
     if not regenerate:
         db.add(AIMessage(conversation_id=conversation.id, role="user", content=message, engine="user"))
@@ -539,7 +626,17 @@ def chat(
                        + names + ".")
         return _finalize(db, conversation, answer, [], safety_flags, "rules", language)
 
-    # 3. Pricing intent from the verified dataset. Follow-ups such as "Bhopal mein?" or
+    # 3. A clearly non-health request must stay blocked even inside a health conversation.
+    #    Otherwise "price of a flight" can inherit an old MRI price topic.
+    non_price_text = normalized
+    for term in PRICE_TERMS:
+        non_price_text = non_price_text.replace(term, " ")
+    if any(term in normalized for term in NON_HEALTH_TERMS) and not has_health_hint(non_price_text):
+        answer = _out_of_scope_answer(language)
+        return _finalize(db, conversation, answer, [], ["no_verified_context", "out_of_scope"],
+                         "scope_guard", language)
+
+    # 4. Pricing intent from the verified dataset. Follow-ups such as "Bhopal mein?" or
     #    "sabse sasta kaun hai?" reuse the service mentioned in earlier turns.
     asks_price = any(term in normalized for term in PRICE_TERMS)
     price_followup = _is_price_followup(message, history)
@@ -547,9 +644,11 @@ def chat(
         try:
             # A savepoint keeps the conversation/user inserts alive if only this lookup fails.
             with db.begin_nested():
-                result = _price_intent(db, message)
-                if result is None and (price_followup or not _match_service(message)):
-                    result = _price_intent(db, _price_query(message, history))
+                result = _price_intent(db, effective_message)
+                if price_followup or not _match_service(effective_message):
+                    historical = _price_intent(db, _price_query(effective_message, history))
+                    if historical and (not result or result.get("status") != "ok"):
+                        result = historical
         except Exception:
             # A pricing-table/database failure must not turn into a fake estimate or a 500.
             result = None
@@ -564,14 +663,25 @@ def chat(
                                     "source_url": provider["source_url"],
                                     "verification_status": provider["verification_status"],
                                     "last_verified_at": provider["last_verified_at"]})
-                flags = ["pricing_from_verified_records"]
+                flags = [*safety_flags, "pricing_from_verified_records"]
                 if price_followup and not asks_price:
                     flags.append("conversation_followup")
                 return _finalize(db, conversation, formatted + "\n\n" + result.get("disclaimer", ""),
                                  sources, flags, "pricing_engine", language)
+        if asks_price and any(term in normalized for term in LOCAL_PACKAGE_TERMS):
+            # Unknown package/surgery: report the missing price instead of returning an
+            # unrelated emergency or pricing-methodology article.
+            return _finalize(db, conversation, _missing_price_answer(language), [],
+                             [*safety_flags, "no_verified_price"], "pricing_engine", language)
 
-    # 4. RAG + model. Retrieval uses recent user turns for short follow-up questions.
-    retrieval_query = message
+    # 5. Appointment questions need the product's real workflow, not generic MRI preparation.
+    if any(term in normalized for term in APPOINTMENT_TERMS):
+        return _finalize(db, conversation, _appointment_answer(language), [],
+                         [*safety_flags, "appointment_workflow", "no_live_booking"],
+                         "appointment_guidance", language)
+
+    # 6. RAG + model. Retrieval uses recent user turns for short follow-up questions.
+    retrieval_query = effective_message
     if history and (len(re.findall(r"\S+", message)) <= 7 or price_followup):
         previous_user = [m["content"] for m in history if m["role"] == "user"][-2:]
         retrieval_query = " ".join([*previous_user, message])
@@ -612,7 +722,7 @@ def chat(
             answer, engine = _ask_gemini(prompt, language, voice_mode=voice_mode)
             if _looks_like_generic_refusal(answer) and in_scope:
                 retry_prompt = _build_prompt(
-                    message, language, context, history, voice_mode=voice_mode, retry=True
+                    effective_message, language, context, history, voice_mode=voice_mode, retry=True
                 )
                 retry_answer, retry_engine = _ask_gemini(
                     retry_prompt, language, voice_mode=voice_mode
@@ -620,7 +730,7 @@ def chat(
                 if retry_answer and not _looks_like_generic_refusal(retry_answer):
                     answer, engine = retry_answer, retry_engine
             if _looks_like_generic_refusal(answer):
-                answer = _specialty_hint(message, language)
+                answer = _specialty_hint(effective_message, language)
                 safety_flags.append("explicit_missing_local_data")
             else:
                 asks_local = any(term in normalized for term in LOCAL_FACT_TERMS)
@@ -634,7 +744,7 @@ def chat(
             reason = str(exc).lower()
             kind = "empty" if ("empty" in reason or "no answer" in reason) else "unavailable"
             if docs:
-                answer = _grounded_fallback(message, docs, language, voice_mode=voice_mode)
+                answer = _grounded_fallback(effective_message, docs, language, voice_mode=voice_mode)
                 engine = "grounded_kb_fallback"
                 safety_flags.append("llm_unavailable_fallback")
             else:

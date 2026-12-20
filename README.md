@@ -130,12 +130,12 @@ Details and gaps: [`docs/DATA_RESEARCH.md`](docs/DATA_RESEARCH.md).
 ## Testing
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest -q     # 92 passed
+cd backend && ../.venv/bin/python -m pytest -q     # 156 passed
 cd web && npm run build && npx tsc --noEmit        # clean
 cd mobile && npx tsc --noEmit                      # clean
 ```
 
-Executed evidence and the list of what was **not** tested: [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md).
+Executed evidence and the list of what was **not** tested: [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md). The live patient-simulation audit (118 checks, bug IDs, deployment status, patient verdict) is [`docs/AUDIT_PATIENT_SIM.md`](docs/AUDIT_PATIENT_SIM.md).
 
 ## Deliverables
 
@@ -162,6 +162,7 @@ Executed evidence and the list of what was **not** tested: [`docs/TEST_RESULTS.m
 | 19 | Env template | [`.env.example`](.env.example) |
 | 20 | Architecture documentation | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | 21 | Limitations + unverified-data report | [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) |
+| 22 | Live patient-simulation audit report | [`docs/AUDIT_PATIENT_SIM.md`](docs/AUDIT_PATIENT_SIM.md) |
 
 ## Security and privacy
 
