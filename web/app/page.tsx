@@ -107,7 +107,7 @@ export default async function Landing() {
               {[
                 ["Price records", quality ? String(quality.price_records) : "—"],
                 ["Tests & procedures", quality ? String(quality.catalog_services) : "—"],
-                ["Official sources", quality ? String(quality.official_records) : "—"],
+                ["From official sites", quality ? String(quality.official_records) : "—"],
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-[11px] uppercase tracking-[0.1em] text-muted">{label}</dt>

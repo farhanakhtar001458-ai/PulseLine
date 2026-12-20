@@ -8,7 +8,10 @@ import {
   DataNote,
   EmptyState,
   ErrorNote,
+  Field,
+  Input,
   SectionHeading,
+  Select,
   Skeleton,
   Stat,
   cx,
@@ -93,6 +96,18 @@ export default function AdminPage() {
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
   const [ai, setAi] = useState<Record<string, unknown> | null>(null);
+  const [catalog, setCatalog] = useState<{ categories: string[]; services: { key: string; name: string; category: string }[] } | null>(null);
+  const [providerList, setProviderList] = useState<{ slug: string; name: string }[]>([]);
+  const [editing, setEditing] = useState<{ id: string; price: string } | null>(null);
+  const [draft, setDraft] = useState({
+    provider_slug: "",
+    service_key: "",
+    service_name_raw: "",
+    standard_price: "",
+    source_url: "",
+    source_type: "official_website",
+    verification_status: "provider_published_indicative",
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -103,7 +118,21 @@ export default function AdminPage() {
     try {
       if (key === "overview") setAnalytics(await api<Analytics>("/admin/analytics"));
       if (key === "queue") setQueue((await api<{ records: PricingRow[] }>("/admin/pricing/queue")).records);
-      if (key === "pricing") setPricing((await api<{ records: PricingRow[] }>("/admin/pricing?limit=60")).records);
+      if (key === "pricing") {
+        const [records, providers, services] = await Promise.all([
+          api<{ records: PricingRow[] }>("/admin/pricing?limit=60"),
+          api<{ providers: { slug: string; name: string }[] }>("/admin/providers"),
+          api<{ categories: string[]; services: { key: string; name: string; category: string }[] }>("/costs/catalog", { auth: false }),
+        ]);
+        setPricing(records.records);
+        setProviderList(providers.providers);
+        setCatalog(services);
+        setDraft((prev) => ({
+          ...prev,
+          provider_slug: prev.provider_slug || providers.providers[0]?.slug || "",
+          service_key: prev.service_key || services.services[0]?.key || "",
+        }));
+      }
       if (key === "sources") setSources((await api<{ sources: SourceRow[] }>("/admin/sources")).sources);
       if (key === "models") setModels(await api<ModelInfo>("/admin/models"));
       if (key === "audit") setAudit((await api<{ logs: AuditRow[] }>("/admin/audit-logs?limit=60")).logs);
@@ -129,6 +158,40 @@ export default function AdminPage() {
       await loadTab(tab);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Action failed");
+    }
+  }
+
+  async function addPrice() {
+    setNotice(null);
+    setError(null);
+    const service = catalog?.services.find((entry) => entry.key === draft.service_key);
+    try {
+      await api("/admin/pricing", {
+        method: "POST",
+        body: {
+          ...draft,
+          service_name_raw: draft.service_name_raw || service?.name || "Unnamed service",
+          standard_price: Number(draft.standard_price),
+          last_verified_at: new Date().toISOString(),
+        },
+      });
+      setDraft((prev) => ({ ...prev, standard_price: "", source_url: "", service_name_raw: "" }));
+      setNotice("Price record added. It enters estimates only once its status supports it.");
+      await loadTab("pricing");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not add the record");
+    }
+  }
+
+  async function savePrice(id: string, price: string) {
+    setError(null);
+    try {
+      await api(`/admin/pricing/${id}`, { method: "PUT", body: { standard_price: Number(price) } });
+      setEditing(null);
+      setNotice("Price updated and audit-logged.");
+      await loadTab("pricing");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update the record");
     }
   }
 
@@ -288,6 +351,61 @@ export default function AdminPage() {
           )}
 
           {tab === "pricing" && (
+            <div className="space-y-4">
+            <Card className="p-5">
+              <h3 className="text-[13px] font-medium">Add a researched price</h3>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+                A source URL is mandatory. New rows start unverified and are excluded from estimates until
+                someone verifies them — no single person can publish a number straight to patients.
+              </p>
+              <div className="mt-3 grid gap-2.5 md:grid-cols-3">
+                <Field label="Provider" htmlFor="ap-provider">
+                  <Select id="ap-provider" value={draft.provider_slug}
+                          onChange={(event) => setDraft((prev) => ({ ...prev, provider_slug: event.target.value }))}>
+                    {providerList.map((provider) => (
+                      <option key={provider.slug} value={provider.slug}>{provider.name}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Service" htmlFor="ap-service">
+                  <Select id="ap-service" value={draft.service_key}
+                          onChange={(event) => setDraft((prev) => ({ ...prev, service_key: event.target.value }))}>
+                    {(catalog?.services || []).map((service) => (
+                      <option key={service.key} value={service.key}>{service.category} · {service.name}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Price as published (₹)" htmlFor="ap-price">
+                  <Input id="ap-price" inputMode="numeric" value={draft.standard_price}
+                         onChange={(event) => setDraft((prev) => ({ ...prev, standard_price: event.target.value }))} />
+                </Field>
+                <Field label="Label on the source" htmlFor="ap-raw">
+                  <Input id="ap-raw" value={draft.service_name_raw} placeholder="e.g. MRI BRAIN PLAIN"
+                         onChange={(event) => setDraft((prev) => ({ ...prev, service_name_raw: event.target.value }))} />
+                </Field>
+                <Field label="Source URL" htmlFor="ap-url">
+                  <Input id="ap-url" value={draft.source_url} placeholder="https://…"
+                         onChange={(event) => setDraft((prev) => ({ ...prev, source_url: event.target.value }))} />
+                </Field>
+                <Field label="Source type" htmlFor="ap-type">
+                  <Select id="ap-type" value={draft.source_type}
+                          onChange={(event) => setDraft((prev) => ({ ...prev, source_type: event.target.value }))}>
+                    <option value="official_website">Official website</option>
+                    <option value="third_party_directory">Third-party directory</option>
+                    <option value="government_rate_list">Government rate list</option>
+                    <option value="provider_quotation">Provider quotation</option>
+                    <option value="manual_entry">Manual entry</option>
+                  </Select>
+                </Field>
+              </div>
+              <div className="mt-3">
+                <Button onClick={addPrice}
+                        disabled={!draft.provider_slug || !draft.service_key || !draft.standard_price || !draft.source_url.startsWith("http")}>
+                  Add record
+                </Button>
+              </div>
+            </Card>
+
             <Card className="overflow-hidden">
               <div className="border-b border-line px-5 py-3">
                 <h3 className="text-[13px] font-medium">Pricing records (most recent {pricing.length})</h3>
@@ -301,6 +419,7 @@ export default function AdminPage() {
                       <th className="px-3 py-2 font-medium">Price</th>
                       <th className="px-3 py-2 font-medium">Status</th>
                       <th className="px-3 py-2 font-medium">Verified</th>
+                      <th className="px-3 py-2 font-medium">Update</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -318,12 +437,32 @@ export default function AdminPage() {
                           </Badge>
                         </td>
                         <td className="px-3 py-2 text-muted">{dateShort(row.last_verified_at)}</td>
+                        <td className="px-3 py-2">
+                          {editing?.id === row.id ? (
+                            <span className="flex items-center gap-1">
+                              <input
+                                value={editing.price}
+                                onChange={(event) => setEditing({ id: row.id, price: event.target.value })}
+                                className="h-7 w-20 rounded border border-line px-1.5 text-[11.5px] tabular"
+                                inputMode="numeric"
+                                aria-label="New price"
+                              />
+                              <button onClick={() => savePrice(row.id, editing.price)}
+                                      className="text-[11px] font-medium text-accent">Save</button>
+                              <button onClick={() => setEditing(null)} className="text-[11px] text-muted">Cancel</button>
+                            </span>
+                          ) : (
+                            <button onClick={() => setEditing({ id: row.id, price: String(row.standard_price) })}
+                                    className="text-[11px] text-accent hover:underline">Edit</button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </Card>
+            </div>
           )}
 
           {tab === "sources" && (
