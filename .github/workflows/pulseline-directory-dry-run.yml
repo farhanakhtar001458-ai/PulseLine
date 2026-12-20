@@ -2,6 +2,9 @@ name: PulseLine Directory ETL Dry Run
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - safefix/pmjay-no-ddl-dryrun
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
