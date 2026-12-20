@@ -287,3 +287,37 @@ def test_missing_legacy_report_file_is_reported_without_a_crash(client, patient_
 
     assert client.delete(f"/api/v1/reports/{report_id}",
                          headers=patient_headers).status_code == 204
+
+
+def test_appointment_rejects_past_dates(client, patient_headers):
+    response = client.post("/api/v1/appointments", json={
+        "title": "Past MRI appointment",
+        "scheduled_for": "2020-01-01T10:00:00Z",
+    }, headers=patient_headers)
+    assert response.status_code == 422
+    assert "future" in response.text.lower()
+
+
+def test_appointment_duplicate_is_rejected_but_cancelled_slot_can_be_rebooked(client, patient_headers):
+    when = "2027-02-11T09:15:00Z"
+    first = client.post("/api/v1/appointments", json={
+        "title": "MRI Brain Plain follow-up",
+        "scheduled_for": when,
+        "provider_id": "provider-for-duplicate-test",
+    }, headers=patient_headers)
+    assert first.status_code == 201
+    duplicate = client.post("/api/v1/appointments", json={
+        "title": "MRI Brain Plain follow-up",
+        "scheduled_for": when,
+        "provider_id": "provider-for-duplicate-test",
+    }, headers=patient_headers)
+    assert duplicate.status_code == 409
+    cancelled = client.put(f"/api/v1/appointments/{first.json()['id']}",
+                           json={"status": "cancelled"}, headers=patient_headers)
+    assert cancelled.status_code == 200
+    rebooked = client.post("/api/v1/appointments", json={
+        "title": "MRI Brain Plain follow-up",
+        "scheduled_for": when,
+        "provider_id": "provider-for-duplicate-test",
+    }, headers=patient_headers)
+    assert rebooked.status_code == 201

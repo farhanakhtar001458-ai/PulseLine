@@ -35,8 +35,8 @@ def guidance():
 
 @router.get("/nearby")
 def emergency_nearby(
-    lat: float | None = None,
-    lon: float | None = None,
+    lat: float | None = Query(default=None, ge=-90, le=90),
+    lon: float | None = Query(default=None, ge=-180, le=180),
     locality: str | None = None,
     radius_km: float = Query(default=15, gt=0, le=60),
     db: Session = Depends(get_db),

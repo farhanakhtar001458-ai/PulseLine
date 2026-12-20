@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -171,8 +171,8 @@ class CostEstimateResponse(BaseModel):
 class CompareRequest(BaseModel):
     provider_ids: list[str] = Field(min_length=2, max_length=4)
     service_key: str
-    lat: float | None = None
-    lon: float | None = None
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
     locality: str | None = None
 
 
@@ -261,6 +261,14 @@ class AppointmentIn(BaseModel):
     estimated_cost: float | None = Field(default=None, ge=0)
     reminder_at: datetime | None = None
 
+    @field_validator("scheduled_for")
+    @classmethod
+    def scheduled_in_future(cls, value: datetime) -> datetime:
+        moment = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        if moment <= datetime.now(timezone.utc):
+            raise ValueError("Appointment date and time must be in the future")
+        return value
+
 
 class AppointmentUpdate(BaseModel):
     title: str | None = None
@@ -269,6 +277,16 @@ class AppointmentUpdate(BaseModel):
     notes: str | None = None
     actual_cost: float | None = Field(default=None, ge=0)
     reminder_at: datetime | None = None
+
+    @field_validator("scheduled_for")
+    @classmethod
+    def rescheduled_in_future(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return value
+        moment = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        if moment <= datetime.now(timezone.utc):
+            raise ValueError("Appointment date and time must be in the future")
+        return value
 
 
 class AppointmentOut(ORMModel):

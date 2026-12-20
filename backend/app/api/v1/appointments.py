@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from datetime import timezone
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.core.errors import NotFound
+from app.core.errors import Conflict, NotFound
 from app.models import Appointment, Notification, User
 from app.schemas.api import AppointmentIn, AppointmentOut, AppointmentUpdate
 from app.services import notification_service
@@ -21,9 +23,28 @@ def list_appointments(user: User = Depends(get_current_user), db: Session = Depe
     return {"appointments": [AppointmentOut.model_validate(r) for r in rows]}
 
 
+def _same_instant(left, right) -> bool:
+    if left is None or right is None:
+        return False
+    a = left if left.tzinfo else left.replace(tzinfo=timezone.utc)
+    b = right if right.tzinfo else right.replace(tzinfo=timezone.utc)
+    return a == b
+
+
 @router.post("", status_code=201)
 def create_appointment(payload: AppointmentIn, user: User = Depends(get_current_user),
                        db: Session = Depends(get_db)):
+    # Prevent a double-submit from creating two identical active appointments. A cancelled
+    # appointment does not block rebooking at the same time.
+    active = db.scalars(select(Appointment).where(Appointment.user_id == user.id,
+                                                  Appointment.status != "cancelled")).all()
+    for row in active:
+        if not _same_instant(row.scheduled_for, payload.scheduled_for):
+            continue
+        same_provider = payload.provider_id is not None and row.provider_id == payload.provider_id
+        same_title = payload.provider_id is None and row.title.strip().lower() == payload.title.strip().lower()
+        if same_provider or same_title:
+            raise Conflict("You already have an active appointment at that date and time")
     appointment = Appointment(user_id=user.id, **payload.model_dump())
     db.add(appointment)
     db.flush()

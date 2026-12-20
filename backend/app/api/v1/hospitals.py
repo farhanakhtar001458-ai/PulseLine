@@ -70,8 +70,8 @@ def list_providers(
 
 @router.get("/nearby")
 def nearby(
-    lat: float | None = None,
-    lon: float | None = None,
+    lat: float | None = Query(default=None, ge=-90, le=90),
+    lon: float | None = Query(default=None, ge=-180, le=180),
     locality: str | None = None,
     radius_km: float = Query(default=10, gt=0, le=50),
     service_key: str | None = None,
