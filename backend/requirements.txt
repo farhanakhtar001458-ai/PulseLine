@@ -1,4 +1,4 @@
-# PulseLine API — pinned to stable versions supported by Render Python 3.11.
+# PulseLine API — pinned to the versions actually executed in this repository.
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 SQLAlchemy==2.0.36
@@ -18,14 +18,15 @@ pytest==8.3.4
 
 # --- OCR: PaddleOCR PP-OCR v4 models via RapidOCR + ONNX Runtime (offline) ---
 rapidocr-onnxruntime==1.2.3
-onnxruntime==1.20.1
-pymupdf==1.25.1
-pillow==11.0.0
-# Keep headless last: RapidOCR pulls OpenCV, which needs libGL on servers.
-opencv-python-headless==4.10.0.84
+onnxruntime==1.32.0
+pymupdf==2.3
+pillow==13.0.0
+# Keep headless last: RapidOCR pulls full opencv, which needs libGL on servers.
+# Installing headless afterwards replaces it with a GUI-free build.
+opencv-python-headless==5.1.0.95
 
 # --- ML: XGBoost for the model pipeline, scikit-learn as the baseline ---
-xgboost==2.1.3
+xgboost==3.2.0
 
 # --- RAG: LangChain + Gemini, pgvector client types ---
 langchain-core==1.9.5
@@ -35,6 +36,6 @@ pgvector==0.5.1
 # --- Database: production Postgres driver; SQLite needs nothing extra ---
 psycopg[binary]==3.3.10
 
-# Development convenience: boots a disposable PostgreSQL locally.
+# Development convenience: boots a disposable PostgreSQL 16 + pgvector locally.
 # Not needed in production (use Neon / RDS / Supabase instead).
 pgserver==0.1.4
