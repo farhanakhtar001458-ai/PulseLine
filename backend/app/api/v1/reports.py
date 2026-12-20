@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -38,10 +37,13 @@ async def upload_report(file: UploadFile = File(...), language: str = Query(defa
 def get_report(report_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     report = report_service.get_for_user(db, report_id, user)
     extraction = report_service.latest_extraction(db, report.id)
+    file_available = report_service.has_report_file(db, report)
     return {
         "report": {"id": report.id, "filename": report.filename, "status": report.status,
                    "content_type": report.content_type, "created_at": report.created_at.isoformat(),
                    "ocr_engine": report.ocr_engine},
+        "file_available": file_available,
+        "message": None if file_available else report_service.MISSING_FILE_MESSAGE,
         "extraction": {
             "values": (extraction.extracted or {}).get("values", []),
             "text_excerpt": (extraction.extracted or {}).get("text_excerpt"),
@@ -94,16 +96,16 @@ def download(report_id: str, token: str, db: Session = Depends(get_db)):
     report = db.get(MedicalReport, report_id)
     if not report:
         raise NotFound("Report not found")
-    path = report_service.report_path(report)
-    if not path.exists():
-        raise NotFound("Stored file is missing")
-    return FileResponse(path, media_type=report.content_type, filename=report.filename)
+    data = report_service.read_report_bytes(db, report)
+    safe_name = report.filename.replace('"', "").replace("\n", " ").replace("\r", " ")
+    return Response(content=data, media_type=report.content_type,
+                    headers={"Content-Disposition": f'attachment; filename="{safe_name}"'})
 
 
 @router.delete("/{report_id}", status_code=204)
 def delete_report(report_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     report = report_service.get_for_user(db, report_id, user)
-    report_service.delete_file(report)
+    report_service.delete_file(db, report)
     db.delete(report)
     db.commit()
     return None

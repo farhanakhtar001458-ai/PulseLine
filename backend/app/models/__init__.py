@@ -19,6 +19,7 @@ from app.models.entities import (  # noqa: F401
     PricingSource,
     Provider,
     ReportExtraction,
+    ReportFile,
     Service,
     User,
     UserExpense,
@@ -29,5 +30,5 @@ __all__ = [
     "CostPrediction", "Feedback", "HealthcarePlan", "HealthcarePlanItem", "HealthProfile",
     "KnowledgeDocument", "MedicalReport", "ModelVersion", "Notification", "PriceQuote",
     "PriceVerification", "PricingRecord", "PricingSource", "Provider", "ReportExtraction",
-    "Service", "User", "UserExpense",
+    "ReportFile", "Service", "User", "UserExpense",
 ]

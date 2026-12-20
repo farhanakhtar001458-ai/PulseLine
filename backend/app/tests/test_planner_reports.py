@@ -225,3 +225,65 @@ def test_scanned_pdf_without_text_layer_is_rendered_and_ocred(client, patient_he
     assert data["status"] == "processed", data
     assert data["ocr"]["engine"] == "rapidocr_onnx_ppocr_v4"
     assert len(data["values"]) >= 2
+
+
+def test_report_bytes_survive_local_disk_loss(client, patient_headers, db):
+    from sqlalchemy import select
+
+    from app.models import MedicalReport, ReportFile
+    from app.services import report_service
+
+    upload = client.post("/api/v1/reports/upload",
+                         files={"file": ("lab.pdf", make_lab_pdf(), "application/pdf")},
+                         headers=patient_headers).json()
+    report_id = upload["report"]["id"]
+
+    db.expire_all()
+    stored = db.scalar(select(ReportFile).where(ReportFile.report_id == report_id))
+    assert stored is not None and bytes(stored.data)[:4] == b"%PDF"
+
+    # Simulate the old Render restart: the local file is gone, but the DB copy remains.
+    report = db.get(MedicalReport, report_id)
+    report_service.report_path(report).unlink(missing_ok=True)
+    db.commit()
+
+    token = client.get(f"/api/v1/reports/{report_id}/download-token",
+                       headers=patient_headers).json()
+    download = client.get(f"/api/v1/reports/{report_id}/download",
+                          params={"token": token["token"]})
+    assert download.status_code == 200
+    assert download.content[:4] == b"%PDF"
+
+
+def test_missing_legacy_report_file_is_reported_without_a_crash(client, patient_headers, db):
+    from sqlalchemy import select
+
+    from app.models import MedicalReport, ReportFile
+    from app.services import report_service
+
+    upload = client.post("/api/v1/reports/upload",
+                         files={"file": ("lab.pdf", make_lab_pdf(), "application/pdf")},
+                         headers=patient_headers).json()
+    report_id = upload["report"]["id"]
+
+    db.expire_all()
+    stored = db.scalar(select(ReportFile).where(ReportFile.report_id == report_id))
+    db.delete(stored)
+    report = db.get(MedicalReport, report_id)
+    report_service.report_path(report).unlink(missing_ok=True)
+    db.commit()
+
+    detail = client.get(f"/api/v1/reports/{report_id}", headers=patient_headers)
+    assert detail.status_code == 200
+    assert detail.json()["file_available"] is False
+    assert "no longer available" in detail.json()["message"]
+
+    token = client.get(f"/api/v1/reports/{report_id}/download-token",
+                       headers=patient_headers).json()
+    missing = client.get(f"/api/v1/reports/{report_id}/download",
+                         params={"token": token["token"]})
+    assert missing.status_code == 404
+    assert "no longer available" in missing.json()["error"]["message"]
+
+    assert client.delete(f"/api/v1/reports/{report_id}",
+                         headers=patient_headers).status_code == 204
