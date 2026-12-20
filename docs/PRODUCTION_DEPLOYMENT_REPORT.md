@@ -326,7 +326,7 @@ secret must be added by the repository owner from the GitHub/Render UI.
 
 | Check | Result |
 | --- | --- |
-| Preview deployment | `dpl_7ZwHPt4fpCDQPAPDSCDhrhezJcWV`, head `83b927af46a21b234dd32ae5380ef3d7345bfc93`, state **READY** |
+| Preview deployment | `dpl_4XLZHS8tqpmZMzitYFzK5PJ9uZDs`, head `49013126d402dda60b139001b64667faa9a55a2d`, state **READY** |
 | Preview URL | `pulseline-i4eh2y7i5-farhanakhtar001458-ai.vercel.app` (Vercel authentication required) |
 | Anonymous preview probe | redirected to Vercel login; visual check needs the owner's logged-in browser |
 | Preview API origin | `BACKEND_URL=https://pulseline-api.onrender.com` for production/preview/development |
@@ -343,7 +343,7 @@ checks before the ETL.
 
 ## 10. Pre-deployment checklist
 
-- [x] PR #16 is open, **not merged**; head `83b927af46a21b234dd32ae5380ef3d7345bfc93`.
+- [x] PR #16 is open, **not merged**; head `49013126d402dda60b139001b64667faa9a55a2d`.
 - [x] No production database writes, migrations or destructive SQL were executed.
 - [x] Exact PM-JAY file present in git-ignored `data/raw`; SHA-256 matches.
 - [x] 2,077 CGHS + curated-seed rows kept separate from the 1,401 PM-JAY rows; full local total 3,478.
