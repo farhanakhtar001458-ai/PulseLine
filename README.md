@@ -167,6 +167,7 @@ Executed evidence and the list of what was **not** tested: [`docs/TEST_RESULTS.m
 | 22 | Live patient-simulation audit report | [`docs/AUDIT_PATIENT_SIM.md`](docs/AUDIT_PATIENT_SIM.md) |
 | 23 | Hospital + CGHS/PM-JAY data ingestion | `scripts/ingest_healthcare_data.py`, [`docs/DATA_INGESTION.md`](docs/DATA_INGESTION.md) |
 | 24 | All-India hospital directory search | `api/v1/hospitals.py`, `web/app/app/directory` |
+| 25 | Production ingestion audit (blocked before write) | [`docs/PRODUCTION_DEPLOYMENT_REPORT.md`](docs/PRODUCTION_DEPLOYMENT_REPORT.md) |
 
 ## Security and privacy
 

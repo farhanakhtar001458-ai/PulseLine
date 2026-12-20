@@ -150,7 +150,9 @@ The ingested rows are exposed through two public read endpoints on the existing 
 
 The web app has a **Hospital directory** page at `/app/directory`. It debounces the search box,
 shows up to 20 rows per page, links every row to its `source_url`, and labels the data as an
-unverified directory listing rather than a price or quality claim. The Bhopal-specific
+unverified directory listing rather than a price or quality claim. The API adds
+`is_verified: false` and `verification_label: "Unverified directory listing"` to every row, and the
+response has no price, rating, doctor or availability fields. The Bhopal-specific
 **Find care** page still uses the curated `providers` table (prices, localities, directions);
 the national directory is deliberately kept separate.
 

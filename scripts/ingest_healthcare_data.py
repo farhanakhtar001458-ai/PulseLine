@@ -521,7 +521,7 @@ def parse_hospital_csv(path: Path, source: Source, retrieved_at: str = TODAY) ->
                 "source_name": source.name,
                 "source_url": source.url,
                 "source_retrieved_at": retrieved_at,
-                "verification_status": "official_directory",
+                "verification_status": "unverified_directory",
                 "raw_payload": {
                     "sr_no": sr_no,
                     "discipline": clean_text(raw.get("Discipline_Systems_of_Medicine")),
@@ -783,7 +783,7 @@ def parse_provider_seed_hospitals(path: Path) -> list[dict]:
             "source_name": "PulseLine curated Bhopal seed",
             "source_url": item.get("source_url") or "https://pulseline-seven.vercel.app",
             "source_retrieved_at": item.get("retrieved_at") or TODAY,
-            "verification_status": "curated_seed",
+            "verification_status": "unverified_curated_seed",
             "raw_payload": {"slug": item.get("slug"), "listing_status": item.get("listing_status")},
         })
     return rows
