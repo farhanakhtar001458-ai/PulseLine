@@ -35,6 +35,49 @@ export function setTokens(tokens: Tokens | null) {
 
 type Options = Omit<RequestInit, "body"> & { body?: unknown; auth?: boolean };
 
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
+const RETRYABLE_METHODS = new Set(["GET", "HEAD"]);
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Render's free instance can be asleep when the reports page opens. Vercel's rewrite then
+ * returns a 502 HTML page, which used to become the cryptic "unexpected response" message.
+ * Only idempotent requests are retried; an upload must never be duplicated automatically.
+ */
+async function fetchWithRetry(input: RequestInfo | URL, init: RequestInit): Promise<Response> {
+  const method = (init.method || "GET").toUpperCase();
+  const attempts = RETRYABLE_METHODS.has(method) ? 3 : 1;
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = method === "GET" ? setTimeout(() => controller.abort(), 15_000) : null;
+    try {
+      const response = await fetch(input, { ...init, signal: init.signal ?? controller.signal });
+      if (!RETRYABLE_STATUS.has(response.status) || attempt === attempts - 1) return response;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return response;
+    } catch (error) {
+      lastError = error;
+      if (attempt === attempts - 1) throw error;
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
+    await sleep(attempt === 0 ? 1200 : 3000);
+  }
+  throw lastError instanceof Error ? lastError : new Error("The backend did not respond");
+}
+
+function friendlyUnexpectedMessage(status: number): string {
+  if (status === 502 || status === 503 || status === 504) {
+    return "PulseLine's backend is starting up or temporarily unavailable. Please retry in a few seconds.";
+  }
+  if (status === 413) return "That file is too large for the server. Please use a file under 10 MB.";
+  return `The server returned an unexpected response (${status}).`;
+}
+
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const { body, auth = true, headers, ...rest } = options;
   const finalHeaders: Record<string, string> = {
@@ -49,17 +92,25 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     if (tokens?.access_token) finalHeaders.Authorization = `Bearer ${tokens.access_token}`;
   }
 
-  const response = await fetch(`/api/v1${path}`, {
-    ...rest,
-    headers: finalHeaders,
-    body:
-      body === undefined
-        ? undefined
-        : body instanceof FormData
-        ? body
-        : JSON.stringify(body),
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetchWithRetry(`/api/v1${path}`, {
+      ...rest,
+      headers: finalHeaders,
+      body:
+        body === undefined
+          ? undefined
+          : body instanceof FormData
+          ? body
+          : JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, {
+      code: "network_error",
+      message: "Could not reach PulseLine. Check your connection and retry.",
+    });
+  }
 
   if (response.status === 204) return undefined as T;
 
@@ -67,8 +118,8 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   if (!contentType.includes("application/json")) {
     if (!response.ok) {
       throw new ApiError(response.status, {
-        code: "unexpected_response",
-        message: `The server returned an unexpected response (${response.status}).`,
+        code: RETRYABLE_STATUS.has(response.status) ? "backend_unavailable" : "unexpected_response",
+        message: friendlyUnexpectedMessage(response.status),
       });
     }
     return (await response.blob()) as unknown as T;

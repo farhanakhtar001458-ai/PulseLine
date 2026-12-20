@@ -60,6 +60,10 @@ labelled as demo data in the UI and README.
   layouts can still fail and fall back to manual entry, which remains the honest path.
 - **Scraping**: performed manually from public pages; no crawler, no anti-bot bypass. A manual
   price-entry workflow exists in the admin API.
+- **Render free-tier cold start**: the Vercel rewrite can return an HTML 502 while the backend
+  wakes. The reports client retries idempotent GETs three times and shows a named "backend
+  starting" message plus a Retry button. Uploads are **not** auto-retried (to avoid duplicate
+  reports); a 502 means the file was not confirmed, so the user should retry deliberately.
 
 ## 5. Clinical and legal boundaries
 
