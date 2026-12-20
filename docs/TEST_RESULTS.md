@@ -7,7 +7,7 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-178 passed, 2 skipped, 8 warnings in 9.88s
+178 passed, 2 skipped, 8 warnings in 8.81s
 ```
 
 Coverage by module (15 test files, 180 tests; 2 OCR tests skip when the host lacks libGL):
@@ -213,7 +213,7 @@ following are request/response contract tests with a fake HTTP transport, not a 
 $ pytest app/tests/test_sarvam_voice.py -q
 22 passed
 $ pytest -q
-178 passed, 2 skipped, 8 warnings in 9.88s   # current full suite
+178 passed, 2 skipped, 8 warnings in 8.81s   # current full suite
 ```
 
 Covered and passing:

@@ -333,15 +333,29 @@ def check_api(api_base: str) -> dict[str, Any]:
     last_error: str | None = None
     for attempt in range(3):
         try:
+            search_totals: dict[str, int] = {}
+            primary_body: dict[str, Any] | None = None
             with httpx.Client(timeout=90.0, follow_redirects=True) as client:
                 cities = client.get(f"{base}/api/v1/hospitals/search/cities", params={"limit": 1})
                 cities.raise_for_status()
                 total = int(cities.json().get("total_hospitals", 0))
-                search = client.get(f"{base}/api/v1/hospitals/search",
-                                    params={"q": "Bhopal", "limit": 2})
-                search.raise_for_status()
-                body = search.json()
-            return validate_api_payload(total, body)
+                for term in SEARCHES:
+                    search = client.get(f"{base}/api/v1/hospitals/search",
+                                        params={"q": term, "limit": 2})
+                    search.raise_for_status()
+                    body = search.json()
+                    found = int(body.get("total", 0))
+                    if found <= 0:
+                        _fail(f"Live API returned no result for the required search {term!r}.")
+                    validate_api_payload(total, body)
+                    search_totals[term] = found
+                    if term == "Bhopal":
+                        primary_body = body
+            if primary_body is None:
+                _fail("Live API check did not produce a Bhopal payload.")
+            result = validate_api_payload(total, primary_body)
+            result["search_totals"] = search_totals
+            return result
         except GuardError:
             raise
         except Exception as exc:  # noqa: BLE001 - retry network/cold start; never print URL

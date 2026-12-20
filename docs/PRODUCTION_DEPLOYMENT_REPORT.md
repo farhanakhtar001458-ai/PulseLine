@@ -8,7 +8,9 @@
 against production.** The production database has no hospital rows before or after this audit.
 A guard-railed production workflow (`scripts/production_ingest.py`) was added and unit-tested in this
 branch, but it has **not** been run against production and cannot be until the access and backup
-requirements in section 4 are met.
+requirements in section 4 are met. The previously missing PM-JAY input has now been obtained from
+its documented mirror and its SHA-256 matches; that removes the input gap, not the production-access
+blocker.
 
 This report records only what was observed or executed. Where a fact could not be verified, it says
 so instead of filling the gap.
@@ -113,9 +115,11 @@ gap, not an ETL error.
 
 SQLite is not sufficient evidence for a PostgreSQL deployment, so the workflow was rehearsed on a
 disposable local **PostgreSQL 16 + pgvector** cluster (`pgserver`), with the real seed and the real
-ETL. The CLI target validator was intentionally bypassed (a local Unix socket is not a Neon host);
-raw-input strictness and the live-API check were stubbed for this rehearsal, while the database,
-advisory lock, preflight, ETL subprocess, post-write checks and curated hashes were real.
+ETL. The CLI target validator was intentionally bypassed (a local Unix socket is not a Neon host).
+An initial two-file run stubbed raw-input verification; after the third file was acquired, the full
+three-file run used strict hash verification. The live-API check remains stubbed locally because the
+preview is protected by Vercel authentication. The database, advisory lock, preflight, ETL
+subprocess, post-write checks and curated hashes were real.
 
 The first run failed with `psycopg.errors.NumericValueOutOfRange: integer out of range` on an
 AIKosh row whose bed count exceeds 32-bit. That row exists in `hospital_directory.csv` and had been
@@ -133,7 +137,32 @@ added. The second run:
 | PIN `462001` | 45 |
 | Curated tables changed | **none** (`providers` 19, `pricing_records` 74, `services` 81, `pricing_sources` 11, `knowledge_documents` 12, `users` 2) |
 
-This is a local rehearsal, not production, and the PM-JAY gap remains.
+This is a local rehearsal, not production. It deliberately kept the 2,077 CGHS + curated-seed rows
+separate from the PM-JAY file.
+
+### 3.2 PM-JAY input recovery and full three-file rehearsal
+
+The expected file is `data/raw/hbp_package_rates.csv` (git-ignored, never committed). Its documented
+provenance is:
+
+| Item | Value |
+| --- | --- |
+| Official source | NHA HBP 2022 master PDF: `https://nha.gov.in/strapi/uploads/HBP_2022_14bf060cbb.pdf` |
+| Documented public extraction | `https://www.bestworstinsurance.com/in/documents/pmjay-package-list-hbp-2022` |
+| Documented mirror | `https://raw.githubusercontent.com/vybhav72954/access-gate/main/data/reference/hbp_package_rates.csv` |
+| Expected SHA-256 | `05c8f44e8599133ca751239655a50bf0061901f3f65519f8fde6212ee90fd399` |
+| Observed size/hash | 494,932 bytes; hash **matches exactly** |
+
+The file was retrieved through the GitHub API from the documented mirror, not reconstructed from the
+processed backups. The official NHA host was not fetched in this sandbox. Parser result: **1,602
+source rows, 201 blank/zero amounts skipped, 1,401 positive package amounts, 0 duplicate keys.**
+This is the same count recorded in `data/processed/manifest.json`.
+
+A second disposable PostgreSQL 16 cluster then ingested all three files. It produced **30,292
+hospitals and 3,478 medical rates** (2,003 CGHS + 1,401 PM-JAY + 74 curated seed), with Bhopal 168,
+Indore 246, Mumbai 1,317, PIN 462001 45. Curated tables were unchanged: 19 providers, 74 prices, 81
+services, 11 pricing sources, 12 knowledge documents, 2 users. This is still a local database, not
+production. Placing the exact file in `data/raw` does not write to Neon.
 
 ---
 
@@ -152,10 +181,10 @@ No safe production database access is configured in this environment:
 5. Without a database connection there is no way to create a Neon branch/PITR snapshot or run a
    `pg_dump`; `pg_dump` is also not installed in this sandbox. Therefore the required pre-deployment
    backup/snapshot is unavailable.
-6. Even with database access, the third source file (`hbp_package_rates.csv`) is not present in this
-   checkout. It has never been obtained on this branch. The workflow requires its exact SHA-256
-   (`05c8f44e8599133ca751239655a50bf0061901f3f65519f8fde6212ee90fd399`) and will refuse a partial
-   input set, so the full `3,478` medical-rate figure cannot be claimed from the current inputs.
+
+The third input file is no longer a blocker: its exact documented bytes are now present in the
+git-ignored `data/raw` directory and match the expected SHA-256 (section 3.2). The remaining blockers
+are only database access and a verified backup/snapshot.
 
 No production write was attempted, and no credentials were guessed or searched for in chat.
 
@@ -171,7 +200,7 @@ No production write was attempted, and no credentials were guessed or searched f
 | Curated prices | 74 | 74 (untouched) |
 | Production backup | none | none |
 | Production ETL execution | not run | not run |
-| Full three-file raw input set | incomplete (`hbp_package_rates.csv` missing) | incomplete |
+| Full three-file raw input set | incomplete (`hbp_package_rates.csv` missing) | **complete locally; hash verified** |
 | Guard-railed workflow | not present | present, unit-tested, **not run** |
 | Deployment status | blocked | **blocked** |
 
@@ -202,9 +231,10 @@ stricter than the ETL itself:
   runs the ETL. The ETL uses the reviewed `ON CONFLICT DO UPDATE` paths; the workflow never issues
   `DELETE`, `TRUNCATE`, `DROP` or a schema migration.
 - **Post-write proof:** after the ETL it re-reads counts, duplicates, coverage, searches and curated
-  hashes, then queries the live production API. A curated-table change, a failed ETL, or an API that
-  does not return `is_verified: false` plus `"Unverified directory listing"` is treated as failure,
-  with the backup reference preserved for rollback.
+  hashes, then queries the live production API for Bhopal, Indore, Mumbai and PIN `462001`. A
+  curated-table change, a failed ETL, an empty required search, or an API that does not return
+  `is_verified: false` plus `"Unverified directory listing"` is treated as failure, with the backup
+  reference preserved for rollback.
 
 Commands (only after section 4 is resolved):
 
@@ -230,19 +260,118 @@ still `main` at `80f43208b70ad34b45808e3aa3a568e8a9fa1045`, and the API check wo
 Test coverage: `backend/app/tests/test_production_ingest_workflow.py` (12 tests) covers URL refusal,
 driver selection, fingerprint non-disclosure, scrub behaviour, partial-input detection, timezone
 validation and rejection of verified/valued API rows. The workflow was not executed against the
-production database; section 3.1 records the local PostgreSQL 16 rehearsal of its database path.
+production database; sections 3.1–3.2 record the local PostgreSQL 16 rehearsals of its database path.
 
 ---
 
-## 7. What is needed to finish
+## 7. Backup procedure (Neon branch or PITR)
 
-1. Make a **`DATABASE_URL`** for the production Neon database available to this session as an
-   environment variable (not pasted into chat), with SSL enabled. A read/write role is required for
-   the ETL; a read-only role cannot complete it.
+Do this **before** `--execute`, from the Neon Console (or the Neon API using a key kept in a secret
+manager). It is a copy-on-write branch and requires no SQL against production.
+
+1. Open the production Neon project and confirm the branch/endpoint that Render uses. Do not create
+   a branch from a different project.
+2. Create a branch from the current production branch at the current time, named
+   `pulseline-pre-directory-2026-12-20`. Record the branch ID (`br-…`), parent branch, creation
+   timestamp and endpoint host. Keep the branch read/write; do not delete it.
+3. In the branch's SQL Editor, run only reads and record the results:
+   `SELECT current_database(), current_user;`,
+   `SELECT count(*) FROM hospitals;`,
+   `SELECT count(*) FROM medical_rates;`,
+   `SELECT count(*) FROM providers;`,
+   `SELECT count(*) FROM pricing_records;`.
+   This proves the branch is usable. Do not run INSERT/UPDATE/DELETE here.
+4. Use `--backup-kind neon_branch --backup-ref br-… --backup-verified-at <the recorded timestamp>`
+   with `--execute`. If using a PITR timestamp instead, use `--backup-kind neon_pitr` and that
+   timestamp; confirm the project's restore window in the Neon Console first.
+5. Keep the branch until the post-write report is reviewed. If rollback is required, use Neon's
+   restore/branch mechanism; **do not** hand-write `DELETE` statements. Pointing the application at
+   the backup branch is an incident decision, not a normal deployment step.
+
+`pg_dump` is not installed in this sandbox. If it is added later, take a custom-format dump to
+encrypted storage outside the repository, with the password supplied through the environment (not a
+command-line argument), and record its SHA-256. A logical dump alone is not a substitute for the
+Neon branch if the Neon project is the recovery authority.
+
+---
+
+## 8. Secure database access without exposing credentials
+
+Recommended: a **GitHub Actions environment secret**, because it keeps the credential in an
+encrypted store and masks it in logs while still allowing a phone-triggered run.
+
+1. In the GitHub mobile browser, open the repository → **Settings → Environments → New environment**
+   → name it `production`; add yourself as a required reviewer.
+2. Add an **environment secret** named `DATABASE_URL`. Use the Neon **direct** (non-pooler) endpoint
+   with `sslmode=require`, because the ETL uses a session advisory lock. Never put it in a repository
+   variable, committed `.env`, Vercel variable, issue, or chat.
+3. Optionally add a separate `NEON_API_KEY` environment secret only if branch creation is automated.
+   Keep it scoped to this environment.
+4. A manually dispatched workflow should run `scripts/production_ingest.py --preflight` first, with
+   `DATABASE_URL: ${{ secrets.DATABASE_URL }}`. A separate `--execute` job must require the
+   `production` environment reviewer and the backup inputs. The workflow must not echo the secret or
+   run with `set -x`.
+5. If Render offers a Shell/one-off job on the current plan, running the same command there uses the
+   service's existing environment variable and avoids moving the secret at all. Do not assume the
+   free plan has this; check the Render dashboard.
+
+Rejected on purpose: pasting the URL into chat, committing `.env`, putting it in Vercel's frontend
+environment, printing `env`, or using a URL with the password in shell history. This sandbox has no
+Neon/Render connector and its GitHub token cannot read or write Actions secrets (HTTP 403), so the
+secret must be added by the repository owner from the GitHub/Render UI.
+
+---
+
+## 9. Vercel preview and backend compatibility
+
+| Check | Result |
+| --- | --- |
+| Preview deployment | `dpl_7ZwHPt4fpCDQPAPDSCDhrhezJcWV`, head `83b927af46a21b234dd32ae5380ef3d7345bfc93`, state **READY** |
+| Preview URL | `pulseline-i4eh2y7i5-farhanakhtar001458-ai.vercel.app` (Vercel authentication required) |
+| Anonymous preview probe | redirected to Vercel login; visual check needs the owner's logged-in browser |
+| Preview API origin | `BACKEND_URL=https://pulseline-api.onrender.com` for production/preview/development |
+| Local web checks | `npx tsc --noEmit` pass; `npm run build` pass (16 routes) |
+| Production backend code | still `main` @ `80f4320`; the new `is_verified` / `verification_label` fields are **not live** |
+| UI compatibility | the directory card hardcodes the “Unverified listing” badge and does not depend on the new fields, so the preview renders with the old backend; API-level verification still must wait for backend deployment |
+| GitHub check status | Vercel Preview Comments SUCCESS; the deployment status object is null on GitHub although Vercel reports READY; PR is `MERGEABLE`/`CLEAN` |
+
+The preview cannot prove the post-ETL API contract while the production table has 0 rows and the
+backend does not yet emit the new fields. Merge/promote the backend, then run the read-only API
+checks before the ETL.
+
+---
+
+## 10. Pre-deployment checklist
+
+- [x] PR #16 is open, **not merged**; head `83b927af46a21b234dd32ae5380ef3d7345bfc93`.
+- [x] No production database writes, migrations or destructive SQL were executed.
+- [x] Exact PM-JAY file present in git-ignored `data/raw`; SHA-256 matches.
+- [x] 2,077 CGHS + curated-seed rows kept separate from the 1,401 PM-JAY rows; full local total 3,478.
+- [x] 178 tests pass, 2 OCR tests skipped; local `tsc` and Next build pass.
+- [x] Vercel preview build READY.
+- [ ] `DATABASE_URL` stored as a protected `production` environment secret (direct Neon endpoint).
+- [ ] Neon branch/PITR created, ID and timestamp recorded, branch read-checked.
+- [ ] `--preflight` run against production and the fingerprint recorded.
+- [ ] PR merged and backend deployed so `is_verified` / `verification_label` are live.
+- [ ] Backup reference and expected fingerprint passed to `--execute`.
+- [ ] Post-write counts, zero duplicates, 36 states/703 labels, four searches and curated hashes checked.
+- [ ] Live API returns `is_verified=false` and the unverified label; no price/rating/doctor fields.
+- [ ] Report signed off; backup branch retained.
+
+**Current status: blocked only on database access and a verified backup.** The source-data gap is
+closed; production deployment is still not claimed.
+
+---
+
+## 11. What is needed to finish
+
+1. Store a **`DATABASE_URL`** for the production Neon database as a protected `production`
+   environment secret (section 8), with SSL enabled and a read/write role. Do not paste it into chat.
+   The guarded runner needs it; a read-only role cannot complete the ETL.
 2. Create a **Neon branch or PITR snapshot** immediately before the run, or provide a way to run
    `pg_dump`. Record its identifier/timestamp.
-3. Provide the missing `hbp_package_rates.csv`, or explicitly accept a partial PM-JAY import in
-   writing. The workflow refuses to guess or silently omit it.
+3. Re-verify that `data/raw/hbp_package_rates.csv` still matches the SHA-256 above immediately
+   before the run. It is git-ignored and must not be committed.
 4. Run `python scripts/production_ingest.py --preflight --raw-dir data/raw` and record the printed
    target fingerprint. This is read-only.
 5. Create the Neon branch/PITR snapshot and run `--execute` with `--expected-fingerprint`,
@@ -253,5 +382,5 @@ production database; section 3.1 records the local PostgreSQL 16 rehearsal of it
 7. Deploy only if every check passes. Keep the Neon branch until the verification report is signed
    off.
 
-The staging command, the guard-railed workflow and the schema are ready. Missing inputs are safe
-production access, a verified backup mechanism, and the absent PM-JAY raw file.
+The staging command, the guard-railed workflow, the complete local input set and the schema are
+ready. The only missing inputs are safe production access and a verified backup mechanism.
