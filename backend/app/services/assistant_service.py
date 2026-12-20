@@ -189,6 +189,7 @@ def chat(
     message: str,
     language: str | None = None,
     conversation_id: str | None = None,
+    regenerate: bool = False,
 ) -> dict:
     language = language or detect_language(message)
     normalized = message.lower()
@@ -210,7 +211,18 @@ def chat(
         db.add(conversation)
         db.flush()
 
-    db.add(AIMessage(conversation_id=conversation.id, role="user", content=message, engine="user"))
+    if regenerate and conversation_id:
+        # Replace the last answer instead of appending a duplicate exchange.
+        last_answer = db.scalar(
+            select(AIMessage)
+            .where(AIMessage.conversation_id == conversation.id, AIMessage.role == "assistant")
+            .order_by(AIMessage.created_at.desc())
+        )
+        if last_answer is not None:
+            db.delete(last_answer)
+            db.flush()
+    else:
+        db.add(AIMessage(conversation_id=conversation.id, role="user", content=message, engine="user"))
 
     # 1. Emergency triage — deterministic, before anything else.
     if any(term in normalized for term in EMERGENCY_TERMS):
@@ -334,3 +346,47 @@ def conversation_history(db: Session, conversation_id: str, user: User) -> dict 
             for m in messages
         ],
     }
+
+
+def list_conversations(db: Session, user: User, limit: int = 40) -> dict:
+    """The signed-in user's conversations, most recently active first."""
+    conversations = db.scalars(
+        select(AIConversation)
+        .where(AIConversation.user_id == user.id)
+        .order_by(AIConversation.created_at.desc())
+        .limit(limit)
+    ).all()
+
+    items = []
+    for conversation in conversations:
+        messages = db.scalars(
+            select(AIMessage)
+            .where(AIMessage.conversation_id == conversation.id)
+            .order_by(AIMessage.created_at)
+        ).all()
+        last = messages[-1] if messages else None
+        preview = ""
+        if last is not None:
+            preview = last.content.strip().replace("\n", " ")[:120]
+        items.append({
+            "id": conversation.id,
+            "title": conversation.title,
+            "language": conversation.language,
+            "message_count": len(messages),
+            "preview": preview,
+            "created_at": conversation.created_at.isoformat() if conversation.created_at else None,
+            "updated_at": last.created_at.isoformat() if last and last.created_at else (
+                conversation.created_at.isoformat() if conversation.created_at else None
+            ),
+        })
+    items.sort(key=lambda item: item["updated_at"] or "", reverse=True)
+    return {"conversations": items, "count": len(items)}
+
+
+def delete_conversation(db: Session, user: User, conversation_id: str) -> bool:
+    conversation = db.get(AIConversation, conversation_id)
+    if not conversation or conversation.user_id != user.id:
+        return False
+    db.delete(conversation)
+    db.commit()
+    return True

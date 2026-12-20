@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import "highlight.js/styles/github.css";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { LangProvider } from "@/lib/i18n";
@@ -14,6 +15,9 @@ export const viewport: Viewport = {
   themeColor: "#F6F5F1",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
+  // Android: shrink the layout viewport with the on-screen keyboard so the composer stays put.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import json
+import re
+import time
+
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_optional_user
+from app.core.deps import get_current_user, get_optional_user
 from app.core.errors import NotFound
 from app.models import Feedback, User
 from app.schemas.api import AssistantFeedbackIn, ChatRequest, ChatResponse
@@ -18,9 +23,82 @@ def chat(payload: ChatRequest, db: Session = Depends(get_db),
          user: User | None = Depends(get_optional_user)):
     result = assistant_service.chat(
         db, user=user, message=payload.message, language=payload.language,
-        conversation_id=payload.conversation_id,
+        conversation_id=payload.conversation_id, regenerate=payload.regenerate,
     )
     return ChatResponse(**result)
+
+
+@router.get("/conversations")
+def conversations(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Chat history for the signed-in user, most recently active first."""
+    return assistant_service.list_conversations(db, user)
+
+
+@router.delete("/conversations/{conversation_id}", status_code=204)
+def delete_conversation(conversation_id: str, db: Session = Depends(get_db),
+                        user: User = Depends(get_current_user)):
+    if not assistant_service.delete_conversation(db, user, conversation_id):
+        raise NotFound("Conversation not found")
+    return None
+
+
+def _sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def _chunks(text: str, size: int = 32):
+    """Split on word boundaries but keep the original whitespace/newlines intact."""
+    buffer = ""
+    for token in re.findall(r"\S+\s*", text):
+        if buffer and len(buffer) + len(token) > size:
+            yield buffer
+            buffer = token
+        else:
+            buffer += token
+    if buffer:
+        yield buffer
+
+
+@router.post("/chat/stream")
+def chat_stream(payload: ChatRequest, db: Session = Depends(get_db),
+                user: User | None = Depends(get_optional_user)):
+    """Server-sent events for the same answer as /chat.
+
+    The answer is produced by the existing pipeline (guardrails, pricing engine, retrieval,
+    Gemini when configured) and then delivered as delta events. Additive: /chat is unchanged.
+    """
+    result = assistant_service.chat(
+        db, user=user, message=payload.message, language=payload.language,
+        conversation_id=payload.conversation_id, regenerate=payload.regenerate,
+    )
+
+    def generate():
+        yield _sse("meta", {
+            "conversation_id": result["conversation_id"],
+            "message_id": result["message_id"],
+            "engine": result["engine"],
+            "language": result["language"],
+            "stream": "server_chunked",
+        })
+        for chunk in _chunks(result["answer"]):
+            yield _sse("delta", {"text": chunk})
+            time.sleep(0.01)
+        yield _sse("done", {
+            "conversation_id": result["conversation_id"],
+            "answer": result["answer"],
+            "sources": result["sources"],
+            "safety_flags": result["safety_flags"],
+            "engine": result["engine"],
+            "language": result["language"],
+            "disclaimer": result["disclaimer"],
+            "message_id": result["message_id"],
+        })
+
+    return StreamingResponse(generate(), media_type="text/event-stream", headers={
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+        "Connection": "keep-alive",
+    })
 
 
 @router.get("/conversations/{conversation_id}")

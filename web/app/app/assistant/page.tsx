@@ -1,118 +1,486 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Badge, Button, Card, DataNote, ErrorNote, SectionHeading, Textarea, cx } from "@/components/ui";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
-import type { ChatReply } from "@/lib/types";
+import { cx } from "@/components/ui";
+import ChatMarkdown from "@/components/chat/Markdown";
+import Composer from "@/components/chat/Composer";
+import {
+  StreamUnsupportedError,
+  assistantStatus,
+  deleteConversation,
+  getConversation,
+  listConversations,
+  streamChat,
+  type AssistantStatus,
+  type ChatLanguage,
+  type ChatReply,
+  type ChatSource,
+  type ConversationSummary,
+} from "@/lib/chat";
 
-type Message = {
-  id: string;
+type UiMessage = {
+  key: string;
+  id?: string;
   role: "user" | "assistant";
   content: string;
-  sources?: ChatReply["sources"];
+  sources?: ChatSource[];
   safety_flags?: string[];
   engine?: string;
+  language?: ChatLanguage;
+  created_at?: string | null;
+  streaming?: boolean;
+  error?: string | null;
 };
 
-const QUICK_PROMPTS = [
-  "MRI brain plain ka kharcha kitna hai Bhopal mein?",
-  "How should I prepare for a CT scan with contrast?",
-  "Which specialist should I see for knee pain?",
-  "मुझे थायरॉइड की जाँच के बारे में बताइए",
-  "What is HbA1c?",
+type LanguageChoice = "auto" | ChatLanguage;
+
+const PROMPTS: { title: string; hint: string; action: "send" | "reports"; value: string; icon: ReactNode }[] = [
+  {
+    title: "Find nearby hospitals",
+    hint: "Hospitals and diagnostic centres around you",
+    action: "send",
+    value: "Which hospitals and diagnostic centres near Saket Nagar, Bhopal can do an MRI?",
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" />
+        <circle cx="12" cy="10" r="2.4" />
+      </svg>
+    ),
+  },
+  {
+    title: "Estimate medical treatment costs",
+    hint: "Published prices, with the source attached",
+    action: "send",
+    value: "What does an MRI brain plain cost in Bhopal?",
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <path d="M6 3h12v18H6zM9 7h6M9 11h6M9 15h3" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    title: "Understand my medical report",
+    hint: "Read a lab report, with values and ranges",
+    action: "reports",
+    value: "",
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    title: "Ask a general health question",
+    hint: "Tests, preparation and which department to see",
+    action: "send",
+    value: "What is HbA1c and why is it tested?",
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <path d="M12 3a6 6 0 0 1 3.6 10.8c-.7.5-1.1 1.3-1.1 2.2H9.5c0-.9-.4-1.7-1.1-2.2A6 6 0 0 1 12 3Z" />
+        <path d="M10 19h4M10.5 21.5h3" strokeLinecap="round" />
+      </svg>
+    ),
+  },
 ];
 
-const FLAG_LABELS: Record<string, string> = {
-  emergency_escalation: "Emergency escalated",
-  refused_diagnosis_or_prescription: "Diagnosis/prescription refused",
-  pricing_from_verified_records: "Answer from price records",
-  llm_not_configured: "Grounded fallback (no LLM key)",
-  llm_unavailable_fallback: "LLM unavailable — grounded fallback",
-  llm_grounded_answer: "LLM grounded in sources",
-  no_verified_context: "No verified context",
-  out_of_scope: "Outside healthcare scope",
+const LANGUAGE_LABELS: Record<LanguageChoice, string> = {
+  auto: "Auto",
+  en: "English",
+  hi: "हिंदी",
+  hinglish: "Hinglish",
 };
 
+function key() {
+  return Math.random().toString(36).slice(2);
+}
+
+function timeLabel(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+}
+
+function relativeTime(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const diff = Date.now() - date.getTime();
+  const minute = 60_000;
+  if (diff < minute) return "just now";
+  if (diff < 60 * minute) return `${Math.floor(diff / minute)}m ago`;
+  if (diff < 24 * 60 * minute) return `${Math.floor(diff / (60 * minute))}h ago`;
+  if (diff < 7 * 24 * 60 * minute) return `${Math.floor(diff / (24 * 60 * minute))}d ago`;
+  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+}
+
+function plainText(markdown: string) {
+  return markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[#>*_~|-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export default function AssistantPage() {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "welcome",
-      role: "assistant",
-      content:
-        "Namaste. I can help you understand which department to consult, what a test involves, and what it costs in Bhopal from our verified price records. I cannot diagnose you or prescribe medicines.\n\nआप हिंदी, English या Hinglish में पूछ सकते हैं।",
-      engine: "system",
-    },
-  ]);
+  const router = useRouter();
+  const { user } = useAuth();
+
+  const [messages, setMessages] = useState<UiMessage[]>([]);
   const [input, setInput] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [language, setLanguage] = useState<"auto" | "en" | "hi" | "hinglish">("auto");
+  const [conversationTitle, setConversationTitle] = useState("New chat");
+  const [history, setHistory] = useState<ConversationSummary[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [voiceStatus, setVoiceStatus] = useState<{ configured: boolean; status: string } | null>(null);
+  const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const [language, setLanguage] = useState<LanguageChoice>("auto");
+  const [voiceConfigured, setVoiceConfigured] = useState<boolean | null>(null);
   const [recording, setRecording] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
-  const [speaking, setSpeaking] = useState(false);
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const nearBottomRef = useRef(true);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  useEffect(() => {
-    api<{ configured: boolean; status: string }>("/voice/status", { auth: false })
-      .then(setVoiceStatus)
-      .catch(() => setVoiceStatus(null));
+  const refreshHistory = useCallback(async () => {
+    try {
+      const data = await listConversations();
+      setHistory(data.conversations);
+      setHistoryError(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setHistory([]);
+      } else {
+        setHistoryError(err instanceof ApiError ? err.message : "Could not load chat history");
+      }
+    } finally {
+      setHistoryLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, busy]);
+    assistantStatus().then(setStatus).catch(() => setStatus(null));
+    api<{ configured: boolean; status: string }>("/voice/status", { auth: false })
+      .then((data) => setVoiceConfigured(data.configured))
+      .catch(() => setVoiceConfigured(null));
+    refreshHistory();
+  }, [refreshHistory]);
 
-  async function send(text?: string) {
-    const content = (text ?? input).trim();
-    if (!content || busy) return;
+  useEffect(() => {
+    // iOS Safari does not resize the layout viewport for the keyboard; track the visual one.
+    const visual = window.visualViewport;
+    if (!visual) return;
+    const update = () => setViewportHeight(visual.height);
+    update();
+    visual.addEventListener("resize", update);
+    return () => visual.removeEventListener("resize", update);
+  }, []);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setDrawerOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    if (!audioRef.current) return;
+    return () => {
+      audioRef.current?.pause();
+      if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = "auto") => {
+    const node = scrollRef.current;
+    if (!node) return;
+    node.scrollTo({ top: node.scrollHeight, behavior });
+    nearBottomRef.current = true;
+  }, []);
+
+  const handleScroll = useCallback(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    nearBottomRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140;
+  }, []);
+
+  function startNewChat() {
+    if (busy) return;
+    setMessages([]);
+    setConversationId(null);
+    setConversationTitle("New chat");
     setInput("");
-    setError(null);
-    setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: "user", content }]);
-    setBusy(true);
+    setVoiceNote(null);
+    setDrawerOpen(false);
+    nearBottomRef.current = true;
+  }
+
+  async function openConversation(id: string) {
+    if (busy) return;
+    setDrawerOpen(false);
     try {
-      const reply = await api<ChatReply>("/assistant/chat", {
-        method: "POST",
-        body: {
-          message: content,
-          language: language === "auto" ? null : language,
-          conversation_id: conversationId,
-        },
-      });
-      setConversationId(reply.conversation_id);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: reply.message_id,
-          role: "assistant",
-          content: reply.answer,
-          sources: reply.sources,
-          safety_flags: reply.safety_flags,
-          engine: reply.engine,
-        },
-      ]);
+      const detail = await getConversation(id);
+      setHistoryError(null);
+      setDeletingId(null);
+      setConversationId(detail.conversation_id);
+      setConversationTitle(detail.title);
+      setMessages(
+        detail.messages.map((message) => ({
+          key: `loaded-${message.id}`,
+          id: message.id,
+          role: message.role,
+          content: message.content,
+          sources: message.sources,
+          safety_flags: message.safety_flags,
+          engine: message.engine,
+          language: (detail.language as ChatLanguage) || "en",
+          created_at: message.created_at,
+        }))
+      );
+      requestAnimationFrame(() => scrollToBottom("auto"));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "The assistant is unavailable right now.");
-    } finally {
-      setBusy(false);
+      setHistoryError(err instanceof ApiError ? err.message : "Could not open that conversation");
     }
   }
 
-  async function recordAndTranscribe() {
+  async function removeConversation(id: string) {
+    try {
+      await deleteConversation(id);
+      setDeletingId(null);
+      if (id === conversationId) startNewChat();
+      await refreshHistory();
+    } catch (err) {
+      setHistoryError(err instanceof ApiError ? err.message : "Could not delete that conversation");
+    }
+  }
+
+  function patchMessage(messageKey: string, patch: Partial<UiMessage>) {
+    setMessages((prev) => prev.map((message) => (message.key === messageKey ? { ...message, ...patch } : message)));
+  }
+
+  function appendDelta(messageKey: string, text: string) {
+    setMessages((prev) =>
+      prev.map((message) =>
+        message.key === messageKey ? { ...message, content: message.content + text } : message
+      )
+    );
+    if (nearBottomRef.current) scrollToBottom("auto");
+  }
+
+  async function send(rawText?: string, options: { regenerate?: boolean; replaceKey?: string } = {}) {
+    const content = (rawText ?? input).trim();
+    if (!content || busy) return;
+
+    const regenerate = Boolean(options.regenerate);
+    const replaceKey = options.replaceKey;
+
+    if (!regenerate) {
+      if (!rawText) setInput("");
+      const userKey = `u-${key()}`;
+      setMessages((prev) => [
+        ...prev,
+        { key: userKey, role: "user", content, created_at: new Date().toISOString() },
+      ]);
+    }
+
+    const assistantKey = replaceKey || `a-${key()}`;
+    if (replaceKey) {
+      patchMessage(replaceKey, { content: "", streaming: true, error: null, sources: [], safety_flags: [] });
+    } else {
+      setMessages((prev) => [
+        ...prev,
+        { key: assistantKey, role: "assistant", content: "", streaming: true, created_at: new Date().toISOString() },
+      ]);
+    }
+
+    setBusy(true);
     setVoiceNote(null);
-    setError(null);
+    nearBottomRef.current = true;
+    requestAnimationFrame(() => scrollToBottom("auto"));
+
+    const payload = {
+      message: content,
+      language: language === "auto" ? null : (language as ChatLanguage),
+      conversation_id: conversationId,
+      regenerate: regenerate && Boolean(conversationId),
+    };
+
+    const applyReply = (reply: ChatReply) => {
+      setConversationId(reply.conversation_id);
+      if (conversationTitle === "New chat") setConversationTitle(content.slice(0, 60));
+      patchMessage(assistantKey, {
+        id: reply.message_id,
+        content: reply.answer,
+        sources: reply.sources,
+        safety_flags: reply.safety_flags,
+        engine: reply.engine,
+        language: reply.language,
+        streaming: false,
+        error: null,
+      });
+    };
+
+    try {
+      await streamChat(payload, {
+        onMeta: (meta) => {
+          setConversationId(meta.conversation_id);
+          patchMessage(assistantKey, { id: meta.message_id, engine: meta.engine, language: meta.language });
+        },
+        onDelta: (text) => appendDelta(assistantKey, text),
+        onDone: (done) => {
+          patchMessage(assistantKey, {
+            id: done.message_id,
+            content: done.answer,
+            sources: done.sources,
+            safety_flags: done.safety_flags,
+            engine: done.engine,
+            language: done.language,
+            streaming: false,
+            error: null,
+          });
+        },
+      });
+      if (conversationTitle === "New chat") setConversationTitle(content.slice(0, 60));
+    } catch (err) {
+      if (err instanceof StreamUnsupportedError) {
+        try {
+          const reply = await api<ChatReply>("/assistant/chat", { method: "POST", body: payload });
+          applyReply(reply);
+        } catch (fallbackError) {
+          patchMessage(assistantKey, {
+            streaming: false,
+            error:
+              fallbackError instanceof ApiError
+                ? fallbackError.message
+                : "The assistant is unavailable right now.",
+          });
+        }
+      } else {
+        patchMessage(assistantKey, {
+          streaming: false,
+          error: err instanceof ApiError ? err.message : "Could not reach the assistant. Check your connection.",
+        });
+      }
+    } finally {
+      setBusy(false);
+      if (nearBottomRef.current) scrollToBottom("smooth");
+      refreshHistory();
+    }
+  }
+
+  function regenerate(messageKey: string) {
+    const index = messages.findIndex((message) => message.key === messageKey);
+    if (index < 0) return;
+    let userText = "";
+    for (let i = index - 1; i >= 0; i -= 1) {
+      if (messages[i].role === "user") {
+        userText = messages[i].content;
+        break;
+      }
+    }
+    if (!userText) return;
+    void send(userText, { regenerate: true, replaceKey: messageKey });
+  }
+
+  function retry(messageKey: string) {
+    regenerate(messageKey);
+  }
+
+  async function copyMessage(message: UiMessage) {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedKey(message.key);
+      setTimeout(() => setCopiedKey(null), 1500);
+    } catch {
+      setVoiceNote("Clipboard access was blocked by the browser.");
+    }
+  }
+
+  async function speak(message: UiMessage) {
+    if (speakingKey === message.key) {
+      audioRef.current?.pause();
+      if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+      setSpeakingKey(null);
+      return;
+    }
+    audioRef.current?.pause();
+    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+
+    const text = plainText(message.content).slice(0, 1400);
+    const speechLanguage = message.language === "hi" ? "hi" : "en";
+
+    if (voiceConfigured !== false) {
+      try {
+        const data = await api<{ audio_base64: string; mime_type: string }>("/voice/synthesize", {
+          method: "POST",
+          body: { text, language: speechLanguage },
+        });
+        const audio = new Audio(`data:${data.mime_type};base64,${data.audio_base64}`);
+        audioRef.current = audio;
+        setSpeakingKey(message.key);
+        setVoiceNote(null);
+        audio.onended = () => setSpeakingKey(null);
+        audio.onerror = () => {
+          setSpeakingKey(null);
+          setVoiceNote("Sarvam audio could not be played in this browser.");
+        };
+        await audio.play();
+        return;
+      } catch (err) {
+        setVoiceNote(
+          err instanceof ApiError && err.status === 503
+            ? "Sarvam TTS is not configured on this server — using browser speech as a fallback."
+            : "Sarvam playback failed — using browser speech as a fallback."
+        );
+      }
+    } else {
+      setVoiceNote("Sarvam TTS is not configured on this server — using browser speech as a fallback.");
+    }
+
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = speechLanguage === "hi" ? "hi-IN" : "en-IN";
+    utterance.onstart = () => setSpeakingKey(message.key);
+    utterance.onend = () => setSpeakingKey(null);
+    utterance.onerror = () => setSpeakingKey(null);
+    window.speechSynthesis.speak(utterance);
+  }
+
+  async function toggleVoice() {
+    setVoiceNote(null);
+    if (recording) {
+      recorderRef.current?.stop();
+      setRecording(false);
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
-      setVoiceNote("This browser does not support microphone capture. Type your question instead.");
+      setVoiceNote("This browser cannot capture audio. Please type your question.");
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
       chunksRef.current = [];
-      recorder.ondataavailable = (event) => event.data.size && chunksRef.current.push(event.data);
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) chunksRef.current.push(event.data);
+      };
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
         setRecording(false);
@@ -124,253 +492,637 @@ export default function AssistantPage() {
           if (result.transcript) {
             setInput(result.transcript);
             await send(result.transcript);
+            setInput("");
           } else {
-            setVoiceNote("Nothing was recognised. Please try again or type your question.");
+            setVoiceNote("Nothing was recognised. Please try again or type.");
           }
         } catch (err) {
-          if (err instanceof ApiError && err.status === 503) {
-            setVoiceNote(
-              "Server-side Sarvam voice is not configured on this deployment. Use browser dictation below, or type your question."
-            );
-          } else {
-            setVoiceNote("Voice transcription failed. Please type your question.");
-          }
+          setVoiceNote(
+            err instanceof ApiError && err.status === 503
+              ? "Sarvam STT is not configured on this server. Please type your question."
+              : "Voice transcription failed. Please type your question."
+          );
         }
       };
       recorder.start();
       recorderRef.current = recorder;
       setRecording(true);
     } catch {
-      setVoiceNote("Microphone permission was declined. You can still type your question.");
+      setVoiceNote("Microphone permission was declined. You can still type.");
       setRecording(false);
     }
   }
 
-  function startBrowserDictation() {
-    const Recognition =
-      (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any })
-        .SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
-    if (!Recognition) {
-      setVoiceNote("This browser has no built-in speech recognition. Type your question instead.");
-      return;
-    }
-    const recognition = new Recognition();
-    recognition.lang = language === "hi" ? "hi-IN" : "en-IN";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.onresult = (event: any) => {
-      const transcript = event.results?.[0]?.[0]?.transcript;
-      if (transcript) {
-        setInput(transcript);
-        void send(transcript);
-      }
-    };
-    recognition.onerror = () => setVoiceNote("Browser dictation could not complete. Please type instead.");
-    recognition.start();
-    setVoiceNote("Listening with browser dictation…");
-  }
-
-  function speak(text: string) {
-    if (!window.speechSynthesis) {
-      setVoiceNote("Speech playback is not supported by this browser.");
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text.slice(0, 1200));
-    utterance.lang = language === "hi" ? "hi-IN" : "en-IN";
-    utterance.onstart = () => setSpeaking(true);
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(utterance);
-  }
+  const lastAssistantKey = [...messages].reverse().find((message) => message.role === "assistant")?.key;
+  const activeTitle = conversationTitle === "New chat" ? "New chat" : conversationTitle;
+  const statusLabel = status?.llm?.configured
+    ? `Gemini · ${status.llm.model || "configured"}`
+    : "Verified sources";
 
   return (
-    <div className="space-y-5">
-      <SectionHeading
-        eyebrow="AI assistant"
-        title="Ask about care, tests and costs"
-        description="Answers come from curated documents and the verified pricing engine. Emergencies are escalated to 108/112 before any model is called."
-        action={
-          <div className="flex items-center gap-2">
-            <select
-              value={language}
-              onChange={(event) => setLanguage(event.target.value as typeof language)}
-              className="h-9 rounded-lg border border-line bg-surface px-2.5 text-[12px] text-ink focus-ring"
-              aria-label="Reply language"
+    <div
+      className="flex h-[100dvh] overflow-hidden bg-canvas text-ink"
+      style={viewportHeight ? { height: `${viewportHeight}px` } : undefined}
+    >
+      {/* Desktop history rail */}
+      <aside className="hidden w-[272px] shrink-0 flex-col border-r border-line/80 bg-[#F7F6F2] md:flex">
+        <SidebarContent
+          history={history}
+          loading={historyLoading}
+          error={historyError}
+          activeId={conversationId}
+          deletingId={deletingId}
+          busy={busy}
+          onNewChat={startNewChat}
+          onOpen={openConversation}
+          onAskDelete={setDeletingId}
+          onDelete={removeConversation}
+          onRetry={refreshHistory}
+          userName={user?.full_name}
+          userEmail={user?.email}
+        />
+      </aside>
+
+      {/* Mobile drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Chat history">
+          <button
+            type="button"
+            aria-label="Close chat history"
+            onClick={() => setDrawerOpen(false)}
+            className="absolute inset-0 bg-ink/25"
+          />
+          <div className="absolute inset-y-0 left-0 flex w-[86%] max-w-[320px] flex-col border-r border-line bg-[#F7F6F2] shadow-xl">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Close chat history"
+              className="absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink"
             >
-              <option value="auto">Auto language</option>
-              <option value="en">English</option>
-              <option value="hi">हिंदी</option>
-              <option value="hinglish">Hinglish</option>
-            </select>
-            <Badge tone={voiceStatus?.configured ? "accent" : "gold"}>
-              {voiceStatus?.configured ? "Sarvam voice" : "Browser voice"}
-            </Badge>
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+              </svg>
+            </button>
+            <SidebarContent
+              history={history}
+              loading={historyLoading}
+              error={historyError}
+              activeId={conversationId}
+              deletingId={deletingId}
+              busy={busy}
+              onNewChat={startNewChat}
+              onOpen={openConversation}
+              onAskDelete={setDeletingId}
+              onDelete={removeConversation}
+              onRetry={refreshHistory}
+              userName={user?.full_name}
+              userEmail={user?.email}
+            />
           </div>
-        }
-      />
-
-      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-        <Card className="flex min-h-[560px] flex-col overflow-hidden">
-          <div className="flex-1 space-y-4 overflow-y-auto p-5">
-            {messages.map((message) => (
-              <div key={message.id} className={cx("flex", message.role === "user" ? "justify-end" : "justify-start")}>
-                <div
-                  className={cx(
-                    "max-w-[86%] rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed",
-                    message.role === "user"
-                      ? "bg-ink text-white"
-                      : "border border-line bg-canvas/70 text-ink"
-                  )}
-                >
-                  <p className="whitespace-pre-wrap">{message.content}</p>
-
-                  {message.safety_flags && message.safety_flags.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {message.safety_flags.map((flag) => (
-                        <Badge
-                          key={flag}
-                          tone={flag === "emergency_escalation" ? "alert" : "neutral"}
-                        >
-                          {FLAG_LABELS[flag] || flag.replaceAll("_", " ")}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-
-                  {message.sources && message.sources.length > 0 && (
-                    <div className="mt-2 border-t border-line/70 pt-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Sources</p>
-                      <ul className="mt-1 space-y-0.5">
-                        {message.sources.map((source, index) => (
-                          <li key={`${source.title}-${index}`} className="text-[11px] text-muted">
-                            {source.source_url ? (
-                              <a href={source.source_url} target="_blank" rel="noreferrer"
-                                 className="text-accent hover:underline">
-                                {source.title}
-                              </a>
-                            ) : (
-                              source.title
-                            )}
-                            {source.verification_status ? ` · ${source.verification_status.replaceAll("_", " ")}` : ""}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {message.role === "assistant" && message.engine && message.engine !== "system" && (
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="text-[10px] uppercase tracking-[0.08em] text-muted">{message.engine}</span>
-                      <button onClick={() => speak(message.content)}
-                              className="text-[11px] text-accent hover:underline">
-                        {speaking ? "Playing…" : "Play aloud"}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-            {busy && (
-              <div className="flex items-center gap-2 text-[12px] text-muted">
-                <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-accent" />
-                Checking verified sources…
-              </div>
-            )}
-            <div ref={bottomRef} />
-          </div>
-
-          <div className="border-t border-line p-3">
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {QUICK_PROMPTS.map((prompt) => (
-                <button key={prompt} onClick={() => send(prompt)} disabled={busy}
-                        className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition-colors hover:border-accent/30 hover:text-ink disabled:opacity-50">
-                  {prompt}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-end gap-2">
-              <Textarea
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    void send();
-                  }
-                }}
-                placeholder="Type in Hindi, English or Hinglish…"
-                className="min-h-[44px] flex-1"
-                aria-label="Your question"
-              />
-              <div className="flex flex-col gap-1">
-                <Button onClick={() => send()} disabled={busy || !input.trim()} className="h-9">
-                  Send
-                </Button>
-                <button
-                  onClick={recordAndTranscribe}
-                  className={cx(
-                    "inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2 text-[11px]",
-                    recording ? "border-alert/40 bg-alert-soft text-alert" : "border-line text-muted hover:text-ink"
-                  )}
-                  type="button"
-                  aria-pressed={recording}
-                >
-                  <span className={cx("h-1.5 w-1.5 rounded-full", recording ? "animate-pulse-soft bg-alert" : "bg-accent")} />
-                  {recording ? "Stop" : "Voice"}
-                </button>
-              </div>
-            </div>
-            <div className="mt-2 flex items-center justify-between">
-              <button onClick={startBrowserDictation} className="text-[11px] text-accent hover:underline">
-                Use browser dictation
-              </button>
-              {speaking && (
-                <button onClick={() => { window.speechSynthesis?.cancel(); setSpeaking(false); }}
-                        className="text-[11px] text-muted hover:text-ink">
-                  Stop audio
-                </button>
-              )}
-            </div>
-            <ErrorNote message={error} />
-            {voiceNote && <p className="mt-2 text-[11px] leading-relaxed text-muted">{voiceNote}</p>}
-          </div>
-        </Card>
-
-        <div className="space-y-4">
-          <Card className="border-alert/25 bg-alert-soft/40 p-4">
-            <p className="text-[12px] font-semibold text-alert">Emergency first</p>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-[#5c2a1c]">
-              Chest pain, breathlessness, unconsciousness, heavy bleeding or stroke signs: call 108 or 112 and
-              go to the nearest emergency department. The assistant stops and escalates for these messages.
-            </p>
-          </Card>
-
-          <Card className="p-4">
-            <p className="text-[12px] font-semibold text-ink">Guardrails in force</p>
-            <ul className="mt-2 space-y-1.5 text-[11.5px] leading-relaxed text-muted">
-              <li>No diagnosis, no prescriptions, no dosages.</li>
-              <li>Prices only from the pricing engine, never generated by a model.</li>
-              <li>Source references attached to every knowledge answer.</li>
-              <li>Honest refusal when nothing verified matches.</li>
-            </ul>
-          </Card>
-
-          <Card className="p-4">
-            <p className="text-[12px] font-semibold text-ink">Voice modes</p>
-            <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
-              {voiceStatus?.configured
-                ? "Sarvam Saaras transcription is active. Recordings are sent to your own server, which calls Sarvam — the API key never reaches the browser."
-                : "Sarvam keys are not configured, so the server returns an explicit 503 and this page falls back to browser dictation and speech synthesis. Text input always works."}
-            </p>
-          </Card>
-
-          <DataNote>
-            Replies are navigation guidance only. For a medical decision, consult a qualified clinician.
-          </DataNote>
         </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line/70 bg-canvas/95 px-3 md:px-5">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open chat history"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-ink focus-ring md:hidden"
+          >
+            <svg viewBox="0 0 24 24" className="h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="1.7">
+              <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+            </svg>
+          </button>
+
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-accent text-white md:hidden">
+              <PulseIcon className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[13.5px] font-medium leading-tight">
+                <span className="md:hidden">PulseLine</span>
+                <span className="hidden md:inline">{activeTitle}</span>
+              </p>
+              <p className="truncate text-[10.5px] text-muted md:hidden">{activeTitle}</p>
+              <p className="hidden text-[10.5px] text-muted md:block">Bhopal · healthcare navigator</p>
+            </div>
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <span
+              className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10.5px] text-muted sm:inline-flex"
+              title={
+                status?.llm?.configured
+                  ? "Gemini answers grounded in PulseLine sources"
+                  : "No LLM key on this server: answers are grounded in verified records and labelled as a fallback"
+              }
+            >
+              <span
+                className={cx(
+                  "h-1.5 w-1.5 rounded-full",
+                  status?.llm?.configured ? "bg-accent" : "bg-gold"
+                )}
+              />
+              {statusLabel}
+            </span>
+
+            <label className="sr-only" htmlFor="chat-language">
+              Reply language
+            </label>
+            <select
+              id="chat-language"
+              value={language}
+              onChange={(event) => setLanguage(event.target.value as LanguageChoice)}
+              className="h-8 max-w-[96px] rounded-lg border border-line bg-surface px-2 text-[16px] text-muted outline-none focus-ring md:text-[11.5px]"
+            >
+              {(Object.keys(LANGUAGE_LABELS) as LanguageChoice[]).map((code) => (
+                <option key={code} value={code}>
+                  {LANGUAGE_LABELS[code]}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={startNewChat}
+              disabled={busy}
+              aria-label="Start a new chat"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[11.5px] font-medium text-ink transition-colors hover:bg-[#F3F1EB] disabled:opacity-50 md:hidden"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+              </svg>
+              New
+            </button>
+          </div>
+        </header>
+
+        <main
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          role="log"
+          aria-busy={busy}
+          aria-label="Conversation"
+        >
+          {messages.length === 0 ? (
+            <Welcome
+              onPrompt={(prompt) => {
+                if (prompt.action === "reports") router.push("/app/reports");
+                else void send(prompt.value);
+              }}
+            />
+          ) : (
+            <div className="mx-auto w-full max-w-[780px] space-y-7 px-4 py-6 md:px-6">
+              {messages.map((message) =>
+                message.role === "user" ? (
+                  <UserMessage key={message.key} message={message} />
+                ) : (
+                  <AssistantMessage
+                    key={message.key}
+                    message={message}
+                    isLast={message.key === lastAssistantKey}
+                    busy={busy}
+                    speaking={speakingKey === message.key}
+                    copied={copiedKey === message.key}
+                    onCopy={() => copyMessage(message)}
+                    onSpeak={() => speak(message)}
+                    onRegenerate={() => regenerate(message.key)}
+                    onRetry={() => retry(message.key)}
+                  />
+                )
+              )}
+              <div className="h-2" />
+            </div>
+          )}
+        </main>
+
+        {voiceNote && (
+          <p className="border-t border-line/50 bg-canvas px-4 pt-2 text-center text-[11px] leading-relaxed text-muted">
+            {voiceNote}
+          </p>
+        )}
+
+        <Composer
+          value={input}
+          onChange={setInput}
+          onSend={() => void send()}
+          busy={busy}
+          recording={recording}
+          onToggleVoice={() => void toggleVoice()}
+          voiceConfigured={voiceConfigured}
+          onOpenReports={() => router.push("/app/reports")}
+          placeholder={messages.length === 0 ? "Ask anything about care, costs or reports…" : "Message PulseLine…"}
+        />
       </div>
     </div>
+  );
+}
+
+function PulseIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 12h4l2-5 3 10 2-5h7" />
+    </svg>
+  );
+}
+
+function SidebarContent({
+  history,
+  loading,
+  error,
+  activeId,
+  deletingId,
+  busy,
+  onNewChat,
+  onOpen,
+  onAskDelete,
+  onDelete,
+  onRetry,
+  userName,
+  userEmail,
+}: {
+  history: ConversationSummary[];
+  loading: boolean;
+  error: string | null;
+  activeId: string | null;
+  deletingId: string | null;
+  busy: boolean;
+  onNewChat: () => void;
+  onOpen: (id: string) => void;
+  onAskDelete: (id: string | null) => void;
+  onDelete: (id: string) => void;
+  onRetry: () => void;
+  userName?: string;
+  userEmail?: string;
+}) {
+  return (
+    <>
+      <div className="flex h-14 items-center px-4">
+        <Link href="/app" className="inline-flex items-center gap-2 rounded-md focus-ring">
+          <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-accent text-white">
+            <PulseIcon className="h-3.5 w-3.5" />
+          </span>
+          <span className="font-display text-[17px] tracking-[-0.01em]">PulseLine</span>
+        </Link>
+      </div>
+
+      <div className="px-3">
+        <button
+          type="button"
+          onClick={onNewChat}
+          disabled={busy}
+          className="inline-flex w-full items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-[13px] font-medium text-ink shadow-[0_1px_2px_rgba(16,24,26,0.04)] transition-colors hover:bg-white disabled:opacity-50 focus-ring"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4 text-muted" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+          </svg>
+          New chat
+        </button>
+      </div>
+
+      <div className="mt-5 flex-1 overflow-y-auto px-2 pb-4">
+        <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Chats</p>
+
+        {error && (
+          <div className="mx-1 mb-2 rounded-lg border border-alert/20 bg-alert-soft/70 px-2 py-1.5">
+            <p className="text-[10.5px] leading-snug text-[#5c2a1c]">{error}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-1 text-[10.5px] font-medium text-alert underline underline-offset-2"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="space-y-1.5 px-1 pt-1">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="h-11 animate-pulse rounded-lg bg-line/40" />
+            ))}
+          </div>
+        ) : history.length === 0 ? (
+          <p className="px-2 py-2 text-[11.5px] leading-relaxed text-muted">
+            No conversations yet. Ask something to start one.
+          </p>
+        ) : (
+          <ul className="space-y-0.5">
+            {history.map((conversation) => {
+              const active = conversation.id === activeId;
+              return (
+                <li key={conversation.id} className="group relative">
+                  {deletingId === conversation.id ? (
+                    <div className="rounded-lg border border-alert/25 bg-alert-soft/60 px-2.5 py-2">
+                      <p className="text-[11.5px] leading-snug text-[#5c2a1c]">Delete this chat?</p>
+                      <div className="mt-1.5 flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onDelete(conversation.id)}
+                          className="rounded-md bg-alert px-2 py-1 text-[10.5px] font-medium text-white"
+                        >
+                          Delete
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onAskDelete(null)}
+                          className="rounded-md border border-line bg-surface px-2 py-1 text-[10.5px] text-muted"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onOpen(conversation.id)}
+                        disabled={busy}
+                        aria-current={active ? "true" : undefined}
+                        className={cx(
+                          "w-full rounded-lg px-2.5 py-2 pr-8 text-left transition-colors focus-ring",
+                          active ? "bg-surface shadow-[0_1px_2px_rgba(16,24,26,0.04)]" : "hover:bg-surface/70"
+                        )}
+                      >
+                        <p className="truncate text-[12.5px] font-medium leading-snug text-ink">
+                          {conversation.title || "Untitled chat"}
+                        </p>
+                        <p className="mt-0.5 truncate text-[10.5px] text-muted">
+                          {relativeTime(conversation.updated_at)}
+                          {conversation.message_count ? ` · ${conversation.message_count} messages` : ""}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onAskDelete(conversation.id)}
+                        aria-label={`Delete conversation ${conversation.title}`}
+                        className="absolute right-1.5 top-2 inline-flex h-6 w-6 items-center justify-center rounded-md text-muted opacity-100 transition-opacity hover:bg-canvas hover:text-alert focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
+                          <path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6" strokeLinecap="round" />
+                        </svg>
+                      </button>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <div className="border-t border-line/80 p-3">
+        <Link
+          href="/app"
+          className="mb-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] text-muted transition-colors hover:bg-surface hover:text-ink"
+        >
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path d="M4 12h16M4 12l6-6M4 12l6 6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Back to app
+        </Link>
+        <div className="px-2.5">
+          <p className="truncate text-[11.5px] font-medium text-ink">{userName || "Signed in"}</p>
+          <p className="truncate text-[10.5px] text-muted">{userEmail}</p>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Welcome({ onPrompt }: { onPrompt: (prompt: (typeof PROMPTS)[number]) => void }) {
+  return (
+    <div className="mx-auto flex min-h-full w-full max-w-[720px] flex-col items-center justify-center px-5 py-10">
+      <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-accent text-white shadow-[0_6px_20px_rgba(11,79,74,0.18)]">
+        <PulseIcon className="h-5 w-5" />
+      </div>
+      <h1 className="mt-5 text-center font-display text-[26px] tracking-[-0.02em] text-ink sm:text-[30px]">
+        How can I help you today?
+      </h1>
+      <p className="mt-2 max-w-[430px] text-center text-[13.5px] leading-relaxed text-muted">
+        Ask about healthcare services, hospitals, medical reports, and general health information.
+      </p>
+
+      <div className="mt-8 grid w-full gap-2.5 sm:grid-cols-2">
+        {PROMPTS.map((prompt) => (
+          <button
+            key={prompt.title}
+            type="button"
+            onClick={() => onPrompt(prompt)}
+            className="group flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-left shadow-[0_1px_2px_rgba(16,24,26,0.03)] transition-all hover:-translate-y-0.5 hover:border-ink/15 hover:shadow-[0_4px_14px_rgba(16,24,26,0.06)] focus-ring"
+          >
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-canvas text-accent transition-colors group-hover:bg-accent-soft">
+              {prompt.icon}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[12.5px] font-medium leading-snug text-ink">{prompt.title}</span>
+              <span className="mt-0.5 block text-[11px] leading-relaxed text-muted">{prompt.hint}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <p className="mt-8 text-center text-[10.5px] text-muted">
+        हिंदी, English और Hinglish में पूछ सकते हैं · Prices always carry a source
+      </p>
+    </div>
+  );
+}
+
+const UserMessage = memo(function UserMessage({ message }: { message: UiMessage }) {
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="max-w-[86%] rounded-[18px] rounded-br-md bg-[#EDEBE4] px-4 py-2.5">
+        <p className="whitespace-pre-wrap break-words text-[14.5px] leading-[1.6] text-ink">{message.content}</p>
+      </div>
+      {message.created_at && (
+        <span className="pr-1 text-[10px] text-muted/80">{timeLabel(message.created_at)}</span>
+      )}
+    </div>
+  );
+});
+
+const AssistantMessage = memo(function AssistantMessage({
+  message,
+  isLast,
+  busy,
+  speaking,
+  copied,
+  onCopy,
+  onSpeak,
+  onRegenerate,
+  onRetry,
+}: {
+  message: UiMessage;
+  isLast: boolean;
+  busy: boolean;
+  speaking: boolean;
+  copied: boolean;
+  onCopy: () => void;
+  onSpeak: () => void;
+  onRegenerate: () => void;
+  onRetry: () => void;
+}) {
+  const emergency = message.safety_flags?.includes("emergency_escalation");
+  const refused = message.safety_flags?.includes("refused_diagnosis_or_prescription");
+  const showTyping = message.streaming && !message.content;
+
+  return (
+    <div className="group flex gap-3">
+      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-accent">
+        <PulseIcon className="h-3.5 w-3.5" />
+      </div>
+
+      <div className="min-w-0 flex-1">
+        {emergency && (
+          <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-alert/25 bg-alert-soft px-2.5 py-0.5 text-[10.5px] font-medium text-alert">
+            <span className="h-1.5 w-1.5 rounded-full bg-alert" />
+            Emergency guidance
+          </span>
+        )}
+        {refused && !emergency && (
+          <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold-soft px-2.5 py-0.5 text-[10.5px] font-medium text-[#6b5312]">
+            No diagnosis or prescription
+          </span>
+        )}
+
+        {showTyping ? (
+          <div className="flex h-7 items-center gap-1.5" aria-label="PulseLine is typing">
+            {[0, 1, 2].map((dot) => (
+              <span
+                key={dot}
+                className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-muted"
+                style={{ animationDelay: `${dot * 160}ms` }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className={cx(message.streaming && "cursor-default")}>
+            <ChatMarkdown content={message.content} />
+            {message.streaming && (
+              <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse-soft rounded bg-accent" />
+            )}
+          </div>
+        )}
+
+        {message.error && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-alert/20 bg-alert-soft/60 px-3 py-2 text-[12px] text-[#5c2a1c]">
+            <span>{message.error}</span>
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={busy}
+              className="inline-flex items-center gap-1 rounded-md border border-alert/25 bg-surface px-2 py-0.5 text-[11px] font-medium text-alert disabled:opacity-50"
+            >
+              <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M4 4v6h6M20 20v-6h-6" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M20 9a8 8 0 0 0-14-4M4 15a8 8 0 0 0 14 4" strokeLinecap="round" />
+              </svg>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {message.sources && message.sources.length > 0 && (
+          <details className="mt-3 rounded-lg border border-line/80 bg-[#FBFAF6] px-3 py-2 text-[11.5px] open:bg-[#F8F7F2]">
+            <summary className="cursor-pointer list-none select-none text-muted marker:hidden">
+              <span className="inline-flex items-center gap-1.5 hover:text-ink">
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
+                  <path d="M4 5h7v14H4zM13 5h7v14h-7z" />
+                </svg>
+                {message.sources.length} source{message.sources.length > 1 ? "s" : ""}
+                <span className="text-muted/70">· {message.sources[0]?.retriever ? message.sources[0].retriever.replaceAll("_", " ") : "verified records"}</span>
+              </span>
+            </summary>
+            <ul className="mt-2 space-y-1.5 border-t border-line/70 pt-2">
+              {message.sources.map((source, index) => (
+                <li key={`${source.title}-${index}`} className="flex flex-wrap items-baseline gap-x-1.5">
+                  {source.source_url ? (
+                    <a
+                      href={source.source_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-accent underline decoration-accent/30 underline-offset-2 hover:decoration-accent"
+                    >
+                      {source.title}
+                    </a>
+                  ) : (
+                    <span className="font-medium text-ink">{source.title}</span>
+                  )}
+                  <span className="text-[10.5px] text-muted">
+                    {source.retriever ? source.retriever.replaceAll("_", " ") : ""}
+                    {typeof source.score === "number" ? ` · ${Math.round(source.score * 100)}% match` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
+        {!message.streaming && message.content && (
+          <div className="mt-2 flex flex-wrap items-center gap-0.5 text-[11px] text-muted">
+            <ActionButton label={copied ? "Copied" : "Copy"} onClick={onCopy} active={copied}>
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
+                <rect x="9" y="9" width="11" height="11" rx="2" />
+                <path d="M5 15V5a2 2 0 0 1 2-2h8" strokeLinecap="round" />
+              </svg>
+            </ActionButton>
+
+            <ActionButton label={speaking ? "Stop" : "Listen"} onClick={onSpeak} active={speaking}>
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
+                <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+                <path d="M16 8.5a5 5 0 0 1 0 7" strokeLinecap="round" />
+              </svg>
+            </ActionButton>
+
+            {isLast && (
+              <ActionButton label="Regenerate" onClick={onRegenerate} disabled={busy}>
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
+                  <path d="M4 4v6h6M20 20v-6h-6" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M20 9a8 8 0 0 0-14-4M4 15a8 8 0 0 0 14 4" strokeLinecap="round" />
+                </svg>
+              </ActionButton>
+            )}
+
+            {message.created_at && (
+              <span className="ml-auto pl-2 text-[10px] text-muted/80">{timeLabel(message.created_at)}</span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
+function ActionButton({
+  label,
+  onClick,
+  active,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className={cx(
+        "inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors focus-ring disabled:opacity-40",
+        active ? "text-accent" : "hover:bg-surface hover:text-ink"
+      )}
+    >
+      {children}
+      <span className="hidden sm:inline">{label}</span>
+    </button>
   );
 }

@@ -44,7 +44,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export default function Shell({ children }: { children: React.ReactNode }) {
+export default function Shell({ children, bare = false }: { children: React.ReactNode; bare?: boolean }) {
   const { user, loading, logout } = useAuth();
   const { lang, setLang, t } = useLang();
   const pathname = usePathname();
@@ -80,6 +80,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     );
   }
   if (!user) return null;
+
+  if (bare) {
+    // Full-height surfaces (the chat) manage their own chrome and scrolling.
+    return <div className="h-[100dvh] overflow-hidden bg-canvas">{children}</div>;
+  }
 
   return (
     <div className="min-h-screen bg-canvas">
