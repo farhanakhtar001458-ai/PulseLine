@@ -723,7 +723,7 @@ def parse_pmjay_csv(path: Path, source: Source) -> tuple[list[dict], dict]:
                 policy="none_pmjay_national_package",
                 source_amounts={"pmjay_national_package_amount": amount},
                 inclusions=inclusions,
-                city_tier="national",
+                city_tier="N",  # Schema enum: N = national PM-JAY package; no city multiplier applies.
                 accreditation="not_applicable",
                 ward="not_applicable",
                 notes="PM-JAY HBP 2022 package amount retained exactly as published in the source extraction; no CGHS tier, accreditation, or ward multiplier is applied. Source mirror extraction; verify against the current official NHA HBP schedule before clinical or billing use.",
