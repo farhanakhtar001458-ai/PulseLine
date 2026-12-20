@@ -3,7 +3,7 @@
 Base URL: `http://localhost:8000/api/v1` (dev) · the web app proxies `/api/v1/*` so the browser
 only talks to its own origin.
 
-Full generated route table: [`API_ROUTES.md`](./API_ROUTES.md) (88 JSON routes, 16 groups).
+Full generated route table: [`API_ROUTES.md`](./API_ROUTES.md) (90 JSON routes, 16 groups).
 Interactive docs: `/docs` (Swagger) and `/redoc`.
 
 ## Conventions

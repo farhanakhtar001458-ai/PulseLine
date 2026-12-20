@@ -6,7 +6,7 @@ attributed prices, Hindi/English/Hinglish guidance, and an explicit "I don't hav
 when the data isn't there.
 
 > **Status honesty.** This repository runs end-to-end today, including on real PostgreSQL 16 +
-> pgvector and with local PaddleOCR models — no external AI keys required. **92 backend tests
+> pgvector and with local PaddleOCR models — no external AI keys required. **165 backend tests
 > pass**, the web app builds, and the stack was exercised through the browser's own API path.
 > Gemini, Sarvam, Google Maps, S3, FCM and Android builds are implemented and configuration-ready
 > but not exercised without keys. PostGIS is provided as SQL but unavailable in the local
@@ -27,6 +27,8 @@ Most "healthcare price" products invent a number. PulseLine refuses to:
 - The ML model reports `insufficient_data` at 74 samples and is never allowed to override the
   statistical pricing engine.
 - Emergency messages skip the model entirely and return 108/112.
+- The national hospital directory is searchable across **703 cities/districts** by name, city,
+  state or pincode; a directory listing is never presented as a priced or verified provider.
 - The assistant labels itself `grounded_kb_fallback` when Gemini is absent instead of pretending.
 
 ## Tech stack (as executed)
@@ -35,7 +37,7 @@ Most "healthcare price" products invent a number. PulseLine refuses to:
 | --- | --- | --- |
 | Web | Next.js 14 + TypeScript + Tailwind | built, typechecked, running |
 | Mobile | React Native + Expo SDK 52 | typechecked (no APK here) |
-| Backend | Python 3.11 + FastAPI | 88 routes, 92 tests |
+| Backend | Python 3.11 + FastAPI | 165 tests + national hospital directory search |
 | Main AI | Gemini (direct REST + LangChain) | keyed path; honest fallback |
 | RAG | LangChain Core + pgvector retrieval | pgvector live |
 | Embeddings | Gemini `text-embedding-004` / offline 768d fallback | named in every response |
@@ -103,7 +105,7 @@ Remove them before any public deployment.
 
 ```
 backend/app
-  api/v1/          15 routers, 88 JSON routes
+  api/v1/          15 routers, 90 JSON routes
   core/            database, security (bcrypt+JWT), deps, rate limit, audit
   models/          ORM entities incl. provenance, consents, audit logs
   services/        pricing (honesty core), embeddings, vector_store, rag,
@@ -112,7 +114,7 @@ backend/app
   ml/              features, training, prediction, artifacts/
   data/seed/       providers, services, pricing, sources, knowledge (JSON)
   scripts/         seed.py, build_research_dataset.py
-  tests/           8 modules, 92 tests
+  tests/           14 modules, 167 tests
 web/               Next.js 14 + TS + Tailwind (patient + admin)
 mobile/            Expo SDK 52 + RN (Android-first)
 infra/             render.yaml, Vercel headers, Dockerfile, compose, Postgres init, EAS
@@ -130,7 +132,7 @@ Details and gaps: [`docs/DATA_RESEARCH.md`](docs/DATA_RESEARCH.md).
 ## Testing
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest -q     # 161 passed, 2 skipped (OCR libGL here)
+cd backend && ../.venv/bin/python -m pytest -q     # 165 passed, 2 skipped (OCR libGL here)
 cd web && npm run build && npx tsc --noEmit        # clean
 cd mobile && npx tsc --noEmit                      # clean
 ```
@@ -164,6 +166,7 @@ Executed evidence and the list of what was **not** tested: [`docs/TEST_RESULTS.m
 | 21 | Limitations + unverified-data report | [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) |
 | 22 | Live patient-simulation audit report | [`docs/AUDIT_PATIENT_SIM.md`](docs/AUDIT_PATIENT_SIM.md) |
 | 23 | Hospital + CGHS/PM-JAY data ingestion | `scripts/ingest_healthcare_data.py`, [`docs/DATA_INGESTION.md`](docs/DATA_INGESTION.md) |
+| 24 | All-India hospital directory search | `api/v1/hospitals.py`, `web/app/app/directory` |
 
 ## Security and privacy
 

@@ -1,6 +1,6 @@
 # API routes
 
-Total JSON API routes: **88**. Base path `/api/v1`. All responses use the error envelope `{"error": {"code", "message", "details"}}`.
+Total JSON API routes: **90**. Base path `/api/v1`. All responses use the error envelope `{"error": {"code", "message", "details"}}`.
 
 ## health
 
@@ -62,6 +62,8 @@ Total JSON API routes: **88**. Base path `/api/v1`. All responses use the error 
 | GET | `/api/v1/hospitals` | `list_providers` |
 | GET | `/api/v1/hospitals/localities` | `localities` |
 | GET | `/api/v1/hospitals/nearby` | `nearby` |
+| GET | `/api/v1/hospitals/search` | `search_directory` |
+| GET | `/api/v1/hospitals/search/cities` | `search_cities` |
 | GET | `/api/v1/hospitals/{provider_id}` | `provider_detail` |
 | GET | `/api/v1/hospitals/{provider_id}/doctors` | `provider_doctors` |
 | GET | `/api/v1/hospitals/{provider_id}/recommendation` | `provider_recommendation` |
