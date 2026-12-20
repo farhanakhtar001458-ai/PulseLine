@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import select
+from sqlalchemy import select, text as sql_text
 from sqlalchemy.orm import Session
 
 from app.config import DATA_DIR, get_settings
@@ -69,6 +69,121 @@ def providers_for_service(service_key: str = Query(...), db: Session = Depends(g
         "service": pricing_service.service_to_dict(service),
         "providers": [p.as_dict() for p in prices],
         "note": "One current price per provider. Third-party listings are labelled.",
+    }
+
+
+@router.get("/reference-rates")
+def reference_rates(
+    q: str | None = Query(default=None, max_length=120),
+    category: str | None = Query(default=None, max_length=60),
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100000),
+    db: Session = Depends(get_db),
+):
+    """Paginated read-only view of the imported CGHS/PM-JAY reference-rate catalogue."""
+    conditions = []
+    filter_params: dict = {}
+    if q and q.strip():
+        conditions.append(
+            "(procedure_name ILIKE :pattern OR code ILIKE :pattern OR specialty ILIKE :pattern "
+            "OR source_name ILIKE :pattern)"
+        )
+        filter_params["pattern"] = f"%{q.strip()}%"
+    if category and category.strip():
+        conditions.append("LOWER(category) = LOWER(:category)")
+        filter_params["category"] = category.strip()
+    where_sql = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    total = db.execute(
+        sql_text("SELECT COUNT(*) FROM medical_rates" + where_sql), filter_params
+    ).scalar_one()
+    rows = db.execute(
+        sql_text(
+            "SELECT id, source_name, source_url, code, procedure_name, category, specialty, "
+            "base_amount, amount, currency, unit, city_tier, accreditation, ward, "
+            "tier_multiplier, accreditation_multiplier, ward_multiplier, multiplier_policy, "
+            "source_amounts, inclusions, notes, is_indicative "
+            "FROM medical_rates" + where_sql +
+            " ORDER BY category, procedure_name, code LIMIT :limit OFFSET :offset"
+        ),
+        {**filter_params, "limit": limit, "offset": offset},
+    ).mappings().all()
+    categories = db.execute(
+        sql_text("SELECT category, COUNT(*) AS records FROM medical_rates "
+                 "GROUP BY category ORDER BY category")
+    ).mappings().all()
+    return {
+        "results": [dict(row) for row in rows],
+        "count": len(rows),
+        "total": int(total),
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + len(rows) < total,
+        "total_records": int(db.execute(sql_text("SELECT COUNT(*) FROM medical_rates")).scalar_one()),
+        "categories": [{"category": row["category"], "records": int(row["records"])} for row in categories],
+        "note": (
+            "CGHS/PM-JAY amounts are government reference/package rates, not a confirmed quote from "
+            "a particular hospital. Check source, category, unit, ward and inclusions before comparing."
+        ),
+    }
+
+
+@router.get("/provider-records")
+def all_provider_records(
+    q: str | None = Query(default=None, max_length=120),
+    category: str | None = Query(default=None, max_length=60),
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100000),
+    db: Session = Depends(get_db),
+):
+    """Paginated read-only view of every provider-attributed price record."""
+    conditions = []
+    filter_params: dict = {}
+    if q and q.strip():
+        conditions.append(
+            "(p.name ILIKE :pattern OR s.name ILIKE :pattern OR pr.service_name_raw ILIKE :pattern "
+            "OR pr.source_name ILIKE :pattern)"
+        )
+        filter_params["pattern"] = f"%{q.strip()}%"
+    if category and category.strip():
+        conditions.append("LOWER(pr.service_category) = LOWER(:category)")
+        filter_params["category"] = category.strip()
+    where_sql = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    from_sql = (
+        " FROM pricing_records pr JOIN providers p ON p.id = pr.provider_id "
+        "JOIN services s ON s.id = pr.service_id"
+    )
+    total = db.execute(
+        sql_text("SELECT COUNT(*)" + from_sql + where_sql), filter_params
+    ).scalar_one()
+    rows = db.execute(
+        sql_text(
+            "SELECT pr.id, pr.service_name_raw, pr.service_category, pr.standard_price, "
+            "pr.discounted_price, pr.currency, pr.price_nature, pr.source_type, "
+            "pr.verification_status, pr.confidence, pr.source_url, pr.collected_at, "
+            "pr.last_verified_at, pr.valid_until, pr.notes, p.name AS provider_name, "
+            "p.city, p.locality, p.address, p.phone, s.name AS canonical_service_name, s.key AS service_key"
+            + from_sql + where_sql +
+            " ORDER BY pr.service_category, s.name, p.name LIMIT :limit OFFSET :offset"
+        ),
+        {**filter_params, "limit": limit, "offset": offset},
+    ).mappings().all()
+    categories = db.execute(
+        sql_text("SELECT service_category AS category, COUNT(*) AS records FROM pricing_records "
+                 "GROUP BY service_category ORDER BY service_category")
+    ).mappings().all()
+    return {
+        "results": [dict(row) for row in rows],
+        "count": len(rows),
+        "total": int(total),
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + len(rows) < total,
+        "total_records": int(db.execute(sql_text("SELECT COUNT(*) FROM pricing_records")).scalar_one()),
+        "categories": [{"category": row["category"], "records": int(row["records"])} for row in categories],
+        "note": (
+            "These are provider-attributed published/listed prices. Verification status and source type "
+            "are shown per row; third-party directory entries are not provider-confirmed quotations."
+        ),
     }
 
 

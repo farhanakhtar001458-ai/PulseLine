@@ -132,8 +132,18 @@ export default function EstimatorPage() {
       <SectionHeading
         eyebrow="Cost estimator"
         title="What will this cost in Bhopal?"
-        description="Built only from published provider prices. Choose the exact test and protocol — PulseLine never merges plain, contrast or screening scans into one number."
+        description="This estimate uses attributable provider prices only. Government reference rates and every imported price record are available separately below. PulseLine never merges plain, contrast or screening scans into one number."
       />
+
+      <Card className="p-4">
+        <p className="text-[12px] font-medium text-ink">Explore the complete imported data</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <LinkButton href="/app/rates" variant="secondary" className="h-9 text-[12px]">Browse government reference rates</LinkButton>
+          <LinkButton href="/app/provider-prices" variant="secondary" className="h-9 text-[12px]">Browse provider price records</LinkButton>
+          <LinkButton href="/app/directory" variant="secondary" className="h-9 text-[12px]">Search national hospital directory</LinkButton>
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted">Reference rates are not hospital quotations. Provider records retain their own source and verification status.</p>
+      </Card>
 
       <Card className="p-5">
         <div className="flex flex-wrap gap-1.5">
