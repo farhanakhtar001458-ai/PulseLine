@@ -9,11 +9,12 @@ import {
   ErrorNote,
   Input,
   SectionHeading,
+  Select,
   Skeleton,
   cx,
 } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import type { DirectoryCities, DirectoryHospital, DirectorySearch } from "@/lib/types";
+import type { DirectoryCities, DirectoryHospital, DirectorySearch, DirectoryStates } from "@/lib/types";
 
 const PAGE_SIZE = 20;
 
@@ -87,11 +88,18 @@ export default function DirectoryPage() {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const [city, setCity] = useState("");
+  const [stateName, setStateName] = useState("");
   const [page, setPage] = useState(0);
   const [data, setData] = useState<DirectorySearch | null>(null);
   const [cityData, setCityData] = useState<DirectoryCities | null>(null);
+  const [stateData, setStateData] = useState<DirectoryStates | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("state");
+    if (requested) setStateName(requested);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -105,6 +113,9 @@ export default function DirectoryPage() {
     api<DirectoryCities>("/hospitals/search/cities?limit=12", { auth: false })
       .then(setCityData)
       .catch(() => setCityData(null));
+    api<DirectoryStates>("/hospitals/search/states", { auth: false })
+      .then(setStateData)
+      .catch(() => setStateData(null));
   }, []);
 
   useEffect(() => {
@@ -117,6 +128,7 @@ export default function DirectoryPage() {
     });
     if (term) params.set("q", term);
     if (city) params.set("city", city);
+    if (stateName) params.set("state", stateName);
     api<DirectorySearch>(`/hospitals/search?${params.toString()}`, { auth: false })
       .then((result) => {
         if (!cancelled) setData(result);
@@ -130,7 +142,7 @@ export default function DirectoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [term, city, page]);
+  }, [term, city, stateName, page]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -141,6 +153,16 @@ export default function DirectoryPage() {
   function chooseCity(next: string) {
     setCity(next === city ? "" : next);
     setPage(0);
+  }
+
+  function chooseState(next: string) {
+    setStateName(next);
+    setCity("");
+    setPage(0);
+    const url = new URL(window.location.href);
+    if (next) url.searchParams.set("state", next);
+    else url.searchParams.delete("state");
+    window.history.replaceState({}, "", url.toString());
   }
 
   const start = data && data.total > 0 ? data.offset + 1 : 0;
@@ -172,6 +194,25 @@ export default function DirectoryPage() {
           />
           <Button type="submit" className="h-11">Search</Button>
         </form>
+
+        <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
+          <label htmlFor="directory-state" className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+            State / UT
+          </label>
+          <Select
+            id="directory-state"
+            value={stateName}
+            onChange={(event) => chooseState(event.target.value)}
+            className="h-10 sm:min-w-[260px]"
+          >
+            <option value="">All India · every state</option>
+            {(stateData?.states || []).map((item) => (
+              <option key={item.state} value={item.state}>
+                {item.state} · {item.hospitals.toLocaleString("en-IN")} listings
+              </option>
+            ))}
+          </Select>
+        </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
@@ -223,7 +264,7 @@ export default function DirectoryPage() {
               ? "No directory listings matched."
               : `Showing ${start.toLocaleString("en-IN")}–${end.toLocaleString("en-IN")} of ${data.total.toLocaleString("en-IN")}`
             : "No results"}
-          {city ? ` in ${city}` : ""}
+          {city ? ` in ${city}` : stateName ? ` in ${stateName}` : ""}
           {term ? ` for “${term}”` : ""}
         </p>
         <div className="flex items-center gap-2">

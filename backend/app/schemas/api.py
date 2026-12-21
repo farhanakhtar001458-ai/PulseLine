@@ -108,6 +108,11 @@ class ServiceOut(ORMModel):
     department: str | None
 
 
+class StateCount(BaseModel):
+    state: str
+    hospitals: int
+
+
 class CatalogResponse(BaseModel):
     categories: list[str]
     services: list[ServiceOut]
@@ -115,6 +120,8 @@ class CatalogResponse(BaseModel):
     currency: str = "INR"
     dataset_version: str
     notes: list[str]
+    states: list[StateCount] = []
+    benchmark_states_note: str | None = None
 
 
 class ProviderPriceOut(BaseModel):

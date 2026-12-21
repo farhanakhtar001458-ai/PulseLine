@@ -14,8 +14,8 @@ from app.core.deps import client_ip, get_optional_user
 from app.core.errors import NotFound
 from app.models import Feedback, PricingRecord, Provider, Service, User
 from app.schemas.api import CatalogResponse, CostEstimateRequest, CostEstimateResponse, ServiceOut
-from app.services import pricing_service
-from app.services.pricing_service import estimate, price_history, sources_for
+from app.services import national_benchmark_service, pricing_service
+from app.services.pricing_service import estimate, price_history, service_to_dict, sources_for
 
 router = APIRouter(prefix="/costs", tags=["costs"])
 settings = get_settings()
@@ -25,7 +25,15 @@ CATALOG_NOTES = [
     "Protocols are kept separate: screening, plain, contrast and specialised scans are different services.",
     "Where a provider does not publish a price, the service is still listed but shows no price record.",
     "Third-party directory prices are labelled and never presented as provider quotations.",
+    "Outside Bhopal, the estimator shows CGHS/PM-JAY government benchmarks and directory "
+    "counts for the selected state; it never extrapolates Bhopal provider prices.",
 ]
+
+BENCHMARK_STATES_NOTE = (
+    "Provider-published prices are Bhopal-only. For any other state PulseLine shows the closest "
+    "CGHS/PM-JAY government reference rate plus the number of directory facilities, always "
+    "labelled and never merged into a provider-price range."
+)
 
 
 @router.get("/catalog", response_model=CatalogResponse)
@@ -41,6 +49,8 @@ def catalog(db: Session = Depends(get_db)):
         currency="INR",
         dataset_version="bhopal-2026-12-20",
         notes=CATALOG_NOTES,
+        states=national_benchmark_service.state_counts(db),
+        benchmark_states_note=BENCHMARK_STATES_NOTE,
     )
 
 
@@ -54,6 +64,37 @@ def cost_estimate(payload: CostEstimateRequest, db: Session = Depends(get_db)):
     )
     return CostEstimateResponse(**{k: v for k, v in result.items()
                                    if k in CostEstimateResponse.model_fields})
+
+
+@router.get("/benchmark")
+def national_benchmark(
+    service_key: str | None = Query(default=None, max_length=80),
+    state: str | None = Query(default=None, max_length=80),
+    scope: str = Query(default="national", pattern="^(national|state)$"),
+    limit: int = Query(default=3, ge=1, le=5),
+    db: Session = Depends(get_db),
+):
+    """Government benchmark + directory counts for a state or for all of India.
+
+    Outside Bhopal PulseLine has no attributable provider prices, so this endpoint answers
+    with the closest CGHS/PM-JAY schedule rate (labelled, with source) and the number of
+    directory facilities in the requested state. It never computes a market range.
+    """
+    service = None
+    if service_key:
+        service = db.scalar(select(Service).where(Service.key == service_key))
+        if not service:
+            raise NotFound("Unknown service")
+    state_clean = (state or "").strip() or None
+    if scope == "national":
+        state_clean = None
+    return national_benchmark_service.context(
+        db,
+        service=service_to_dict(service) if service else None,
+        state=state_clean,
+        scope=scope,
+        limit=limit,
+    )
 
 
 @router.get("/providers")

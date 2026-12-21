@@ -1,6 +1,6 @@
 # Known limitations and unverified-data report
 
-_Last updated 2026-12-20. This document is deliberately blunt: it lists what does not work,
+_Last updated 2026-12-21. This document is deliberately blunt: it lists what does not work,
 what is unverified, and what must not be claimed. The complete gap ledger — including missing
 product flows and operations — is [`GAPS.md`](./GAPS.md)._
 
@@ -20,6 +20,29 @@ product flows and operations — is [`GAPS.md`](./GAPS.md)._
 The seeded demo prices are **real published figures from the cited pages**, not synthetic
 numbers. The only synthetic content is the demo patient's plan/appointment history, which is
 labelled as demo data in the UI and README.
+
+### Coverage outside Bhopal (estimator location selector)
+
+The estimator lets a user pick **Bhopal**, **any state/UT** or **all India**. What changes:
+
+- **Bhopal** keeps the original contract: a min/expected/max range built only from attributable
+  provider price records (≥ 3 fresh providers, otherwise `insufficient_verified_data`).
+- **Any other state / all India** deliberately produces **no local range**, because zero
+  provider price lists exist outside Bhopal. It returns the closest **CGHS/PM-JAY government
+  schedule row** (`procedure_name`, `code`, `amount`, `unit`, `source_url`, labeled
+  `Government reference rate`) plus the number of directory facilities listed in that state
+  (and how many publish a matching speciality), with up to five sample rows.
+- The government amounts are a **national schedule** computed at the recorded tier-Y / NABH /
+  semi-private multipliers. They are not state-specific and they are not a hospital quote; the
+  UI says so next to every figure. Two schemes (CGHS vs PM-JAY) can differ by an order of
+  magnitude for the same procedure — both are shown, labeled with their own source.
+- Matching is deterministic keyword/anatomy matching, not a model. **71 of 81 catalogue
+  protocols** map to a schedule row. The remaining ten return `match_quality: "none"` with no
+  amount rather than borrowing another procedure's rate: `mri_brain_screening`,
+  `mri_brain_epilepsy`, `mri_brain_stroke`, `mri_whole_abdomen`, `mrcp`, `ct_whole_body`,
+  `usg_upper_abdomen`, `usg_lower_abdomen`, `usg_nt_scan`, `xray_digital`.
+- Directory counts are unverified listings (AIKosh/NIHFW as published), not operational or
+  priced facilities.
 
 ## 2. Model status
 
