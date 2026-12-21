@@ -383,3 +383,50 @@ Family sharing was only reachable from the profile page. It now has its own menu
 | Types / lint | `npm run typecheck`, `npm run lint` | clean · no warnings or errors |
 
 No backend change in this step, so the backend suite was not re-run.
+
+## Report upload is asynchronous — 2026-12-21 (`arena/fab54d58-pulseline`)
+
+Trigger: a production screenshot showed *"PulseLine's backend is starting up or temporarily
+unavailable"* on `/app/reports` right after an upload, with two identical `Screenshot_…jpg` rows
+and `engine —`. Cause and design: `docs/REPORT_OCR_PIPELINE.md`. OCR moved out of the upload
+request; the client polls `GET /reports/{id}`.
+
+Environment: Python 3.11 `.venv` rebuilt from `backend/requirements.txt` **including**
+`rapidocr-onnxruntime==1.2.3` + `opencv-python-headless==5.1.0.95`, so the two OCR tests that
+normally skip on a host without `libGL` actually ran this time. Node 22.22.3, SQLite.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Backend suite | `cd backend && ../.venv/bin/python -m pytest -q` | **341 passed, 0 skipped** (330 before + 9 new + 2 previously-skipped OCR tests) |
+| New async tests | `pytest app/tests/test_reports_async.py -q` | 9 passed — 201 returns `processing`; poll settles `processed`; `POST /reports/{id}/process` re-reads (202); owner-only 404; abandoned row → `needs_manual_text`; fresh row stays `processing`; downscale 5× smaller input, small images untouched, non-image bytes passed through |
+| Updated contract tests | `pytest app/tests/test_planner_reports.py app/tests/test_reports_async.py -q` | 23 passed, 0 skipped; the upload assertions now poll like the browser (`upload_and_read`) |
+| Upload latency (local API) | 2400×3200 PNG, `POST /reports/upload` | **16 ms** → 201 `processing` (was: the whole OCR run) then `processed` ~3 s later, engine `rapidocr_onnx_ppocr_v4`, 4 values (HbA1c 7.2 %, Hemoglobin 13.4 g/dL, Fasting Sugar 118 mg/dL, Platelets 210 /µL) |
+| Upload latency through the Next rewrite | 1080×2400 JPEG, `POST :3011/api/v1/reports/upload` | **19 ms** → 201, `processed` after 1 poll (1.0 s), values HbA1c 7.2 % · TSH 2.4 mIU/L, `GET /app/reports` 200 |
+| OCR downscale | same engine, full frame vs 1600 px | **5.10 s → 1.00 s**, same 2 boxes detected |
+| Types | `cd web && npm run typecheck` | clean |
+| Lint | `cd web && npm run lint` | No ESLint warnings or errors |
+| Build | `cd web && npm run build` | compiled; 22 routes; `/app/reports` 4.73 kB |
+
+**Not verified:** the polling UI in a real browser. This sandbox has no Chromium (Playwright CDN
+unreachable), so the loop is covered by typecheck/lint/build plus the live API contract driven
+through the Next proxy with `httpx` — not by pixels.
+
+## Sign In / Sign Up tabs were dead — 2026-12-21 (`arena/fab54d58-pulseline`)
+
+Reported from production: on `/login` the "Sign Up" tab did nothing, and on `/register` the "Sign
+In" tab did nothing.
+
+Cause: `web/components/GlassAuth.tsx` had `useEffect(() => { if (initialMode !== mode)
+setMode(initialMode) }, [initialMode, mode])`. A click set `mode=signup`, the effect ran on the
+next render, saw the prop ("login") differed from the mode and reset it. The prop-sync now only
+runs when the prop itself changes, and `switchMode` keeps `window.history.state` when it rewrites
+the URL (passing `{}` dropped Next's router entry).
+
+| Check | How | Result |
+| --- | --- | --- |
+| New behaviour | throwaway jsdom + React 18 `act` harness (esbuild bundle, rendered `GlassAuth` inside `AuthProvider`, `next/navigation` stubbed; **not committed**) | `/login` → click Sign Up → heading "Create your account", URL `/register`; `/register` → click Sign In → "Sign in to PulseLine", URL `/login`; four consecutive flips all switch |
+| Harness catches the bug | same harness against the pre-fix component (`git stash`) | fails with `after clicking "Sign Up" (from login): got "Sign in to PulseLine" want "Create your account"` — the reported symptom |
+| Types / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean · no warnings · compiled, 22 routes |
+
+**Not verified:** the tap in a real browser on a phone. No Chromium in this sandbox, so the DOM
+harness plus build is the evidence; the change is a single effect guard.

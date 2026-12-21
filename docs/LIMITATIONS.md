@@ -95,7 +95,10 @@ The estimator lets a user pick **Bhopal**, **any state/UT** or **all India**. Wh
 - **Render free-tier cold start**: the Vercel rewrite can return an HTML 502 while the backend
   wakes. The reports client retries idempotent GETs three times and shows a named "backend
   starting" message plus a Retry button. Uploads are **not** auto-retried (to avoid duplicate
-  reports); a 502 means the file was not confirmed, so the user should retry deliberately.
+  reports). Since the OCR moved out of the upload request (see `docs/REPORT_OCR_PIPELINE.md`),
+  the 201 no longer waits for the engine, so a slow or cold instance cannot turn a saved file
+  into an error; if a 502 still hits, the page refreshes the list before asking for the file
+  again, because the row may already be stored.
 
 ## 5. Clinical and legal boundaries
 

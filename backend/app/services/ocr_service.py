@@ -169,12 +169,37 @@ def _group_ocr_rows(result: list) -> list[str]:
     return lines
 
 
+# A phone photo of a lab report is often 1080x2400. The detector resizes into a fixed input
+# anyway, so the full frame only costs time and RAM — the two things a small instance lacks.
+MAX_OCR_SIDE = 1600
+
+
+def _downscale_for_ocr(data: bytes) -> bytes:
+    """Shrink oversized images before OCR; on any doubt the original bytes are used."""
+    if not _available("PIL"):
+        return data
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as image:
+            if max(image.size) <= MAX_OCR_SIDE:
+                return data
+            scale = MAX_OCR_SIDE / float(max(image.size))
+            size = (max(1, int(image.width * scale)), max(1, int(image.height * scale)))
+            resized = image.convert("RGB").resize(size, Image.LANCZOS)
+            buffer = io.BytesIO()
+            resized.save(buffer, format="PNG", optimize=True)
+            return buffer.getvalue()
+    except Exception:
+        return data
+
+
 def _rapidocr_text(data: bytes) -> tuple[str, float] | None:
     engine = _rapidocr()
     if engine is None:
         return None
     try:
-        result, _ = engine(data)
+        result, _ = engine(_downscale_for_ocr(data))
     except Exception:
         return None
     if not result:

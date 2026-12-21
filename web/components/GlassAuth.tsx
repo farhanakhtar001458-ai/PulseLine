@@ -76,9 +76,19 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
     }
   }, []);
 
+  /**
+   * Adopt the prop only when it actually *changes* (a real navigation from /login to /register).
+   *
+   * The previous version compared the prop to the current mode on every render and forced the
+   * page back: clicking the Sign Up tab set mode=signup, the effect immediately saw
+   * "login" !== "signup" and reset it, so the tabs were dead on both /login and /register.
+   */
+  const initialModeRef = useRef<Mode>(initialMode);
   useEffect(() => {
-    if (initialMode !== mode) setMode(initialMode);
-  }, [initialMode, mode]);
+    if (initialModeRef.current === initialMode) return;
+    initialModeRef.current = initialMode;
+    setMode(initialMode);
+  }, [initialMode]);
 
   /* Keep the URL honest when the user flips the tab. */
   const switchMode = useCallback(
@@ -90,9 +100,10 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
       setConfirm("");
       setShowPassword(false);
       const url = new URL(window.location.href);
-      if (next === "signup") url.pathname = "/register";
-      else url.pathname = "/login";
-      window.history.replaceState({}, "", url.toString());
+      url.pathname = next === "signup" ? "/register" : "/login";
+      // Keep Next's own history entry: replacing it with {} breaks the router's back/forward
+      // bookkeeping, and only the URL should change here — the form values must survive.
+      window.history.replaceState(window.history.state, "", url.toString());
     },
     []
   );

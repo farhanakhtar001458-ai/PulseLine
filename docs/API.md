@@ -264,6 +264,28 @@ message and the UI offers to remove the stale entry. Downloads read from the dat
 lazy migration for files still present under `backend/storage/`. No column on `medical_reports`
 was altered; `init_db` creates the new table.
 
+### Report reading is asynchronous
+
+OCR no longer runs inside the upload request. `POST /reports/upload` stores the bytes, sets
+`status=processing`, answers **201** and then reads the values in a background task. The body
+keeps its old keys (`report`, `report_id`, `status`, `ocr`, `values`, `summary`) so an older
+client still parses it, and adds `message`, `next_step` and `poll_after_seconds`.
+
+Read the result with `GET /reports/{id}`:
+
+| Status | Meaning | What the client does |
+| --- | --- | --- |
+| `processing` | the OCR task is running (`processing: true`, `poll_after_seconds: 3`) | poll every ~3 s |
+| `processed` | values and summary are in `extraction` | show the table |
+| `needs_manual_text` | no engine could read the file, or the instance restarted mid-read | offer manual entry and `POST /reports/{id}/process` |
+| `file_missing` | no stored bytes (legacy local-disk row) | ask for a re-upload |
+
+`POST /reports/{id}/process` (202) reads a stored report again and returns the same body as the
+upload. It is owner-only, and it is what the "Read the file again" button calls. A `processing`
+row older than `STALE_PROCESSING_SECONDS` (180 s) is reported as `needs_manual_text` — a restart
+must never leave a patient watching a spinner, and PulseLine never guesses a value it could not
+read.
+
 ### Voice
 
 - `POST /voice/transcribe` — multipart `file` (WAV, MP3, M4A/MP4, AAC, FLAC, OGG/Opus, AIFF, AMR,
