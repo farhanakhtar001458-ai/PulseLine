@@ -112,14 +112,9 @@ cd web && npm install && npm run dev        # http://localhost:3000
 cd mobile && npm install && npx expo start
 ```
 
-Demo accounts created by the seed:
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Patient | `patient@pulseline.in` | `Patient@12345` |
-| Admin | `admin@pulseline.in` | `Admin@12345` |
-
-Remove them before any public deployment.
+No demo accounts ship by default: the seed creates starter logins only when
+`SEED_DEMO_ACCOUNTS=true` (the test suite sets this locally). Sign up for a
+real account instead.
 
 ## The 90-second tour
 

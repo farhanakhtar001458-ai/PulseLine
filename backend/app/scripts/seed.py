@@ -1,7 +1,7 @@
 """Load the attributable Bhopal dataset into the database.
 
 Idempotent: running it twice will not duplicate providers, services, sources or prices.
-Demo accounts are created only when SEED_DEMO_ACCOUNTS is not "false".
+Starter/demo accounts are created only when SEED_DEMO_ACCOUNTS is "true" (tests set it; production default is off).
 """
 from __future__ import annotations
 
@@ -110,7 +110,7 @@ def seed_all(verbose: bool = True) -> dict:
 
         created["knowledge"] = seed_knowledge(db)
 
-        if os.environ.get("SEED_DEMO_ACCOUNTS", "true").lower() != "false":
+        if os.environ.get("SEED_DEMO_ACCOUNTS", "false").lower() == "true":
             demo = [
                 (os.environ.get("SEED_ADMIN_EMAIL", "admin@pulseline.in"),
                  os.environ.get("SEED_ADMIN_PASSWORD", "Admin@12345"), "PulseLine Administrator", "admin"),

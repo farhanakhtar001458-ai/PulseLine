@@ -104,17 +104,6 @@ export default function LoginScreen({ onAuthenticated }: { onAuthenticated: (use
           />
         </View>
 
-        {mode === "login" && (
-          <Text
-            style={[theme.type.small, { marginTop: 12 }]}
-            onPress={() => {
-              setEmail("patient@pulseline.in");
-              setPassword("Patient@12345");
-            }}
-          >
-            Use the demo patient account →
-          </Text>
-        )}
       </Card>
 
       <Text style={[theme.type.micro, { marginTop: 20, textAlign: "center" }]}>
