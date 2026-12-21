@@ -148,8 +148,9 @@ collapsed by default and shows each price with its verification status.
 
 ## 6. Mobile estimator (`/estimator`)
 
-A standalone, mobile-first single-page estimator at `/estimator` (the seven-step in-app flow at
-`/app/estimator` is untouched). 416px max width, flat liquid glass: one `backdrop-filter` layer on the
+A standalone, mobile-first single-page estimator at `/estimator`. The seven-step in-app flow still exists
+at `/app/estimator` and is now labelled "Detailed estimator" (विस्तृत अनुमान) in the app drawer, so nothing
+was removed; the quick estimator simply takes the primary slots. 416px max width, flat liquid glass: one `backdrop-filter` layer on the
 two top-level cards only, a single 1px white border plus inset rim light, 20/18/12px radii, teal reserved
 for the Calculate button. Controls are 48px with visible focus rings, and the page ships solid-surface
 fallbacks for `prefers-reduced-transparency` / `prefers-contrast` and stops the orbs and shimmer under
@@ -170,6 +171,12 @@ lowest published price plus 16 facility cards — zero console errors at 390px.
 
 ![Verification on 9f68f82 at 390px](ui-2.0/12-verify-9f68f82.jpg)
 
+Entry points: the app drawer "Cost estimator", the mobile bottom bar "Costs", both landing-page CTAs and the
+dashboard quick action now open `/estimator`. The estimator sits outside the app shell, so its header carries
+a single "← Dashboard" link back to `/app`. The old flow keeps its "Detailed estimator" and "Modelled
+estimates" drawer entries, and the specialities deep links (`?service=`, `?q=`) still use it because the quick
+page does not parse query pre-selection.
+
 ## 7. Deliberately unchanged
 
 - Login and registration keep the glass treatment the user approved; only the accent ramp moved from
@@ -187,5 +194,6 @@ lowest published price plus 16 facility cards — zero console errors at 390px.
 | `next build` | 19 routes compiled |
 | `pytest -q` (backend) | 233 passed, 2 skipped (3 new tests for sources, lowest price, unknown city) |
 | Route smoke test (`next start`) | `/`, `/login`, `/register`, `/app`, all 12 app routes, `/admin` → 200 |
+| Estimator entry points | drawer + bottom bar + landing CTAs + dashboard action → `/estimator`; "Detailed estimator" → `/app/estimator`; "← Dashboard" returns to `/app`; Hindi labels render |
 | API bindings | health, catalog, reference-rates, provider-records, hospitals/nearby, hospitals/search(+cities/states), emergency/guidance, costs/modelled → 200 |
 | Banned patterns | no `indigo|violet|fuchsia` classes in app/components; no full-page navy; no gradient text |

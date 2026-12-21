@@ -86,10 +86,44 @@
 
 /* ---------------------------------------------------------------- brand */
 .brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.brandId {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  min-height: 48px;
+}
+
+/* Single way back into the app: this page sits outside the app shell. */
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(13, 45, 51, 0.1);
+  background: rgba(255, 255, 255, 0.56);
+  color: #0d2d33;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 160ms ease;
+}
+
+.backLink:hover {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.backLink:focus-visible {
+  outline: 2px solid #064e56;
+  outline-offset: 2px;
 }
 
 .brandMark {
