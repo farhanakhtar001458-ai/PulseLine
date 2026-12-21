@@ -7,19 +7,11 @@ import { useAuth } from "@/lib/auth";
 import styles from "./GlassAuth.module.css";
 
 type Mode = "login" | "signup";
-type Accent = "ocean" | "aurora" | "emerald";
 type Theme = "light" | "dark";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const THEME_KEY = "pulseline_auth_theme";
-const ACCENT_KEY = "pulseline_auth_accent";
 const REMEMBER_KEY = "pulseline_auth_remember_email";
-
-const ACCENTS: { id: Accent; label: string; className: string }[] = [
-  { id: "ocean", label: "Ocean Blue theme", className: styles.swatchOcean },
-  { id: "aurora", label: "Mint teal theme", className: styles.swatchAurora },
-  { id: "emerald", label: "Emerald Glow theme", className: styles.swatchEmerald },
-];
 
 /** Password hygiene score: 0–4 with the same four rules the meter shows. */
 function passwordChecks(value: string) {
@@ -40,7 +32,6 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
 
   const [mode, setMode] = useState<Mode>(initialMode);
   const [theme, setTheme] = useState<Theme>("light");
-  const [accent, setAccent] = useState<Accent>("ocean");
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -62,7 +53,6 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const toastTimer = useRef<number | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -76,10 +66,6 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
     try {
       const savedTheme = localStorage.getItem(THEME_KEY);
       if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
-      const savedAccent = localStorage.getItem(ACCENT_KEY);
-      if (savedAccent === "ocean" || savedAccent === "aurora" || savedAccent === "emerald") {
-        setAccent(savedAccent);
-      }
       const savedEmail = localStorage.getItem(REMEMBER_KEY);
       if (savedEmail) {
         setEmail(savedEmail);
@@ -111,121 +97,16 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
     []
   );
 
-  /* Ambient particle canvas. */
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let width = 0;
-    let height = 0;
-    let frame = 0;
-    const particles: { x: number; y: number; r: number; vx: number; vy: number; a: number }[] = [];
-
-    const resize = () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-    resize();
-
-    const count = Math.min(28, Math.floor((window.innerWidth * window.innerHeight) / 42000) + 12);
-    for (let i = 0; i < count; i += 1) {
-      particles.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r: Math.random() * 2.2 + 0.8,
-        vx: (Math.random() - 0.5) * 0.32,
-        vy: (Math.random() - 0.5) * 0.32,
-        a: Math.random() * 0.35 + 0.12,
-      });
-    }
-
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    const paint = () => {
-      ctx.clearRect(0, 0, width, height);
-      const light = theme === "light";
-      for (const p of particles) {
-        p.x += p.vx;
-        p.y += p.vy;
-        if (p.x < -10) p.x = width + 10;
-        if (p.x > width + 10) p.x = -10;
-        if (p.y < -10) p.y = height + 10;
-        if (p.y > height + 10) p.y = -10;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = light
-          ? `rgba(148,163,184,${(p.a * 0.28).toFixed(3)})`
-          : `rgba(226,232,240,${p.a.toFixed(3)})`;
-        ctx.fill();
-      }
-      frame = window.requestAnimationFrame(paint);
-    };
-
-    if (!reduce) paint();
-    window.addEventListener("resize", resize);
-    return () => {
-      window.removeEventListener("resize", resize);
-      window.cancelAnimationFrame(frame);
-    };
-  }, [theme]);
-
-  /* Cursor spotlight + subtle 3D tilt. */
-  useEffect(() => {
-    const card = cardRef.current;
-    const wrapper = wrapperRef.current;
-    if (!card || !wrapper) return;
-
-    let raf = 0;
-    const onMove = (event: PointerEvent) => {
-      const rect = card.getBoundingClientRect();
-      card.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-      card.style.setProperty("--my", `${event.clientY - rect.top}px`);
-
-      if (event.pointerType !== "mouse" || window.innerWidth < 700) return;
-      const cx0 = window.innerWidth / 2;
-      const cy0 = window.innerHeight / 2;
-      const rx = ((event.clientY - cy0) / cy0) * -4.5;
-      const ry = ((event.clientX - cx0) / cx0) * 5.5;
-      if (raf) window.cancelAnimationFrame(raf);
-      raf = window.requestAnimationFrame(() => {
-        wrapper.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-      });
-    };
-
-    const onLeave = () => {
-      wrapper.style.transform = "rotateX(0deg) rotateY(0deg)";
-    };
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerleave", onLeave);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerleave", onLeave);
-      window.cancelAnimationFrame(raf);
-    };
-  }, []);
-
   const checks = passwordChecks(password);
   const strength = checks.score;
   const strengthLabel = strength <= 1 ? "Weak" : strength === 2 ? "Fair" : strength === 3 ? "Good" : "Strong";
-  const strengthColor = strength <= 1 ? "#f43f5e" : strength === 2 ? "#f59e0b" : strength === 3 ? "#38bdf8" : "#10b981";
+  const strengthColor = strength <= 1 ? "#b42332" : strength === 2 ? "#a9680a" : strength === 3 ? "#2563a6" : "#16845b";
 
   const toggleTheme = () => {
     const next: Theme = theme === "dark" ? "light" : "dark";
     setTheme(next);
     try {
       localStorage.setItem(THEME_KEY, next);
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const pickAccent = (next: Accent) => {
-    setAccent(next);
-    try {
-      localStorage.setItem(ACCENT_KEY, next);
     } catch {
       /* ignore */
     }
@@ -331,7 +212,7 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
     }
   };
 
-  const useDemo = async (kind: "patient" | "admin") => {
+  const signInWithDemoAccount = async (kind: "patient" | "admin") => {
     if (busy) return;
     const creds =
       kind === "admin"
@@ -356,14 +237,7 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
   const signedIn = session !== null;
 
   return (
-    <div ref={rootRef} className={styles.root} data-theme={theme} data-accent={accent}>
-      <div className={styles.ambient} aria-hidden="true">
-        <div className={cx(styles.orb, styles.orb1)} />
-        <div className={cx(styles.orb, styles.orb2)} />
-        <div className={cx(styles.orb, styles.orb3)} />
-        <div className={styles.grid} />
-      </div>
-      <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+    <div ref={rootRef} className={styles.root} data-theme={theme}>
 
       <header className={styles.topBar}>
         <div className={styles.brandMini}>
@@ -371,17 +245,6 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
           <span>PulseLine</span>
         </div>
         <div className={styles.controlsGroup}>
-          {ACCENTS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={cx(styles.swatchBtn, item.className, accent === item.id && styles.active)}
-              onClick={() => pickAccent(item.id)}
-              title={item.label}
-              aria-label={item.label}
-              aria-pressed={accent === item.id}
-            />
-          ))}
           <button
             type="button"
             className={styles.themeToggle}
@@ -417,7 +280,7 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
                     <path d="M3 12h3.5l2.5-6 3.5 12 2.5-6H21" />
                   </svg>
                 </div>
-                <h1 className={styles.cardTitle}>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
+                <h1 className={styles.cardTitle}>{mode === "login" ? "Sign in to PulseLine" : "Create your account"}</h1>
                 <p className={styles.cardSubtitle}>
                   {mode === "login"
                     ? "Sign in for your cost history, care plan and saved comparisons"
@@ -543,7 +406,8 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
                   <span className={cx(styles.fieldError, errors.password && styles.fieldErrorVisible)}>{errors.password}</span>
                 </div>
 
-                <div className={cx(styles.strengthBox, mode !== "signup" && styles.hidden)}>
+                {mode === "signup" && (
+                <div className={styles.strengthBox}>
                   <div className={styles.strengthHeader}>
                     <span>Password Strength</span>
                     <strong style={{ color: strengthColor }}>{strengthLabel}</strong>
@@ -561,6 +425,7 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
                     <span className={cx(styles.chip, checks.spec && styles.chipMet)}>Symbol</span>
                   </div>
                 </div>
+              )}
 
                 <div className={cx(styles.fieldGroup, mode !== "signup" && styles.hidden)}>
                   <div className={styles.inputWrap}>
@@ -672,7 +537,10 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
                   <button
                     type="button"
                     className={styles.socialBtn}
-                    onClick={() => showToast("Google sign-in is not configured on this deployment.")}
+                    disabled
+                    aria-disabled="true"
+                    title="Google sign-in is not configured on this deployment"
+
                   >
                     <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
                       <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3-3C17.2 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.5 2.7C6 7.2 8.7 5 12 5z" />
@@ -685,7 +553,10 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
                   <button
                     type="button"
                     className={styles.socialBtn}
-                    onClick={() => showToast("GitHub sign-in is not configured on this deployment.")}
+                    disabled
+                    aria-disabled="true"
+                    title="GitHub sign-in is not configured on this deployment"
+
                   >
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.9 1.56 2.35 1.11 2.92.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.13-4.56-5.04 0-1.11.39-2.02 1.03-2.73-.1-.26-.45-1.3.1-2.7 0 0 .84-.27 2.75 1.04A9.4 9.4 0 0 1 12 6.9c.85 0 1.71.12 2.51.35 1.91-1.31 2.75-1.04 2.75-1.04.55 1.4.2 2.44.1 2.7.64.71 1.03 1.62 1.03 2.73 0 3.92-2.34 4.78-4.57 5.03.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.6.69.49A10.24 10.24 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z" />
@@ -693,16 +564,19 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
                     <span>GitHub</span>
                   </button>
                 </div>
+                <p className={styles.socialNote}>
+                  Google and GitHub sign-in are not configured on this deployment. Use email and password.
+                </p>
               </div>
 
               {mode === "login" && (
                 <div className={styles.demoRow}>
                   <span>Demo accounts:</span>
-                  <button type="button" className={styles.linkBtn} onClick={() => void useDemo("patient")} disabled={busy}>
+                  <button type="button" className={styles.linkBtn} onClick={() => void signInWithDemoAccount("patient")} disabled={busy}>
                     Patient
                   </button>
                   <span aria-hidden="true">·</span>
-                  <button type="button" className={styles.linkBtn} onClick={() => void useDemo("admin")} disabled={busy}>
+                  <button type="button" className={styles.linkBtn} onClick={() => void signInWithDemoAccount("admin")} disabled={busy}>
                     Admin
                   </button>
                 </div>
@@ -750,7 +624,7 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
       </main>
 
       <p className={styles.footerHint}>
-        Move your cursor for the glossy reflection · Switch accent or theme above
+        Prices come from verified provider records · Nothing here is diagnosis or medical advice
       </p>
 
       <div className={cx(styles.toast, toast && styles.toastShow)} role="status" aria-live="polite">
