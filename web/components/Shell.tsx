@@ -32,6 +32,13 @@ const icons: Record<string, React.ReactNode> = {
   planner: <path d="M5 4h14v17H5V4Zm3 0V2m8 2V2M5 9h14M9 13h2m4 0h1M9 17h2m4 0h1" />,
   emergency: <path d="M12 3 2 21h20L12 3Zm0 6v6m0 3v.5" />,
   profile: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9a8 8 0 0 1 16 0" />,
+  family: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="3.4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.4A4 4 0 0 1 16 10.6" strokeLinecap="round" />
+    </>
+  ),
   admin: <path d="M4 6h16M4 12h16M4 18h10" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="2.6" strokeLinecap="round" />,
   search: (
@@ -87,7 +94,7 @@ export function Brand({ compact = false, tone = "ink" }: { compact?: boolean; to
 
 type NavKey =
   | "dashboard" | "estimator" | "finder" | "directory" | "medicalRates" | "publishedPrices"
-  | "compare" | "assistant" | "reports" | "planner" | "emergency" | "profile" | "admin"
+  | "compare" | "assistant" | "reports" | "planner" | "emergency" | "profile" | "family" | "admin"
   | "home" | "costIntelligence" | "myHealth" | "support" | "findCare" | "modelled" | "specialities"
   | "nearby" | "appointments" | "costs" | "assistantShort" | "findCareShort";
 
@@ -126,6 +133,7 @@ const NAV_GROUPS: { label: string; key: NavKey; items: NavItem[] }[] = [
       { href: "/app/assistant", key: "assistant", icon: "assistant" },
       { href: "/app/reports", key: "reports", icon: "reports" },
       { href: "/app/planner", key: "planner", icon: "planner" },
+      { href: "/app/family", key: "family", icon: "family" },
     ],
   },
   {

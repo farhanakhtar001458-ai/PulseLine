@@ -368,3 +368,18 @@ conventions. Details: `docs/FAMILY_SHARING.md`.
 **Not verified:** a rendered screenshot of the new sections. The signed-in family UI renders behind
 the auth gate on the client, and this sandbox has no browser (no Chromium, Playwright CDN
 unreachable), so it is covered by typecheck/lint/build plus the live API contract — not by pixels.
+
+## Family sharing in the navigation — 2026-12-21 (`arena/198af0de-pulseline`)
+
+Family sharing was only reachable from the profile page. It now has its own menu entry and route.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| New route | `npm run build` | `/app/family` (187 B, 22 routes) alongside `/app/family/[ownerId]` |
+| Navigation | source + build | `My health → Family sharing` in `NAV_GROUPS`, so the desktop sidebar **and** the mobile drawer both show it; bilingual label `Family sharing` / `परिवार शेयरिंग` present in the compiled layout chunk |
+| Active state | `isActive()` | `/app/family` stays highlighted while reading `/app/family/{ownerId}` |
+| Profile entry kept | `curl /app/profile` → 200 | the profile section still renders, now with `id="family"` so `/app/profile#family` scrolls to it |
+| Route smoke | `curl localhost:3000/...` | `/app/family` 200 (title `Family sharing — PulseLine`, description server-rendered), `/app/profile` 200, `/app/family/abc` 200, `/app` 200 |
+| Types / lint | `npm run typecheck`, `npm run lint` | clean · no warnings or errors |
+
+No backend change in this step, so the backend suite was not re-run.

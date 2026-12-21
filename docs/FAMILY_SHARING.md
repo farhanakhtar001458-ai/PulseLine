@@ -81,9 +81,15 @@ Errors use the app's existing envelope (`{"error": {"code", "message", "details"
 | File | Role |
 |---|---|
 | `web/lib/family.ts` | types + typed helpers over `api()`; `passwordProblem()` mirrors the backend password rule; `PERMISSION_LABELS` |
-| `web/components/FamilySection.tsx` | mounted in `web/app/app/profile/page.tsx`; invite form, one-time link banner (copy + WhatsApp), pending invites with `Expired` badge and revoke, members with three instant switches and remove, "shared with me" links, skeletons/empty/error states |
+| `web/app/app/family/page.tsx` | the menu destination: page header + the same `FamilySection`, so family sharing is reachable from the sidebar/drawer at **My health → Family sharing** (`/app/family`) and not only from the profile page |
+| `web/components/FamilySection.tsx` | mounted in `web/app/app/profile/page.tsx` (section anchor `#family`) and on `/app/family`; invite form, one-time link banner (copy + WhatsApp), pending invites with `Expired` badge and revoke, members with three instant switches and remove, "shared with me" links, skeletons/empty/error states |
 | `web/app/accept-invite/page.tsx` | `<Suspense>`-wrapped; token from the query string; new-account form (`minLength` 2 / 8 + letter+number); one-click accept when already signed in; stores tokens with `setTokens()` then `refresh()` — the same path the login page uses — and redirects to `/app` |
 | `web/app/app/family/[ownerId]/page.tsx` | read-only viewer (the page the PDF said was missing): three tabs, parallel fetch, per-tab 403 handling, "Shared with you — view only" |
+
+Navigation: the entry lives in the shell's "My health" group with a bilingual label
+(`Family sharing` / `परिवार शेयरिंग`), so it appears in the desktop sidebar and the mobile drawer.
+`/app/family` stays highlighted while a member is reading a shared record at
+`/app/family/{ownerId}`.
 
 Design follows the existing Flat Liquid Glass system: one frosted card per block
 (`rounded-[20px]`, single 1px edge, one inner rim highlight), teal `#087F8C` for primary actions,
