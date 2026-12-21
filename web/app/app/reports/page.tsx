@@ -355,11 +355,11 @@ export default function ReportsPage() {
             ) : reports.length === 0 ? null : (
               <ul className="mt-2 divide-y divide-line">
                 {reports.map((report) => (
-                  <li key={report.id}>
+                  <li key={report.id} className="flex items-center gap-1">
                     <button
                       onClick={() => openReport(report.id)}
                       className={cx(
-                        "flex w-full items-center justify-between gap-2 py-2.5 text-left",
+                        "flex min-w-0 flex-1 items-center justify-between gap-2 py-2.5 text-left",
                         detail?.report.id === report.id && "text-accent-deep"
                       )}
                     >
@@ -368,6 +368,17 @@ export default function ReportsPage() {
                         <p className="text-[11px] text-muted">{dateShort(report.created_at)} · {report.status.replaceAll("_", " ")}</p>
                       </div>
                       <span className="text-[11px] text-muted">open</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (window.confirm("Remove this report entry? The stored file is deleted with it.")) {
+                          void removeReport(report.id);
+                        }
+                      }}
+                      aria-label={`Remove ${report.filename}`}
+                      className="shrink-0 rounded px-2 py-1 text-[11px] text-muted transition-colors hover:text-alert"
+                    >
+                      remove
                     </button>
                   </li>
                 ))}
@@ -384,7 +395,10 @@ export default function ReportsPage() {
                   <div>
                     <h2 className="font-display text-[17px] font-semibold tracking-[-0.01em] text-ink">{detail.report.filename}</h2>
                     <p className="mt-0.5 text-[11.5px] text-muted">
-                      {detail.report.status.replaceAll("_", " ")} · engine {detail.extraction?.engine || "—"}
+                      {detail.report.status.replaceAll("_", " ")} ·{" "}
+                      {detail.extraction?.engine
+                        ? `engine ${detail.extraction.engine}`
+                        : "not read automatically"}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -437,6 +451,9 @@ export default function ReportsPage() {
                 {(detail.report.status === "needs_manual_text" || detail.report.status === "file_missing") && (
                   <div className="mt-4 rounded-lg border border-gold/30 bg-gold-soft/60 p-3">
                     <p className="text-[12px] font-medium text-[#8a4b05]">Type the printed values</p>
+                    {detail.report.status === "needs_manual_text" && detail.message && (
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#8a4b05]">{detail.message}</p>
+                    )}
                     <p className="mt-1 text-[11px] leading-relaxed text-[#8a4b05]">
                       One line per test, e.g. <span className="font-mono">Hemoglobin 13.4 g/dL 13.0 - 17.0</span>
                     </p>
