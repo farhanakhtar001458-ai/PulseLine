@@ -21,6 +21,7 @@ import {
   money,
 } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import styles from "./estimatorGlass.module.css";
 import type { Catalog, Estimate, ModelledEstimate, ProviderPrice } from "@/lib/types";
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -78,7 +79,7 @@ function ModelledCost({ data }: { data: ModelledEstimate }) {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-      <Card id="result" className="scroll-mt-24 p-4 sm:p-6">
+      <Card id="result" className={`${styles.glassCard} scroll-mt-24 p-4 sm:p-6`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
@@ -230,7 +231,7 @@ function ModelledCost({ data }: { data: ModelledEstimate }) {
       </Card>
 
       <div className="space-y-5">
-        <Card className="p-4 sm:p-5">
+        <Card className={`${styles.frostCard} p-4 sm:p-5`}>
           <h3 className="text-[13px] font-medium text-ink">Facilities in {place}</h3>
           <div className="mt-3 grid grid-cols-2 gap-2.5">
             <Stat label="Directory listings" value={data.facilities_total.toLocaleString("en-IN")} />
@@ -245,7 +246,7 @@ function ModelledCost({ data }: { data: ModelledEstimate }) {
           </p>
         </Card>
 
-        <Card className="p-4 sm:p-5">
+        <Card className={`${styles.frostCard} p-4 sm:p-5`}>
           <h3 className="text-[13px] font-medium text-ink">Want a real number?</h3>
           <ul className="mt-2 space-y-2 text-[12px] leading-relaxed text-muted">
             <li>Call the facility with the protocol name and ask for a written estimate.</li>
@@ -464,7 +465,9 @@ export default function EstimatorPage() {
     result?.status === "ok" ? result.providers : result?.available_provider_prices || result?.providers || [];
 
   return (
-    <div className="space-y-6">
+    <div className={styles.page}>
+      <div className={styles.aurora} aria-hidden="true" />
+      <div className={`${styles.content} space-y-6`}>
       <PageHeader
         breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Cost intelligence" }, { label: "Cost estimator" }]}
         eyebrow="Cost intelligence"
@@ -509,7 +512,7 @@ export default function EstimatorPage() {
         }
       />
 
-      <nav aria-label="How the estimate is built" className="mb-4 rounded-xl border border-line bg-surface px-3 py-2.5">
+      <nav aria-label="How the estimate is built" className={`${styles.stepRail} mb-4 px-3 py-2.5`}>
         <ol className="scroll-soft flex items-center gap-1 overflow-x-auto text-[11.5px]">
           {[
             { label: "Service", href: "#service" },
@@ -533,8 +536,8 @@ export default function EstimatorPage() {
         </ol>
       </nav>
 
-      <Card id="service" className="scroll-mt-24 p-4 sm:p-5">
-        <div className="flex flex-wrap gap-1.5">
+      <Card id="service" className={`${styles.glassCard} scroll-mt-24 p-4 sm:p-5`}>
+        <div className={`${styles.rail} flex flex-wrap gap-1.5`}>
           {(catalog?.categories || Object.keys(CATEGORY_LABELS)).map((cat) => (
             <button
               key={cat}
@@ -563,7 +566,7 @@ export default function EstimatorPage() {
         {bodyParts.length > 1 && (
           <div className="mt-4">
             <p className="mb-1.5 text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Body part</p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className={`${styles.rail} flex flex-wrap gap-1.5`}>
               {bodyParts.map((part) => (
                 <button
                   key={part}
@@ -716,7 +719,7 @@ export default function EstimatorPage() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className={`${styles.rail} mt-4 flex flex-wrap items-center gap-2`}>
           {protocols.slice(0, 6).map((service) => (
             <button
               key={service.key}
@@ -741,7 +744,7 @@ export default function EstimatorPage() {
       </Card>
 
       {!result && !modelled && !loading && (
-        <Card className="overflow-hidden">
+        <Card className={`${styles.glassCard} overflow-hidden`}>
           <div className="grid gap-5 p-6 sm:grid-cols-[1fr_auto] sm:items-center">
             <div>
               <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-accent">Ready when you are</p>
@@ -763,7 +766,7 @@ export default function EstimatorPage() {
       )}
 
       {loading && !result && !modelled && (
-        <Card className="p-6">
+        <Card className={`${styles.frostCard} p-6`}>
           <Skeleton className="h-10 w-64" />
           <Skeleton className="mt-4 h-4 w-full" />
           <Skeleton className="mt-2 h-4 w-2/3" />
@@ -771,7 +774,7 @@ export default function EstimatorPage() {
         </Card>
       )}
 
-      <Card id="modelled" className="scroll-mt-24 p-4 sm:p-5">
+      <Card id="modelled" className={`${styles.glassCard} scroll-mt-24 p-4 sm:p-5`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-2xl">
             <h2 className="font-display text-[15.5px] font-semibold text-ink">Modelled estimates, clearly separated</h2>
@@ -802,7 +805,7 @@ export default function EstimatorPage() {
 
       {result && result.status === "ok" && result.estimate && (
         <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-          <Card id="result" className="scroll-mt-24 p-4 sm:p-6">
+          <Card id="result" className={`${styles.glassCard} scroll-mt-24 p-4 sm:p-6`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
@@ -894,7 +897,7 @@ export default function EstimatorPage() {
           </Card>
 
           <div className="space-y-5">
-            <Card className="p-4 sm:p-5">
+            <Card className={`${styles.frostCard} p-4 sm:p-5`}>
               <h3 className="text-[13.5px] font-semibold text-ink">Where these numbers come from</h3>
               <div className="mt-3 space-y-2">
                 {[...new Map((result.providers || []).map((p) => [p.source_url, p])).values()].map((provider) => (
@@ -921,7 +924,7 @@ export default function EstimatorPage() {
               </p>
             </Card>
 
-            <Card className="p-4 sm:p-5">
+            <Card className={`${styles.frostCard} p-4 sm:p-5`}>
               <h3 className="text-[13.5px] font-semibold text-ink">Before you book</h3>
               <ul className="mt-2 space-y-2 text-[12px] leading-relaxed text-muted">
                 <li>Ask whether contrast, reporting and films are included.</li>
@@ -934,7 +937,7 @@ export default function EstimatorPage() {
       )}
 
       {result && result.status !== "ok" && (
-        <Card id="result" className="scroll-mt-24 p-4 sm:p-6">
+        <Card id="result" className={`${styles.glassCard} scroll-mt-24 p-4 sm:p-6`}>
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft text-gold">
               !
@@ -1000,7 +1003,7 @@ export default function EstimatorPage() {
       )}
 
       {result?.status === "ok" && shownProviders.length > 0 && (
-        <Card className="overflow-hidden">
+        <Card className={`${styles.glassCard} overflow-hidden`}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
             <h3 className="font-display text-lg tracking-[-0.01em]">Provider-by-provider</h3>
             <div className="flex items-center gap-2">
@@ -1066,7 +1069,7 @@ export default function EstimatorPage() {
         />
       )}
 
-      <Card className="p-4">
+      <Card className={`${styles.frostCard} p-4`}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-[12.5px] font-semibold text-ink">Need the complete imported dataset?</p>
@@ -1081,6 +1084,7 @@ export default function EstimatorPage() {
           </div>
         </div>
       </Card>
+      </div>
     </div>
   );
 }

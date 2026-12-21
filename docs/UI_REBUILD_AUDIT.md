@@ -149,7 +149,8 @@ collapsed by default and shows each price with its verification status.
 ## 6. Mobile estimator (`/estimator`)
 
 A standalone, mobile-first single-page estimator at `/estimator` (the seven-step in-app flow at
-`/app/estimator` is untouched). 416px max width, flat liquid glass: one `backdrop-filter` layer on the
+`/app/estimator` is untouched and remains the app's estimator — the quick page is an additional surface,
+not a replacement). 416px max width, flat liquid glass: one `backdrop-filter` layer on the
 two top-level cards only, a single 1px white border plus inset rim light, 20/18/12px radii, teal reserved
 for the Calculate button. Controls are 48px with visible focus rings, and the page ships solid-surface
 fallbacks for `prefers-reduced-transparency` / `prefers-contrast` and stops the orbs and shimmer under
@@ -162,6 +163,37 @@ benchmark either it shows the API's own message plus any individual real records
 range.
 
 ![Mobile estimator — idle and live result at 390px](ui-2.0/11-mobile-estimator.jpg)
+
+Re-verified on commit `9f68f82` (the commit production is built from) after a clean install: `/estimator`,
+`/app/estimator` and `/app/assistant` all return 200, the estimator still resolves `MRI Brain Plain`
+Bhopal to ₹4,098 / ₹6,000 / ₹6,000 from 4 real provider records, and the assistant still answers with the
+lowest published price plus 16 facility cards — zero console errors at 390px.
+
+![Verification on 9f68f82 at 390px](ui-2.0/12-verify-9f68f82.jpg)
+
+The quick page sits outside the app shell, so its header carries a single "← Dashboard" link back to `/app`.
+It is deliberately not wired into navigation: the app keeps sending people to `/app/estimator`, which owns the
+pricing engine, provider prices, facility directions and the full facility list.
+
+### The same material on the real estimator (`/app/estimator`)
+
+The in-app flow now wears the same flat liquid-glass skin without a single change to its engine, state or
+requests — screening scope (Bhopal / city / state), the CGHS/PM-JAY modelled band, provider price rows,
+comparability warnings, facility tables, `directions_url` links and cost breakdown all behave exactly as
+before. Concretely:
+
+- a soft mint→aqua stage (`linear-gradient(158deg, #F3FBFA → #C3E6E6)`) with two slow, blurred, transform-only
+  orbs sits behind the content and is clipped horizontally, so 360–390px never scrolls sideways;
+- the four top-level cards get the one permitted `backdrop-filter: blur(20px) saturate(1.45)`, a single 1px
+  white border, an inset rim light and 20px radius; secondary panels are flat frosted `rgba(255,255,255,0.8)`
+  at 18px — no glass-on-glass;
+- the seven-step rail becomes a flat frosted strip, and the category / body-part / protocol chip rows become
+  one swipeable rail at phone width and go back to wrapping at `sm`, which takes the 390px page from 4,893px
+  to 4,439px without hiding a single control;
+- solid `#FFFFFF` surfaces plus no orbs under `prefers-reduced-transparency: reduce` / `prefers-contrast: more`,
+  and the orbs stop under `prefers-reduced-motion: reduce`.
+
+![Flat liquid glass on the in-app estimator at 390px](ui-2.0/13-app-estimator-glass.jpg)
 
 ## 7. Deliberately unchanged
 
@@ -180,5 +212,7 @@ range.
 | `next build` | 19 routes compiled |
 | `pytest -q` (backend) | 233 passed, 2 skipped (3 new tests for sources, lowest price, unknown city) |
 | Route smoke test (`next start`) | `/`, `/login`, `/register`, `/app`, all 12 app routes, `/admin` → 200 |
+| App entry points | drawer, bottom bar, landing CTAs and dashboard action still open `/app/estimator` (unchanged); `/estimator` keeps its own "← Dashboard" link |
+| Estimator skin | Bhopal scope → ₹4,098 / ₹6,000 / ₹6,000, 4 provider rows, directions intact; city scope (`Indore`) still renders the modelled estimate; no horizontal overflow at 390px; zero console errors |
 | API bindings | health, catalog, reference-rates, provider-records, hospitals/nearby, hospitals/search(+cities/states), emergency/guidance, costs/modelled → 200 |
 | Banned patterns | no `indigo|violet|fuchsia` classes in app/components; no full-page navy; no gradient text |

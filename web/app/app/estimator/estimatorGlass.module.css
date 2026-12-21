@@ -1,0 +1,160 @@
+/*
+ * Flat liquid-glass skin for the seven-step estimator.
+ *
+ * Presentation only: no markup structure, state or API call changes. The rules
+ * follow the same material contract as /estimator — one backdrop-filter layer per
+ * top-level card, flat frosted wells inside, a single 1px white border with an
+ * inset rim light, and solid fallbacks when the user asks for less transparency,
+ * more contrast or less motion. The `.glassCard.glassCard` double selector only
+ * exists to win over the Tailwind utilities that Card already sets.
+ */
+
+.page {
+  position: relative;
+  isolation: isolate;
+  /* The aurora bleeds past the content box; clip it instead of the viewport
+     scrolling sideways at 360–390px. */
+  overflow-x: clip;
+}
+
+/* Two slow, blurred orbs: transform-only animation, no layout work. */
+.aurora {
+  position: absolute;
+  inset: -20px -18px -24px;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 28px;
+  background: linear-gradient(158deg, #f3fbfa 0%, #e6f5f3 42%, #d3eeec 74%, #c3e6e6 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.aurora::before,
+.aurora::after {
+  content: "";
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  filter: blur(48px);
+  will-change: transform;
+}
+
+.aurora::before {
+  top: -150px;
+  left: -90px;
+  background: radial-gradient(circle at 40% 40%, rgba(8, 127, 140, 0.22), rgba(8, 127, 140, 0) 68%);
+  animation: driftA 26s ease-in-out infinite alternate;
+}
+
+.aurora::after {
+  right: -120px;
+  bottom: -170px;
+  background: radial-gradient(circle at 55% 45%, rgba(190, 227, 229, 0.95), rgba(190, 227, 229, 0) 70%);
+  animation: driftB 32s ease-in-out infinite alternate;
+}
+
+@keyframes driftA {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(36px, 28px, 0) scale(1.08);
+  }
+}
+
+@keyframes driftB {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.04);
+  }
+  to {
+    transform: translate3d(-32px, -22px, 0) scale(1);
+  }
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+}
+
+/* ------------------------------------------------------------ surfaces */
+
+.glassCard.glassCard {
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  background: rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.82),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.22),
+    0 18px 40px -22px rgba(6, 78, 86, 0.26);
+  backdrop-filter: blur(20px) saturate(1.45);
+  -webkit-backdrop-filter: blur(20px) saturate(1.45);
+}
+
+.frostCard.frostCard {
+  border-radius: 18px;
+  border: 1px solid rgba(13, 45, 51, 0.1);
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 10px 26px -24px rgba(6, 78, 86, 0.28);
+}
+
+.stepRail.stepRail {
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* Chip rows become one swipeable rail at phone width (same buttons, same order,
+   no behaviour change); they go back to wrapping from the tablet breakpoint. */
+.rail.rail {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  margin-inline: -2px;
+  padding-inline: 2px;
+}
+
+.rail.rail::-webkit-scrollbar {
+  display: none;
+}
+
+.rail.rail > * {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 640px) {
+  .rail.rail {
+    flex-wrap: wrap;
+    overflow: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+
+/* ------------------------------------------------------------ fallbacks */
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glassCard.glassCard,
+  .frostCard.frostCard,
+  .stepRail.stepRail {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: rgba(13, 45, 51, 0.16);
+  }
+
+  .aurora {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora::before,
+  .aurora::after {
+    animation: none;
+  }
+}
