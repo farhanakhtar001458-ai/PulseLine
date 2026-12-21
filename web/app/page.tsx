@@ -27,7 +27,7 @@ const tools = [
   {
     title: "Know the price first",
     body: "Pick MRI, CT, ultrasound, a blood test or a procedure. Get a range built from published provider prices — never an invented number.",
-    href: "/estimator",
+    href: "/app/estimator",
     cta: "Open estimator",
     icon: <path d="M4 19V9m5 10V5m5 14v-7m5 7V8" strokeLinecap="round" />,
   },
@@ -104,7 +104,7 @@ export default async function Landing() {
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
-                href="/estimator"
+                href="/app/estimator"
                 className="inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-5 text-[14px] font-semibold text-white transition-colors hover:bg-accent-deep"
               >
                 Estimate a cost in Bhopal

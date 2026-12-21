@@ -18,7 +18,7 @@ type Appointment = {
 
 const TASKS = [
   {
-    href: "/estimator",
+    href: "/app/estimator",
     label: "Know the cost",
     body: "Pick a service, city and provider — see the range and exactly where it came from.",
     cta: "Open cost estimator",
@@ -107,7 +107,7 @@ export default function DashboardPage() {
           Every figure you see here is traceable, and empty means empty.
         </p>
         <div className="mt-4 flex flex-wrap gap-2.5">
-          <LinkButton href="/estimator" size="md">Estimate a cost</LinkButton>
+          <LinkButton href="/app/estimator" size="md">Estimate a cost</LinkButton>
           <LinkButton href="/app/finder" variant="secondary" size="md">Find care nearby</LinkButton>
         </div>
       </section>

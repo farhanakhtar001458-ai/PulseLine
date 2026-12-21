@@ -89,7 +89,7 @@ type NavKey =
   | "dashboard" | "estimator" | "finder" | "directory" | "medicalRates" | "publishedPrices"
   | "compare" | "assistant" | "reports" | "planner" | "emergency" | "profile" | "admin"
   | "home" | "costIntelligence" | "myHealth" | "support" | "findCare" | "modelled" | "specialities"
-  | "nearby" | "appointments" | "costs" | "assistantShort" | "findCareShort" | "detailedEstimator";
+  | "nearby" | "appointments" | "costs" | "assistantShort" | "findCareShort";
 
 type NavItem = { href: string; key: NavKey; icon: string; hint?: string };
 
@@ -113,8 +113,7 @@ const NAV_GROUPS: { label: string; key: NavKey; items: NavItem[] }[] = [
     label: "Cost intelligence",
     key: "costIntelligence",
     items: [
-      { href: "/estimator", key: "estimator", icon: "estimator" },
-      { href: "/app/estimator", key: "detailedEstimator", icon: "modelled" },
+      { href: "/app/estimator", key: "estimator", icon: "estimator" },
       { href: "/app/estimator?mode=modelled", key: "modelled", icon: "modelled" },
       { href: "/app/rates", key: "medicalRates", icon: "rates" },
       { href: "/app/provider-prices", key: "publishedPrices", icon: "publishedPrices" },
@@ -143,7 +142,7 @@ const NAV_GROUPS: { label: string; key: NavKey; items: NavItem[] }[] = [
 const MOBILE_NAV: (NavItem & { short: NavKey })[] = [
   { href: "/app", key: "home", icon: "home", short: "home" },
   { href: "/app/finder", key: "findCare", icon: "finder", short: "findCareShort" },
-  { href: "/estimator", key: "estimator", icon: "estimator", short: "costs" },
+  { href: "/app/estimator", key: "estimator", icon: "estimator", short: "costs" },
   { href: "/app/assistant", key: "assistant", icon: "assistant", short: "assistantShort" },
 ];
 
