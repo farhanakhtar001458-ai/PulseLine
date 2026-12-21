@@ -124,6 +124,55 @@ curl -s "localhost:8000/api/v1/costs/benchmark?service_key=mri_brain_plain&scope
 protocol — the response never substitutes a different procedure's rate. The catalogue
 (`GET /costs/catalog`) exposes the same state list in `states[]`.
 
+### Cost intelligence (model transparency)
+
+Additive routes next to `/costs/*`. They never replace `/costs/estimate` or `/costs/modelled`:
+those keep their exact shape. This one states what backs an estimate — the range, the verified
+subset, the model status, the sample count, freshness, confidence, provenance, an explanation
+and the limitations. Below the governed gate (300 records / 25 procedures) it returns the
+published-price range and says plainly that no fitted model is served.
+
+```bash
+curl -s "localhost:8000/api/v1/costs/intelligence?service_key=ct_brain_plain&city=Bhopal"
+curl -s "localhost:8000/api/v1/costs/model-comparison"
+curl -s "localhost:8000/api/v1/costs/engine-status"
+```
+
+```json
+{
+  "status": "ok",
+  "currency": "INR",
+  "label": "published_price_range",
+  "range_inr": {"minimum": 1704.0, "expected": 2200.0, "maximum": 2500.0,
+                "currency": "INR", "source": "provider_prices_all_tiers", "samples": 5},
+  "model_range": null,
+  "verified_range": null,
+  "observed_range": {"source": "provider_prices_all_tiers", "samples": 5},
+  "model": {"name": "pulseline_cost_intelligence", "status": "insufficient_data",
+            "served_for_estimates": false, "sample_count": 74, "unique_services": 57},
+  "sample_count": 74,
+  "service_record_count": 5,
+  "data_freshness": {"records": 5, "newest_verified_at": "2026-12-20", "days_since_newest": 1},
+  "confidence": {"level": "medium", "label": "Medium", "score": 0.79, "basis": ["…"]},
+  "trust_tiers": {"verified_official_web": 1, "provider_published_indicative": 1,
+                  "unverified_third_party": 3},
+  "estimated_vs_observed": null,
+  "explanation": null,
+  "limitations": ["No fitted model is served: … below 300 records / 25 procedures.", "…"],
+  "research_benchmark": {"label": "research_benchmark_only", "market": "US-NY",
+                         "currency": "USD", "served_for_estimates": false},
+  "served_for_estimates": false
+}
+```
+
+`GET /costs/model-comparison` returns the model zoo with per-algorithm availability and reason,
+the persisted comparison table (MAE/RMSE/R² per model on a held-out split), the governance gate
+and the current counts. `GET /costs/engine-status` is the lightweight status block used by
+dashboards: `status`, `model_name`, `samples`, `feature_version`, `served_for_estimates`.
+
+Unknown `service_key` is a `404 not_found` — the same rule as `/costs/modelled`. A procedure
+with zero records returns `status: "no_data"` and no number.
+
 ### Assistant
 
 ```bash

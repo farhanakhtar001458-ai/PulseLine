@@ -20,6 +20,7 @@ import {
   dateShort,
   money,
 } from "@/components/ui";
+import CostIntelligencePanel from "@/components/CostIntelligencePanel";
 import { api, ApiError } from "@/lib/api";
 import styles from "./estimatorGlass.module.css";
 import type { Catalog, Estimate, ModelledEstimate, ProviderPrice } from "@/lib/types";
@@ -934,6 +935,10 @@ export default function EstimatorPage() {
             </Card>
           </div>
         </div>
+      )}
+
+      {result?.status === "ok" && result.service?.key && (
+        <CostIntelligencePanel serviceKey={result.service.key} city={city} />
       )}
 
       {result && result.status !== "ok" && (

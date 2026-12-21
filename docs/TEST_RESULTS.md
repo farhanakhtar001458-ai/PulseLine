@@ -277,3 +277,28 @@ Chromium 131 headless at 360 / 768 / 1280 px.
 | Health | `GET /health` | ok (cost model now trained; Gemini/Sarvam/FCM reported not configured) |
 
 Full findings: `docs/FULL_SYSTEM_AUDIT_2026-12-21.md`.
+
+## Cost-intelligence integration — 2026-12-21 (`arena/b5b60684-pulseline`)
+
+Environment: Python 3.11 `.venv` rebuilt from `backend/requirements.txt`, Node 22.22.3, SQLite
+development database seeded with the 74-record Bhopal dataset. No Chromium in this sandbox
+(Playwright CDN unreachable), so there is **no browser sweep for this change** — that gap is
+stated rather than hidden.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Backend suite | `cd backend && ../.venv/bin/python -m pytest -q` | **294 passed, 2 skipped** (237 + 57 new; the 2 skips are the pre-existing OCR tests that need `libGL.so.1`) |
+| Cost-engine tests | `pytest app/tests/test_cost_engine_*.py -q` | 57 passed |
+| Engine harness (real 74 records) | `python -m app.ml.engine.trainer` | `insufficient_data`, 74 samples / 57 procedures, best fitted RF MAE 1,432.97 vs baseline 1,616.22 — recorded, **not served** |
+| Interval calibration | same run | coverage 0.7778 at nominal 0.80 (n_test 18), source `quantile_xgboost_or_gbr` |
+| SPARCS research benchmark | `sparcs_benchmark.run_benchmark(<csv>, max_rows=20000)` | xgboost MAE $3,989.21 · RMSE $10,631.42 · R² 0.792 · coverage 0.7985 — USD, `served_for_estimates=false` |
+| INR guard | `sparcs_benchmark.to_inr(...)` | raises `BenchmarkNotServable` (unit-tested) |
+| API smoke | `GET /costs/intelligence`, `/costs/model-comparison`, `/costs/engine-status` | 200, INR, `served_for_estimates=false`, gate 74 < 300 |
+| Backward compatibility | `POST /costs/estimate`, `GET /costs/catalog`, `/costs/modelled`, `/costs/benchmark` | unchanged shapes and values (asserted in `test_cost_engine_api.py`) |
+| Database effect | counts before/after | `pricing_records 74 · providers 19 · services 81 · model_versions 0`, no migration, no re-import |
+| Types | `cd web && npm run typecheck` | clean |
+| Lint | `cd web && npm run lint` | No ESLint warnings or errors |
+| Build | `cd web && npm run build` | Compiled successfully, 20 routes, estimator 11 kB |
+| Route smoke | `next start` + curl | `/app/estimator`, `/estimator`, `/login` → 200 |
+
+Full report: `docs/COST_ENGINE_INTEGRATION.md`.

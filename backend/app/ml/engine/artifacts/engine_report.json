@@ -1,0 +1,91 @@
+{
+  "engine": "pulseline_cost_intelligence",
+  "engine_version": "1.0.0",
+  "feature_version": "pulse-inr-features-v1",
+  "currency": "INR",
+  "status": "insufficient_data",
+  "served_for_estimates": false,
+  "dataset_version": "pulse-inr-2026-12-21-n74",
+  "trained_at": "2026-12-21T16:36:00",
+  "samples": 74,
+  "unique_services": 57,
+  "verified_samples": 54,
+  "thresholds": {
+    "min_samples": 300,
+    "min_services": 25,
+    "min_verified_samples": 8
+  },
+  "train_rows": 56,
+  "test_rows": 18,
+  "models_available": [
+    "median_baseline",
+    "ridge",
+    "random_forest",
+    "xgboost"
+  ],
+  "models_requested": [
+    "median_baseline",
+    "ridge",
+    "random_forest",
+    "xgboost"
+  ],
+  "best_model": "random_forest",
+  "comparison": {
+    "median_baseline": {
+      "mae": 1616.22,
+      "rmse": 2182.07,
+      "r2": 0.3693,
+      "mape_percent": 482.74,
+      "median_abs_error": 1504.0,
+      "n_test": 18,
+      "label": "Median by procedure (transparent baseline)",
+      "fitted": false
+    },
+    "ridge": {
+      "mae": 1674.64,
+      "rmse": 2205.24,
+      "r2": 0.3558,
+      "mape_percent": 87.15,
+      "median_abs_error": 1563.92,
+      "n_test": 18,
+      "label": "Ridge regression",
+      "fitted": true
+    },
+    "random_forest": {
+      "mae": 1432.97,
+      "rmse": 1787.46,
+      "r2": 0.5768,
+      "mape_percent": 111.17,
+      "median_abs_error": 1236.28,
+      "n_test": 18,
+      "label": "Random forest",
+      "fitted": true
+    },
+    "xgboost": {
+      "mae": 1609.35,
+      "rmse": 2544.65,
+      "r2": 0.1423,
+      "mape_percent": 209.06,
+      "median_abs_error": 545.75,
+      "n_test": 18,
+      "label": "XGBoost",
+      "fitted": true
+    }
+  },
+  "interval": {
+    "nominal_coverage": 0.8,
+    "coverage": 0.7778,
+    "mean_width": 3294.39,
+    "pinball_lower": 158.2,
+    "pinball_upper": 309.63,
+    "n_test": 18,
+    "source": "quantile_xgboost_or_gbr"
+  },
+  "limitations": [
+    "Only 74 attributable records across 57 procedures \u2014 below the 300/25 threshold, so no fitted model is served. The transparent median-by-procedure baseline is reported instead.",
+    "Estimates are derived from published price lists, not from a hospital quotation.",
+    "The engine never merges procedure protocols or variants into one target.",
+    "US inpatient cost benchmarks (SPARCS) are research-only and are never served as INR."
+  ],
+  "artifact": "/home/user/PulseLine/backend/app/ml/engine/artifacts/engine_bundle.joblib"
+}

@@ -43,3 +43,7 @@ Thumbs.db
 # Large raw government datasets: reproducible via scripts/ingest_healthcare_data.py
 data/raw/*
 !data/raw/README.md
+
+# Cost-intelligence engine bundles: regenerable, and pickled sklearn/xgboost versions
+# are deployment-coupled. Only the JSON report is committed.
+backend/app/ml/engine/artifacts/*.joblib

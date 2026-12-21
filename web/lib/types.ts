@@ -369,3 +369,93 @@ export type Analytics = {
   models: { name: string; version: string; algorithm: string; status: string; sample_count: number; metrics: Record<string, unknown>; trained_at: string | null }[];
   note: string;
 };
+
+/** Cost-intelligence engine payload (additive; see docs/COST_ENGINE_INTEGRATION.md). */
+export type CostIntelligenceRange = {
+  minimum: number;
+  expected: number;
+  maximum: number;
+  currency: string;
+  source: string;
+  method: string;
+  samples?: number | null;
+  label?: string;
+  interval_source?: string;
+  note?: string;
+};
+
+export type CostIntelligence = {
+  status: "ok" | "insufficient_data" | "no_data" | "unsupported_service";
+  message?: string | null;
+  service?: Service | null;
+  service_key: string;
+  city?: string | null;
+  state?: string | null;
+  currency: string;
+  label?: string | null;
+  range_inr: CostIntelligenceRange | null;
+  model_range: CostIntelligenceRange | null;
+  verified_range: CostIntelligenceRange | null;
+  observed_range: CostIntelligenceRange | null;
+  model: {
+    name: string;
+    version: string;
+    status: string;
+    served_for_estimates: boolean;
+    model_name?: string | null;
+    candidate_model?: string | null;
+    model_version?: string | null;
+    sample_count?: number | null;
+    unique_services?: number | null;
+    feature_version?: string | null;
+    metrics?: Record<string, unknown>;
+    baseline?: { value: number; source: string; basis: string; note: string };
+  };
+  sample_count?: number | null;
+  service_record_count: number;
+  unique_services?: number | null;
+  data_freshness: {
+    records: number;
+    oldest_verified_at: string | null;
+    newest_verified_at: string | null;
+    days_since_newest: number | null;
+  };
+  confidence: { level: string; label: string; score?: number | null; basis: string[] };
+  provenance: {
+    sources: { url?: string | null; publisher?: string | null; source_type?: string | null; verification_status?: string | null; retrieved_at?: string | null }[];
+    notes: string[];
+  };
+  trust_tiers: Record<string, number>;
+  estimated_vs_observed: {
+    delta_percent: number;
+    within_observed_band: boolean;
+    model_expected: number;
+    observed_expected: number;
+    observed_samples: number;
+  } | null;
+  explanation:
+    | {
+        method: string;
+        backend?: string;
+        base_value?: number;
+        note?: string;
+        features: { feature: string; label: string; group: string; impact_inr: number; direction: string }[];
+      }
+    | null;
+  comparison: {
+    providers_compared: number;
+    cheapest: number | null;
+    costliest: number | null;
+    spread_ratio: number | null;
+  };
+  limitations: string[];
+  engine: { name: string; version: string; upstream: string; upstream_license: string };
+  research_benchmark: {
+    label: string;
+    market: string;
+    currency: string;
+    served_for_estimates: boolean;
+    why_not_served: string;
+  };
+  served_for_estimates: boolean;
+};
