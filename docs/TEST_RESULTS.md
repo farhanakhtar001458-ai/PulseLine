@@ -410,3 +410,23 @@ normally skip on a host without `libGL` actually ran this time. Node 22.22.3, SQ
 **Not verified:** the polling UI in a real browser. This sandbox has no Chromium (Playwright CDN
 unreachable), so the loop is covered by typecheck/lint/build plus the live API contract driven
 through the Next proxy with `httpx` — not by pixels.
+
+## Sign In / Sign Up tabs were dead — 2026-12-21 (`arena/fab54d58-pulseline`)
+
+Reported from production: on `/login` the "Sign Up" tab did nothing, and on `/register` the "Sign
+In" tab did nothing.
+
+Cause: `web/components/GlassAuth.tsx` had `useEffect(() => { if (initialMode !== mode)
+setMode(initialMode) }, [initialMode, mode])`. A click set `mode=signup`, the effect ran on the
+next render, saw the prop ("login") differed from the mode and reset it. The prop-sync now only
+runs when the prop itself changes, and `switchMode` keeps `window.history.state` when it rewrites
+the URL (passing `{}` dropped Next's router entry).
+
+| Check | How | Result |
+| --- | --- | --- |
+| New behaviour | throwaway jsdom + React 18 `act` harness (esbuild bundle, rendered `GlassAuth` inside `AuthProvider`, `next/navigation` stubbed; **not committed**) | `/login` → click Sign Up → heading "Create your account", URL `/register`; `/register` → click Sign In → "Sign in to PulseLine", URL `/login`; four consecutive flips all switch |
+| Harness catches the bug | same harness against the pre-fix component (`git stash`) | fails with `after clicking "Sign Up" (from login): got "Sign in to PulseLine" want "Create your account"` — the reported symptom |
+| Types / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean · no warnings · compiled, 22 routes |
+
+**Not verified:** the tap in a real browser on a phone. No Chromium in this sandbox, so the DOM
+harness plus build is the evidence; the change is a single effect guard.
