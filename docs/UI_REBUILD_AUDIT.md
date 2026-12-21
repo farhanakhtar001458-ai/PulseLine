@@ -146,7 +146,24 @@ collapsed by default and shows each price with its verification status.
 ### Mobile chat (390 px)
 ![Mobile chat before and after](ui-2.0/10-chat-mobile-before-after.jpg)
 
-## 6. Deliberately unchanged
+## 6. Mobile estimator (`/estimator`)
+
+A standalone, mobile-first single-page estimator at `/estimator` (the seven-step in-app flow at
+`/app/estimator` is untouched). 416px max width, flat liquid glass: one `backdrop-filter` layer on the
+two top-level cards only, a single 1px white border plus inset rim light, 20/18/12px radii, teal reserved
+for the Calculate button. Controls are 48px with visible focus rings, and the page ships solid-surface
+fallbacks for `prefers-reduced-transparency` / `prefers-contrast` and stops the orbs and shimmer under
+`prefers-reduced-motion`.
+
+Data is live, never placeholder: `POST /api/v1/costs/estimate` supplies the published range and its
+provider source links; when a place has no attributable price the page asks the labelled
+`/costs/modelled` endpoint and says "modelled estimate — not a provider quote", and if that has no
+benchmark either it shows the API's own message plus any individual real records instead of inventing a
+range.
+
+![Mobile estimator — idle and live result at 390px](ui-2.0/11-mobile-estimator.jpg)
+
+## 7. Deliberately unchanged
 
 - Login and registration keep the glass treatment the user approved; only the accent ramp moved from
   violet/indigo to teal/mint.
@@ -155,7 +172,7 @@ collapsed by default and shows each price with its verification status.
 - The one backend change is the assistant cost answer described in section 5; no route, schema,
   migration, seed or pricing rule was touched.
 
-## 7. Verification
+## 8. Verification
 
 | Check | Result |
 | --- | --- |
