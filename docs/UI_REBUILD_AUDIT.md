@@ -195,40 +195,47 @@ before. Concretely:
 
 ![Flat liquid glass on the in-app estimator at 390px](ui-2.0/13-app-estimator-glass.jpg)
 
-## 7. Full-screen voice call (assistant)
+## 7. Live voice call (assistant)
 
-The assistant's voice mode is now a phone-call screen instead of a split caption panel: black stage, one glowing
-orb, three glass circles and a "Ask PulseLine" pill — the same shape as a call UI, built with PulseLine's own teal
-rather than copying another product's colour. It replaces the presentation only; the turn loop, the safety copy
-and the API calls are the ones already audited in section 5.
+Voice is now launched from the composer: a dedicated **Live** button (flat teal, 12px radius, waveform icon) sits
+next to Send and opens a full-screen call, while the small mic button stays what it was — optional dictation that
+drops text into the composer. The call itself is the Gemini-Live shape: one tap, then a continuous hands-free loop.
 
-How a turn works:
+| Stage | What happens |
+| --- | --- |
+| Open | The tap handler calls `primeVoiceAudio()` before the overlay mounts, unlocking the shared `<audio>` element inside the gesture so iOS/Android never block the first answer. The session auto-starts. |
+| Listening | Browser `SpeechRecognition` runs continuously with interim results; partial captions stream into the strip. A decorative `getUserMedia` analyser maps live mic RMS to `--voice-level`; if the browser refuses that second stream the call carries on. |
+| Thinking | As soon as the recogniser finalises an utterance it is sent to `POST /api/v1/assistant/chat` with `voice_mode: true`, the current `conversation_id` and `language`. |
+| Speaking | `POST /api/v1/voice/synthesize` audio plays through the unlocked element **and** the answer appears in the caption strip, so the call still works with sound off. |
+| Barge-in | Recognition keeps running during playback. Two or more words that are not an echo of the answer stop playback instantly and return to listening; tapping the orb does the same. |
+| Controls | Mute (flat neutral glass, subtle rose when muted), a keyboard toggle for typing a turn, End call (flat crimson). The header carries the live `MM:SS` timer, a transcript sheet and a settings sheet that states the engine honestly. |
 
-1. **Listening** — the browser's own speech recognition runs continuously with interim results, so words appear
-   under the orb while you talk. A second, decorative `getUserMedia` analyser converts the live microphone RMS into
-   `--voice-level`, which is all the orb's scale and halo opacity read; if the browser refuses that second stream the
-   call carries on unchanged.
-2. **Turn end** — when the recogniser finalises a sentence the transcript goes to `POST /assistant/chat` with
-   `voice_mode: true`, exactly like the chat composer.
-3. **Answer** — the answer is spoken through `POST /voice/synthesize` (Sarvam `bulbul`) **and** written under the orb
-   at the same time. The caption keeps the answer's line structure, so a price list or provider list stays readable
-   without sound.
-4. **Controls** — mute stops the recogniser and greys the orb without dropping the call; unmute resumes. Tapping the
-   orb interrupts a spoken answer. The `+` button opens the transcript, the sliders open an honest settings sheet
-   (engine state, reply language, microphone state), and the white `×` ends the call and returns to the chat with
-   the exchange already in it. The pill types a turn when the microphone is unavailable, refused or muted.
+Design — **flat liquid glass, light clinical**, replacing the previous dark overlay:
 
-Honest limits, stated in the UI rather than hidden:
+- backdrop `radial-gradient(120% 75% at 50% -8%, #F0FAF9 → #DCF1F0 → #C2E5E6)` with two static light pools;
+- central orb `158px`, single `1px solid rgba(255,255,255,0.75)` border, `backdrop-filter: blur(22px) saturate(1.5)`,
+  rim light `inset 1px 1px 0 rgba(255,255,255,0.88), inset -1px -1px 0 rgba(8,127,140,0.14), 0 20px 44px -20px rgba(6,78,86,0.28)`
+  — one glass layer, no second border;
+- painted 5-bar equalizer inside the orb with a distinct tempo per state (listening / thinking / speaking / muted /
+  idle) and an expanding 1px ripple ring while the call is active;
+- caption strip: frosted `rgba(255,255,255,0.56)`, 16px radius, one crisp edge, role label (`You` / `PulseLine AI`);
+- dock buttons 54px minimum, 14px radius, flat (no gloss): Mute `rgba(255,255,255,0.66)` → `#B42332` tint when muted,
+  End call `rgba(180,35,50,0.92)`;
+- `prefers-reduced-transparency` / `prefers-contrast` swap every surface to solid white, no blur; `prefers-reduced-motion`
+  stops the equalizer, ripple and dot animations;
+- phase text is `aria-live="polite"`, focus rings are teal, and the existing safety line (`Not diagnosis · Emergency
+  108 / 112`) stays on the chat behind the call.
 
-- With no `SARVAM_API_KEY` on the server, `/voice/synthesize` returns 503: the settings sheet says
-  "Sarvam speech not configured — captions and text only" and the call shows the answer as text instead of pretending
-  to speak it. Nothing is synthesised locally to fake a voice.
-- In this mode captions come from the browser's speech service, so audio is not uploaded to PulseLine for
-  transcription. `Use PulseLine server voice` in the call menu switches to the existing Sarvam hands-free loop
-  (separate screen) when a server key exists.
-- Speech recognition still needs a live connection; typing always works.
+The server VAD loop (`VoiceMode.tsx`, `/voice/transcribe`) keeps its own screen but wears the same skin and the same
+shared audio element, so the two transports can never play over each other.
 
-![PulseLine voice call at 390px](ui-2.0/14-voice-call.jpg)
+![PulseLine Live call at 390px](ui-2.0/15-live-voice-glass.jpg)
+
+![Same call on desktop](ui-2.0/16-live-voice-desktop.jpg)
+
+Honest limits: with no `SARVAM_API_KEY` the settings sheet says "Sarvam speech not configured — captions and text
+only", answers are shown and not faked as audio, and the server-voice screen keeps its Start button disabled rather
+than silently failing.
 
 ## 8. Deliberately unchanged
 
@@ -248,7 +255,8 @@ Honest limits, stated in the UI rather than hidden:
 | `pytest -q` (backend) | 233 passed, 2 skipped (3 new tests for sources, lowest price, unknown city) |
 | Route smoke test (`next start`) | `/`, `/login`, `/register`, `/app`, all 12 app routes, `/admin` → 200 |
 | App entry points | drawer, bottom bar, landing CTAs and dashboard action still open `/app/estimator` (unchanged); `/estimator` keeps its own "← Dashboard" link |
-| Voice call (390px and 360px) | call screen renders, mic starts, typed turn returns ₹4,098 answer on the orb, mute/unmute, transcript and settings sheets open, zero console errors, no page overflow, smallest control 46px |
+| Live call (390×844 and 1280×900) | composer Live button opens the overlay and auto-starts; timer runs `MM:SS`; typed turn returns the real ₹4,098 answer into the caption strip and the chat; mute → subtle rose + grey orb; orb tap interrupts playback; End call removes the overlay and clears the audio source; zero console errors, no page overflow, controls ≥ 46px (dock 54px) |
+| Reduced motion / transparency | equalizer, ripple and dot animations stop; surfaces become solid white with no backdrop-filter |
 | Estimator skin | Bhopal scope → ₹4,098 / ₹6,000 / ₹6,000, 4 provider rows, directions intact; city scope (`Indore`) still renders the modelled estimate; no horizontal overflow at 390px; zero console errors |
 | API bindings | health, catalog, reference-rates, provider-records, hospitals/nearby, hospitals/search(+cities/states), emergency/guidance, costs/modelled → 200 |
 | Banned patterns | no `indigo|violet|fuchsia` classes in app/components; no full-page navy; no gradient text |

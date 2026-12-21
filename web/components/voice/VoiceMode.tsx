@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import styles from "./VoiceCall.module.css";
+import { voiceAudio } from "./voiceAudio";
 import { normalizeAnswer, plainText, type ChatLanguage, type ChatReply } from "@/lib/chat";
 
 type Phase =
@@ -93,7 +95,6 @@ export default function VoiceMode({
   const ignoreVadUntilRef = useRef(0);
   const levelAtRef = useRef(0);
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const playbackTokenRef = useRef(0);
   const speakingActiveRef = useRef(false);
   const ttsAbortRef = useRef<AbortController | null>(null);
@@ -163,7 +164,7 @@ export default function VoiceMode({
     speakingActiveRef.current = false;
     ttsAbortRef.current?.abort();
     ttsAbortRef.current = null;
-    const audio = audioRef.current;
+    const audio = voiceAudio();
     if (audio) {
       audio.pause();
       audio.removeAttribute("src");
@@ -356,7 +357,7 @@ export default function VoiceMode({
         signal: controller.signal,
       });
       if (token !== playbackTokenRef.current || !sessionRef.current) return;
-      const audio = audioRef.current;
+      const audio = voiceAudio();
       if (!audio) {
         processingRef.current = false;
         updatePhase("listening");
@@ -477,7 +478,7 @@ export default function VoiceMode({
     setNeedsTap(false);
     updatePhase("requesting");
     try {
-      const audio = audioRef.current;
+      const audio = voiceAudio();
       if (audio) {
         // Start this inside the click instead of awaiting it: iOS keeps the user
         // activation for getUserMedia only if we don't yield first.
@@ -594,7 +595,7 @@ export default function VoiceMode({
   }
 
   async function playPausedAnswer() {
-    const audio = audioRef.current;
+    const audio = voiceAudio();
     if (!audio?.src) return;
     try {
       await audio.play();
@@ -628,85 +629,69 @@ export default function VoiceMode({
   const showStart = !sessionActive;
 
   return (
-    <div className="clinical-wash fixed inset-0 z-[70] flex flex-col overflow-hidden text-ink">
-      <div className="pointer-events-none absolute -left-24 top-[-10%] h-[420px] w-[420px] rounded-full bg-mint-soft/70 blur-3xl" />
-      <div className="pointer-events-none absolute -right-28 top-1/3 h-[380px] w-[380px] rounded-full bg-accent-soft/80 blur-3xl" />
+    <div className={styles.screen} role="dialog" aria-modal="true" aria-label="PulseLine voice call">
+      <div className={styles.wash} aria-hidden="true" />
 
-      <header className="glass-bar relative z-10 flex items-center justify-between border-b px-4 pb-2.5 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white shadow-[0_10px_24px_-16px_rgba(8,127,140,0.9)]">
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <path d="M3 12h3l2-5 3 10 2-5h8" />
-            </svg>
-          </span>
-          <div>
-            <p className="text-[13.5px] font-medium leading-tight">PulseLine Voice</p>
-            <p className="text-[10.5px] text-muted">Hands-free voice · Sarvam</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-mint/25 bg-mint-soft px-2.5 py-1 text-[10.5px] font-semibold text-mint sm:inline-flex">
-            <span className={`h-1.5 w-1.5 rounded-full ${online ? "bg-mint" : "bg-gold"}`} />
-            {online ? "Online" : "Offline"}
-          </span>
-          <button
-            type="button"
-            onClick={endSession}
-            className="rounded-xl border border-line bg-white/70 px-3.5 py-2 text-[12px] font-semibold text-ink/80 transition-colors hover:bg-white focus-ring"
-          >
-            End
-          </button>
-        </div>
+      <header className={styles.top}>
+        <span className={styles.chip}>
+          <span className={styles.dot} data-phase={phase} aria-hidden="true" />
+          PulseLine voice · Sarvam
+        </span>
+        <button
+          type="button"
+          onClick={endSession}
+          className={styles.round}
+          aria-label="End call"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
       </header>
 
       <div className="relative z-10 grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[1.05fr_0.95fr] lg:grid-rows-1">
         <section className="flex flex-col items-center justify-center px-5 pb-3 pt-1 sm:pb-6">
-          <div className="relative flex h-[212px] w-[212px] items-center justify-center sm:h-[264px] sm:w-[264px]">
+          <div className={styles.orbWrap}>
+            <span className={`${styles.ripple} ${sessionActive ? styles.rippleActive : ""}`} aria-hidden="true" />
+            <span className={`${styles.ripple2} ${sessionActive ? styles.ripple2Active : ""}`} aria-hidden="true" />
             <button
               type="button"
               onClick={onOrbClick}
-              className={`${orbClass} flex h-[176px] w-[176px] items-center justify-center rounded-full transition-transform duration-300 active:scale-[0.98] sm:h-[218px] sm:w-[218px]`}
+              className={`${styles.orb} ${sessionActive && phase !== "muted" ? styles.orbActive : ""} ${
+                phase === "muted" ? styles.orbMuted : ""
+              }`}
               aria-label={
                 phase === "speaking"
                   ? "Interrupt and speak"
-                  : phase === "listening"
+                  : phase === "listening" || phase === "recording"
                   ? "Speak now"
                   : phase === "muted"
                   ? "Unmute microphone"
                   : "Start or control voice conversation"
               }
             >
-              {phase === "muted" ? (
-                <svg viewBox="0 0 24 24" className="h-12 w-12 text-white/80" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                  <path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 12V6a3 3 0 0 0-5.8-1M5 5l14 14" />
-                  <path d="M5.5 11a6.5 6.5 0 0 0 10.2 5.4M12 17.5V21M8.5 21h7" />
-                </svg>
-              ) : (
-                <div className="flex h-12 items-end gap-1.5" aria-hidden="true">
-                  {[0, 1, 2, 3, 4].map((index) => (
-                    <span
-                      key={index}
-                      className={`voice-bar w-1.5 rounded-full bg-white ${
-                        phase === "speaking" || phase === "recording" || phase === "listening"
-                          ? ""
-                          : "opacity-45"
-                      }`}
-                      style={{
-                        height: `${18 + (index % 3) * 12}px`,
-                        animationDelay: `${index * 0.12}s`,
-                        animationPlayState:
-                          phase === "speaking" || phase === "listening" || phase === "recording"
-                            ? "running"
-                            : "paused",
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
+              <div
+                className={`${styles.eq} ${
+                  phase === "muted"
+                    ? styles.eqMuted
+                    : phase === "speaking"
+                    ? styles.eqSpeaking
+                    : phase === "thinking"
+                    ? styles.eqThinking
+                    : phase === "listening" || phase === "recording"
+                    ? styles.eqListening
+                    : styles.eqIdle
+                }`}
+                aria-hidden="true"
+              >
+                {[0, 1, 2, 3, 4].map((index) => (
+                  <span key={index} className={styles.bar} style={{ height: `${14 + (index % 3) * 10}px` }} />
+                ))}
+              </div>
             </button>
           </div>
 
-          <p className="mt-5 min-h-6 text-center text-[15px] font-semibold tracking-[-0.01em] text-ink" aria-live="polite">
+          <p className={`${styles.phase} mt-4`} aria-live="polite">
             {PHASE_LABEL[phase]}
           </p>
           <p className="mt-1 max-w-[340px] text-center text-[11.5px] leading-relaxed text-muted">
@@ -741,7 +726,7 @@ export default function VoiceMode({
               type="button"
               onClick={() => void startSession()}
               disabled={voiceConfigured === false}
-              className="mt-5 inline-flex h-12 items-center justify-center rounded-2xl bg-accent px-8 text-[14px] font-bold text-white shadow-[0_18px_40px_-22px_rgba(8,127,140,0.85)] transition-transform hover:bg-accent-deep active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+              className={`${styles.start} mt-4 disabled:cursor-not-allowed disabled:opacity-40`}
             >
               Start conversation
             </button>
@@ -765,7 +750,7 @@ export default function VoiceMode({
               <button
                 type="button"
                 onClick={toggleMute}
-                className="glass-tile inline-flex h-11 items-center gap-2 rounded-full px-4 text-[12.5px] font-medium text-ink/80 transition-colors hover:text-ink focus-ring"
+                className={`${styles.dockBtn} ${phase === "muted" ? styles.dockBtnMuted : ""}`}
               >
                 {phase === "muted" ? "Unmute" : "Mute"}
               </button>
@@ -773,7 +758,7 @@ export default function VoiceMode({
                 <button
                   type="button"
                   onClick={() => void playPausedAnswer()}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[12.5px] font-bold text-white hover:bg-accent-deep"
+                  className={styles.playAnswer}
                 >
                   Play answer
                 </button>
@@ -785,12 +770,8 @@ export default function VoiceMode({
               >
                 Type instead
               </button>
-              <button
-                type="button"
-                onClick={endSession}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-alert px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#9c1e2b] focus-ring"
-              >
-                End
+              <button type="button" onClick={endSession} className={styles.endBtn}>
+                End call
               </button>
             </div>
           )}
@@ -854,7 +835,6 @@ export default function VoiceMode({
         </section>
       </div>
 
-      <audio ref={audioRef} playsInline className="hidden" />
     </div>
   );
 }
