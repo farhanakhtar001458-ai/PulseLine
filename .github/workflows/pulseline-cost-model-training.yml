@@ -1,0 +1,62 @@
+name: PulseLine Cost Model Training
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/pulseline-cost-model-training.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pulseline-cost-model-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify database secret is present (never print its value)
+        shell: bash
+        run: |
+          if [ -z "${DATABASE_URL}" ]; then
+            echo "::error::GitHub Actions secret DATABASE_URL is missing or empty."
+            exit 1
+          fi
+          echo "DATABASE_URL secret is present."
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Run existing cost-model training pipeline
+        working-directory: backend
+        run: python -m app.ml.train_cost_model
+
+      - name: Preserve training report and local model artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulseline-cost-model-training-${{ github.run_id }}
+          path: backend/app/ml/artifacts/
+          if-no-files-found: warn
+          retention-days: 14
