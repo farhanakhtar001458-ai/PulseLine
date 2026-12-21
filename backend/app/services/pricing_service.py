@@ -487,24 +487,62 @@ def estimate(db: Session, request: dict, *, today: date | None = None,
         }
 
     providers = load_providers(db, {r["provider_id"] for r in records})
+
+    # Prices are scoped to one city. A Nagpur government tariff must never become the floor of a
+    # Bhopal private range, so records are filtered by the requested city before any statistics run.
+    requested_city = (request.get("city") or "Bhopal").strip()
+    city_key = normalize_text(requested_city)
+    in_city = {pid: p for pid, p in providers.items()
+               if normalize_text(p.get("city") or "") == city_key}
+    records = [r for r in records if r["provider_id"] in in_city]
+
+    if not in_city:
+        return {
+            "status": "no_price_data",
+            "service": service_to_dict(service),
+            "city": requested_city,
+            "currency": "INR",
+            "estimate": None,
+            "confidence": CONFIDENCE_LABEL["insufficient"],
+            "confidence_level": "insufficient",
+            "providers": [],
+            "providers_compared": 0,
+            "comparability_warnings": [
+                f"No provider price record for {service.name} is held for {requested_city}."
+            ],
+            "city_scope": {
+                "requested": requested_city,
+                "matched_providers": 0,
+                "excluded_other_cities": len(providers),
+                "note": "City-scoped: prices from other cities are never merged into this answer.",
+            },
+            "message": (f"PulseLine holds no published price record for {service.name} in "
+                        f"{requested_city}. Prices are only compared inside one city; no figure from "
+                        "another city is substituted here."),
+            "requested": {**request, "resolved_by": method},
+            "disclaimer": DISCLAIMER,
+        }
+
     result = estimate_from_records(
         service=service_to_dict(service),
-        request={**request, "resolved_by": method},
+        request={**request, "resolved_by": method, "city": requested_city},
         records=records,
-        providers=providers,
+        providers=in_city,
         today=today or date.today(),
         min_providers=min_providers,
         freshness_days=freshness_days,
     )
-    if request.get("city") and normalize_text(request["city"]) != "bhopal":
-        result["comparability_warnings"].append(
-            "The dataset currently covers Bhopal only; other cities return no local prices."
+    if result.get("status") != "ok" and not result.get("message"):
+        result["message"] = (
+            result.get("insufficient_data_reason")
+            or "Not enough attributable prices in this city to publish a range."
         )
-        result["status"] = "no_price_data"
-        result["estimate"] = None
-        result["providers"] = []
-        result["providers_compared"] = 0
-        result["message"] = "PulseLine has no verified price records for this city yet. Bhopal is the launch city."
+    result["city_scope"] = {
+        "requested": requested_city,
+        "matched_providers": len(in_city),
+        "excluded_other_cities": len(providers) - len(in_city),
+        "note": "City-scoped: prices from other cities are never merged into this answer.",
+    }
     return result
 
 

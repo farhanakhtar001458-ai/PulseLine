@@ -13,6 +13,7 @@ from app.api.v1 import (
     assistant,
     auth,
     comparison,
+    cost_intelligence,
     costs,
     emergency,
     health,
@@ -84,7 +85,8 @@ async def security_headers(request: Request, call_next):
     return response
 
 
-for router in (auth.router, users.router, hospitals.router, costs.router, predictions.router,
+for router in (auth.router, users.router, hospitals.router, costs.router,
+               cost_intelligence.router, predictions.router,
                comparison.router, assistant.router, voice.router, reports.router, plans.router,
                plans.expense_router, appointments.router, appointments.notifications_router,
                emergency.router, admin.router):

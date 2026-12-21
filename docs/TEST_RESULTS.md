@@ -277,3 +277,67 @@ Chromium 131 headless at 360 / 768 / 1280 px.
 | Health | `GET /health` | ok (cost model now trained; Gemini/Sarvam/FCM reported not configured) |
 
 Full findings: `docs/FULL_SYSTEM_AUDIT_2026-12-21.md`.
+
+## Cost-intelligence integration — 2026-12-21 (`arena/b5b60684-pulseline`)
+
+Environment: Python 3.11 `.venv` rebuilt from `backend/requirements.txt`, Node 22.22.3, SQLite
+development database seeded with the 74-record Bhopal dataset. No Chromium in this sandbox
+(Playwright CDN unreachable), so there is **no browser sweep for this change** — that gap is
+stated rather than hidden.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Backend suite | `cd backend && ../.venv/bin/python -m pytest -q` | **294 passed, 2 skipped** (237 + 57 new; the 2 skips are the pre-existing OCR tests that need `libGL.so.1`) |
+| Cost-engine tests | `pytest app/tests/test_cost_engine_*.py -q` | 57 passed |
+| Engine harness (real 74 records) | `python -m app.ml.engine.trainer` | `insufficient_data`, 74 samples / 57 procedures, best fitted RF MAE 1,432.97 vs baseline 1,616.22 — recorded, **not served** |
+| Interval calibration | same run | coverage 0.7778 at nominal 0.80 (n_test 18), source `quantile_xgboost_or_gbr` |
+| SPARCS research benchmark | `sparcs_benchmark.run_benchmark(<csv>, max_rows=20000)` | xgboost MAE $3,989.21 · RMSE $10,631.42 · R² 0.792 · coverage 0.7985 — USD, `served_for_estimates=false` |
+| INR guard | `sparcs_benchmark.to_inr(...)` | raises `BenchmarkNotServable` (unit-tested) |
+| API smoke | `GET /costs/intelligence`, `/costs/model-comparison`, `/costs/engine-status` | 200, INR, `served_for_estimates=false`, gate 74 < 300 |
+| Backward compatibility | `POST /costs/estimate`, `GET /costs/catalog`, `/costs/modelled`, `/costs/benchmark` | unchanged shapes and values (asserted in `test_cost_engine_api.py`) |
+| Database effect | counts before/after | `pricing_records 74 · providers 19 · services 81 · model_versions 0`, no migration, no re-import |
+| Types | `cd web && npm run typecheck` | clean |
+| Lint | `cd web && npm run lint` | No ESLint warnings or errors |
+| Build | `cd web && npm run build` | Compiled successfully, 20 routes, estimator 11 kB |
+| Route smoke | `next start` + curl | `/app/estimator`, `/estimator`, `/login` → 200 |
+
+Full report: `docs/COST_ENGINE_INTEGRATION.md`.
+
+## Pricing document intake — 2026-12-21 (`arena/b5b60684-pulseline`)
+
+Three user-supplied PDFs were triaged before anything was imported. See
+`docs/PRICING_DOCUMENT_INTAKE.md` for the quotes and the full table.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Document triage | `python -m app.scripts.ingest_pricing_documents --pdf … --out ../data/processed/pricing_documents_2026-12-21.json` | 3 documents, 14 candidate figures, **4 staged**, 10 quarantined, **0 DB writes** |
+| Rejected sources | same run | MP list `source_declares_prices_fictional` (1,105 entries); AP list `price_derived_by_compiler_not_the_hospital` (892 hospitals) |
+| Staged (not verified) | same run | GMC Nagpur `lft` ₹200, `lipid_profile` ₹250, `ct_brain_plain` ₹350, `ct_abdomen` ₹450 — all `unverified_third_party`, source `gmcnagpur.org` |
+| Training-only overlay | `python -m app.scripts.train_with_documents --staging …` | 74 + 4 = **78 rows**, 59 procedures, `insufficient_data`, `served_for_estimates: false`; xgboost MAE 1,270.40 / R² 0.5181 on 20 test rows (smoke test only) |
+| Intake tests | `pytest app/tests/test_pricing_document_intake.py -q` | 8 passed |
+| Full suite | `cd backend && ../.venv/bin/python -m pytest -q` | **302 passed, 2 skipped** |
+| Database effect | counts before/after | `pricing_records 74` unchanged — nothing promoted |
+
+## City-scoped pricing + promotion of the reviewed rows — 2026-12-21 (`arena/b5b60684-pulseline`)
+
+Approved promotion, done in this order: catalogue services → city-scoped engine → importer.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Catalogue | `python -m app.scripts.seed` | `services +6` → **87**; `opd_registration`, `ward_bed_general`, `icu_bed`, `blood_sugar_random`, `serum_creatinine`, `pet_ct_whole_body` |
+| Re-triage | `python -m app.scripts.ingest_pricing_documents --pdf … (3) --out ../data/processed/pricing_documents_2026-12-21.json` | 15 candidate figures, **9 staged**, 6 quarantined (fictional 1, compiler-derived 1, ambiguous protocol 1, statewide PET-CT 1, consumables 2) |
+| Import dry run | `python -m app.scripts.import_staged_prices --staging …` | `to_insert: 9`, `refused: 0` |
+| Import apply | … `--apply` | 9 inserted, provider `gmc-nagpur` created, source `gmcnagpur-patient-charges-2026-12` created |
+| Idempotency | … `--apply` again | `to_insert: 0`, `skipped_existing: 9`, `inserted: 0` — no row updated |
+| Database effect | counts | `pricing_records 74 → 83`, `providers 19 → 20`, `services 81 → 87`, `model_versions 0 → 1`, no migration |
+| City isolation | `POST /costs/estimate {ct_brain_plain, Bhopal}` | **unchanged** ₹1,704 / ₹2,200 / ₹2,500 from 5 providers; `city_scope.excluded_other_cities = 1` |
+| City isolation | `POST /costs/estimate {ct_brain_plain, Nagpur}` | `insufficient_verified_data`, 1 provider @ ₹350, no range invented |
+| Empty city | `POST /costs/estimate {ct_brain_plain, Indore}` | `no_price_data`, `providers: []`, 6 prices from other cities excluded, message names Indore |
+| Intelligence | `GET /costs/intelligence?service_key=ct_brain_plain&city=Bhopal` / `&city=Nagpur` | 5 records ₹1,704–₹2,500 / 1 record, `range_inr: null`, 0 verified |
+| Governed model | `python -m app.ml.train_cost_model` | `insufficient_data`, 83 samples, `bhopal-2026-12-21-n83`; baseline MAE 1,736.19 / xgb 823.70 (R² 0.4550, n_test 21) |
+| Engine | `python -m app.ml.engine.trainer` | `insufficient_data`, 83 samples / 64 services / 54 verified, ridge MAE 1,203.10, `served_for_estimates: false` |
+| Gate | `GET /costs/model-comparison` | `gate {samples: 83, unique_services: 64, min_samples: 300, meets_threshold: false}` |
+| City-scope tests | `pytest app/tests/test_city_scoped_pricing.py -q` | 9 passed (isolation, refusal of verified tiers, importer idempotency, catalogue units) |
+| Full suite | `cd backend && ../.venv/bin/python -m pytest -q` | **311 passed, 2 skipped** |
+| Types / lint / build | `cd web && npx tsc --noEmit`, `npm run lint`, `npm run build` | clean · no warnings · compiled, 20 routes |
+| Proxy smoke | `localhost:3000/api/v1/costs/estimate` | same payloads as direct API (Next rewrite, no localhost in the browser path) |
