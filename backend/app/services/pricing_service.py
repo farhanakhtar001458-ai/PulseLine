@@ -516,8 +516,9 @@ def estimate(db: Session, request: dict, *, today: date | None = None,
                 "excluded_other_cities": len(providers),
                 "note": "City-scoped: prices from other cities are never merged into this answer.",
             },
-            "message": (f"PulseLine has no published price record for this test in {requested_city}. "
-                        "Bhopal is the launch city; other cities get the CGHS/PM-JAY modelled estimate."),
+            "message": (f"PulseLine holds no published price record for {service.name} in "
+                        f"{requested_city}. Prices are only compared inside one city; no figure from "
+                        "another city is substituted here."),
             "requested": {**request, "resolved_by": method},
             "disclaimer": DISCLAIMER,
         }
@@ -531,6 +532,11 @@ def estimate(db: Session, request: dict, *, today: date | None = None,
         min_providers=min_providers,
         freshness_days=freshness_days,
     )
+    if result.get("status") != "ok" and not result.get("message"):
+        result["message"] = (
+            result.get("insufficient_data_reason")
+            or "Not enough attributable prices in this city to publish a range."
+        )
     result["city_scope"] = {
         "requested": requested_city,
         "matched_providers": len(in_city),
