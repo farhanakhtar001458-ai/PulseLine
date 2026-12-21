@@ -6,7 +6,7 @@ attributed prices, Hindi/English/Hinglish guidance, and an explicit "I don't hav
 when the data isn't there.
 
 > **Status honesty.** This repository runs end-to-end today, including on real PostgreSQL 16 +
-> pgvector and with local PaddleOCR models — no external AI keys required. **165 backend tests
+> pgvector and with local PaddleOCR models — no external AI keys required. **197 backend tests
 > pass**, the web app builds, and the stack was exercised through the browser's own API path.
 > Gemini, Sarvam, Google Maps, S3, FCM and Android builds are implemented and configuration-ready
 > but not exercised without keys. PostGIS is provided as SQL but unavailable in the local
@@ -30,6 +30,9 @@ Most "healthcare price" products invent a number. PulseLine refuses to:
 - The national hospital directory is searchable across **703 cities/districts** by name, city,
   state or pincode; a directory listing is never presented as a priced or verified provider.
 - The assistant labels itself `grounded_kb_fallback` when Gemini is absent instead of pretending.
+- Unified RAG indexes hospitals, CGHS/PM-JAY rates, providers, published prices and knowledge
+  documents behind one hybrid retrieval layer, with government benchmarks and unverified
+  directory listings explicitly labelled. See [`docs/UNIFIED_RAG.md`](docs/UNIFIED_RAG.md).
 
 ## Tech stack (as executed)
 
@@ -37,9 +40,9 @@ Most "healthcare price" products invent a number. PulseLine refuses to:
 | --- | --- | --- |
 | Web | Next.js 14 + TypeScript + Tailwind | built, typechecked, running |
 | Mobile | React Native + Expo SDK 52 | typechecked (no APK here) |
-| Backend | Python 3.11 + FastAPI | 165 tests + national hospital directory search |
+| Backend | Python 3.11 + FastAPI | 197 tests + national hospital directory search |
 | Main AI | Gemini (direct REST + LangChain) | keyed path; honest fallback |
-| RAG | LangChain Core + pgvector retrieval | pgvector live |
+| RAG | LangChain Core + pgvector retrieval | pgvector live; unified 5-dataset index implemented, production indexing approval-gated |
 | Embeddings | Gemini `text-embedding-004` / offline 768d fallback | named in every response |
 | Vector DB | pgvector 0.6.2 on PostgreSQL 16 | HNSW cosine, 12 vectors |
 | ML | XGBoost 3.2 + scikit-learn | benchmark fitted, not served (<300 records) |
@@ -66,6 +69,9 @@ cd backend
 python -m app.scripts.dev_postgres --data-dir /tmp/pulseline_pgdata
 export DATABASE_URL='postgresql+psycopg://postgres:@/postgres?host=/tmp/pulseline_pgdata'
 python -m app.scripts.seed && python -m app.scripts.index_vectors
+# Optional unified 5-dataset index (offline embeddings; safe sample):
+python -m app.scripts.index_rag migrate
+python -m app.scripts.index_rag index --execute --provider local --limit 20
 
 # Web (Node 20+)
 cd web && npm install && npm run dev        # http://localhost:3000
@@ -132,7 +138,7 @@ Details and gaps: [`docs/DATA_RESEARCH.md`](docs/DATA_RESEARCH.md).
 ## Testing
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest -q     # 165 passed, 2 skipped (OCR libGL here)
+cd backend && ../.venv/bin/python -m pytest -q     # 197 passed, 2 skipped (OCR libGL here)
 cd web && npm run build && npx tsc --noEmit        # clean
 cd mobile && npx tsc --noEmit                      # clean
 ```

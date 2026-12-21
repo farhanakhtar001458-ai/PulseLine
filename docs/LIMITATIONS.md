@@ -49,10 +49,19 @@ labelled as demo data in the UI and README.
 
 - **Database**: the default and the test suite use SQLite. The application was also executed
   against a real **PostgreSQL 16.2 + pgvector 0.6.2** server booted from the `pgserver` wheel:
-  all 23 tables created, seeded, 12 vectors written to `knowledge_vectors` with an HNSW cosine
-  index, and retrieval served by `pgvector_cosine`. **PostGIS is not included** in that build,
-  so `infra/db/postgres_init.sql` (PostGIS + RLS) is reviewed but not executed; distances use
-  haversine in Python. Row-level policies are still application-enforced and tested on SQLite.
+  all tables created, seeded, 12 vectors written to `knowledge_vectors` with an HNSW cosine
+  index, and retrieval served by `pgvector_cosine`. The unified RAG migration was applied
+  twice to that server; `embedding_vec`, generated `search_vector`, HNSW and GIN indexes were
+  present and hybrid retrieval returned `backend=pgvector`, `vector_used=true`. **PostGIS is
+  not included** in that build, so `infra/db/postgres_init.sql` (PostGIS + RLS) is reviewed
+  but not executed; distances use haversine in Python. Row-level policies are still
+  application-enforced and tested on SQLite.
+- **Unified RAG is not production-indexed yet.** The schema and pipeline are additive and
+  locally verified; the production dry run, migration, bulk embedding run and post-deploy
+  smoke tests remain approval-gated. Until indexing runs, the assistant uses the existing
+  12-document knowledge path as a fallback. `text-embedding-004` is a legacy model; changing
+  the embedding model requires a planned re-index because vectors from different models are
+  not comparable.
 - **Mobile**: TypeScript is type-checked; a device/APK build was **not** produced here (no
   Android SDK / EAS credentials). Expo config and EAS profile are included.
 - **OCR**: text-layer PDFs use pypdf; images and scanned PDFs use PaddleOCR PP-OCR v4 models

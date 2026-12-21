@@ -7,10 +7,10 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-178 passed, 2 skipped, 8 warnings in 8.81s
+197 passed, 2 skipped, 8 warnings in 8.12s
 ```
 
-Coverage by module (15 test files, 180 tests; 2 OCR tests skip when the host lacks libGL):
+Coverage by module (16 test files, 199 tests; 2 OCR tests skip when the host lacks libGL):
 
 | File | Tests | What it proves |
 | --- | ---: | --- |
@@ -29,6 +29,11 @@ Coverage by module (15 test files, 180 tests; 2 OCR tests skip when the host lac
 | `test_ingest_healthcare_data.py` | 8 | hospital CSV normalisation, bad-coordinate handling, CGHS/PM-JAY classification, multipliers, dedupe keys, idempotent upsert, credential redaction |
 | `test_hospital_directory_search.py` | 4 | all-India search by city/name/pincode, pagination, city counts, static route not shadowed by `/{provider_id}` |
 | `test_production_ingest_workflow.py` | 12 | production guard refuses non-Neon/non-TLS URLs, selects psycopg, never reveals host/password, detects partial raw input, requires timezone-aware backup time, rejects valued/verified API rows |
+| `test_unified_rag.py` | 19 | five-dataset index, English/Hindi/Hinglish retrieval, six named queries with IDs+sources, government vs provider labels, SQL filters, bounded results, duplicate/incremental/failed-embedding handling, assistant integration, emergency and API compatibility |
+
+A separate in-process PostgreSQL 16 + pgvector smoke run applied the additive migration twice,
+confirmed `embedding_vec`/`search_vector` + HNSW/GIN indexes, wrote 105 vectors and served
+`backend=pgvector`, `vector_used=true`. That run is not part of the SQLite pytest suite.
 
 The warnings are Starlette's `on_event` deprecation notice and PyMuPDF's `fitz` alias notice.
 There are no failures and no errors. The two skipped tests are RapidOCR tests: this sandbox could
@@ -213,7 +218,7 @@ following are request/response contract tests with a fake HTTP transport, not a 
 $ pytest app/tests/test_sarvam_voice.py -q
 22 passed
 $ pytest -q
-178 passed, 2 skipped, 8 warnings in 8.81s   # current full suite
+197 passed, 2 skipped, 8 warnings in 8.12s   # current full suite
 ```
 
 Covered and passing:

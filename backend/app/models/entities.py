@@ -519,3 +519,77 @@ class MedicalRate(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,
                                                  onupdate=utcnow)
+
+
+class RAGRecord(Base):
+    """Unified, additive retrieval index over the five healthcare datasets.
+
+    Relational tables remain the source of truth. Each row is a stable snapshot of one
+    source record (hospital, medical rate, provider, provider price or knowledge document)
+    with searchable text, an optional 768-dim embedding and enough structured metadata for
+    filtered retrieval. On PostgreSQL the SQL migration adds ``embedding_vec vector(768)``
+    and a generated ``search_vector tsvector`` column; the portable ``embedding`` JSON and
+    ``searchable_text`` columns keep SQLite/local development working without pgvector.
+    """
+
+    __tablename__ = "rag_records"
+    __table_args__ = (
+        UniqueConstraint("record_type", "source_table", "source_pk",
+                         name="uq_rag_records_type_source"),
+        Index("ix_rag_records_type_city", "record_type", "city"),
+        Index("ix_rag_records_type_state", "record_type", "state"),
+        Index("ix_rag_records_type_category", "record_type", "category"),
+        Index("ix_rag_records_type_verification", "record_type", "verification_status"),
+        Index("ix_rag_records_content_hash", "content_hash"),
+    )
+
+    # Stable, human-readable identifier: "<record_type>:<source_primary_key>".
+    id: Mapped[str] = mapped_column(String(300), primary_key=True)
+    record_type: Mapped[str] = mapped_column(String(40), index=True)
+    source_table: Mapped[str] = mapped_column(String(80))
+    source_pk: Mapped[str] = mapped_column(String(200))
+    searchable_text: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    embedding_provider: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    embedding_dimensions: Mapped[int] = mapped_column(Integer, default=768)
+    has_embedding: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    record_metadata: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    city: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    state: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    category: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    service: Mapped[str | None] = mapped_column(String(240), nullable=True, index=True)
+    verification_status: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    source_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,
+                                                 onupdate=utcnow)
+    indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RAGIndexRun(Base):
+    """Checkpoint for one idempotent, resumable unified-index run."""
+
+    __tablename__ = "rag_index_runs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    mode: Mapped[str] = mapped_column(String(30), default="incremental")
+    record_types: Mapped[str] = mapped_column(String(300), default="all")
+    embedding_provider: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="running", index=True)
+    cursor: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    current_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    processed: Mapped[int] = mapped_column(Integer, default=0)
+    indexed: Mapped[int] = mapped_column(Integer, default=0)
+    embedded: Mapped[int] = mapped_column(Integer, default=0)
+    skipped: Mapped[int] = mapped_column(Integer, default=0)
+    failed: Mapped[int] = mapped_column(Integer, default=0)
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,
+                                                 onupdate=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

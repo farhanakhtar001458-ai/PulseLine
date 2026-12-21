@@ -20,6 +20,8 @@ from app.models.entities import (  # noqa: F401
     PricingRecord,
     PricingSource,
     Provider,
+    RAGIndexRun,
+    RAGRecord,
     ReportExtraction,
     ReportFile,
     Service,
@@ -31,6 +33,6 @@ __all__ = [
     "AIConversation", "AIMessage", "Appointment", "AuditLog", "ConsentRecord",
     "CostPrediction", "Feedback", "HealthcarePlan", "HealthcarePlanItem", "HealthProfile",
     "KnowledgeDocument", "MedicalReport", "ModelVersion", "Notification", "PriceQuote",
-    "PriceVerification", "PricingRecord", "PricingSource", "Provider", "ReportExtraction",
-    "ReportFile", "Service", "User", "UserExpense",
+    "PriceVerification", "PricingRecord", "PricingSource", "Provider", "RAGIndexRun",
+    "RAGRecord", "ReportExtraction", "ReportFile", "Service", "User", "UserExpense",
 ]

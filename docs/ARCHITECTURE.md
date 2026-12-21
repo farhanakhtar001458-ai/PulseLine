@@ -58,8 +58,12 @@ The ML model is never allowed to replace that. `predict_cost` returns
 
 ```
 message → emergency check (108/112, stop) → diagnosis/prescription refusal
-        → pricing intent?  → pricing engine → verified ₹ + source URLs (follow-ups reuse the service)
-        → scope + retrieval → embeddings → pgvector cosine → history-aware LangChain/Gemini
+        → CGHS/PM-JAY rate intent? → unified medical-rate records → labelled benchmark + source
+        → pricing intent? → pricing engine → verified ₹ + source URLs (follow-ups reuse the service)
+        → scope + unified retrieval (hospital/rate/provider/price/knowledge)
+          → pgvector cosine + full-text + exact/structured filters (max 10 records)
+          → legacy knowledge retrieval for general education / pre-index fallback
+        → history-aware LangChain/Gemini
         → if no local match → general health education, explicitly labelled
         → if the model/DB fails → a specific provider/retrieval explanation (never a guessed fact)
 ```
