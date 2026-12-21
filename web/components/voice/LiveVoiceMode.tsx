@@ -479,31 +479,31 @@ export default function LiveVoiceMode({
       : "voice-orb";
 
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-[#062F33] text-white">
-      <div className="pointer-events-none absolute inset-0 aurora-mesh opacity-70" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(94,189,180,0.22),transparent_38%),radial-gradient(circle_at_15%_85%,rgba(56,189,248,0.10),transparent_45%)]" />
+    <div className="clinical-wash fixed inset-0 z-[70] flex flex-col overflow-hidden text-ink">
+      <div className="pointer-events-none absolute -left-24 top-[-10%] h-[420px] w-[420px] rounded-full bg-mint-soft/70 blur-3xl" />
+      <div className="pointer-events-none absolute -right-28 top-1/3 h-[380px] w-[380px] rounded-full bg-accent-soft/80 blur-3xl" />
 
-      <header className="relative z-10 flex items-center justify-between px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
+      <header className="glass-bar relative z-10 flex items-center justify-between border-b px-4 pb-2.5 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white shadow-[0_10px_24px_-16px_rgba(8,127,140,0.9)]">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M3 12h3l2-5 3 10 2-5h8" />
             </svg>
           </span>
           <div>
-            <p className="text-[13.5px] font-semibold leading-tight">PulseLine Live</p>
-            <p className="text-[10.5px] text-white/55">Real-time captions · browser speech</p>
+            <p className="text-[13.5px] font-semibold leading-tight tracking-[-0.01em]">PulseLine Live</p>
+            <p className="text-[10.5px] text-muted">Real-time captions · browser speech</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-200 sm:inline-flex">
-            <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-emerald-300" />
+          <span className="hidden items-center gap-1.5 rounded-full border border-mint/25 bg-mint-soft px-2.5 py-1 text-[10.5px] font-semibold text-mint sm:inline-flex">
+            <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-mint" />
             Live
           </span>
           <button
             type="button"
             onClick={endSession}
-            className="rounded-xl border border-white/15 px-3.5 py-2 text-[12px] font-semibold text-white/80 transition-colors hover:bg-white/10 focus-ring"
+            className="rounded-xl border border-line bg-white/70 px-3.5 py-2 text-[12px] font-semibold text-ink/80 transition-colors hover:bg-white focus-ring"
           >
             End
           </button>
@@ -511,7 +511,7 @@ export default function LiveVoiceMode({
       </header>
 
       <div className="relative z-10 grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[1.05fr_0.95fr] lg:grid-rows-1">
-        <section className="flex flex-col items-center justify-center px-5 pb-3 pt-1 sm:pb-6">
+        <section className="flex flex-col items-center justify-center px-5 pb-3 pt-4 sm:pb-6">
           <div className="relative flex h-[212px] w-[212px] items-center justify-center sm:h-[264px] sm:w-[264px]">
             <button
               type="button"
@@ -523,8 +523,8 @@ export default function LiveVoiceMode({
                 {[0, 1, 2, 3, 4].map((index) => (
                   <span
                     key={index}
-                    className={`voice-bar w-1.5 rounded-full bg-white/85 ${
-                      phase === "speaking" || phase === "listening" ? "" : "opacity-45"
+                    className={`voice-bar w-1.5 rounded-full bg-white ${
+                      phase === "speaking" || phase === "listening" ? "" : "opacity-55"
                     }`}
                     style={{
                       height: `${18 + (index % 3) * 12}px`,
@@ -538,25 +538,25 @@ export default function LiveVoiceMode({
             </button>
           </div>
 
-          <p className="mt-5 min-h-6 text-center text-[15px] font-medium text-white/90" aria-live="polite">
+          <p className="mt-5 min-h-6 text-center text-[15px] font-semibold tracking-[-0.01em] text-ink" aria-live="polite">
             {PHASE_LABEL[phase]}
           </p>
-          <p className="mt-1 max-w-[360px] text-center text-[11.5px] leading-relaxed text-white/50">
+          <p className="mt-1 max-w-[360px] text-center text-[11.5px] leading-relaxed text-muted">
             {sessionActive
               ? "Speak naturally. The words appear while you talk and are sent as soon as you pause."
               : "One tap starts live captions. No record button and no upload wait for each turn."}
           </p>
 
           {interim && (
-            <div className="mt-4 w-full max-w-[390px] rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-center text-[12.5px] leading-relaxed text-white/80">
-              <span className="mr-1.5 text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#9EDDD4]">Live</span>
+            <div className="glass-panel mt-4 w-full max-w-[390px] rounded-2xl px-3.5 py-2.5 text-center text-[12.5px] leading-relaxed text-ink/85">
+              <span className="mr-1.5 text-[9.5px] font-bold uppercase tracking-[0.12em] text-accent">Live</span>
               {interim}
-              <span className="ml-0.5 inline-block h-3 w-[2px] translate-y-0.5 animate-pulse-soft rounded bg-[#9EDDD4]" />
+              <span className="ml-0.5 inline-block h-3 w-[2px] translate-y-0.5 animate-pulse-soft rounded bg-accent" />
             </div>
           )}
 
           {note && (
-            <div className="mt-3 w-full max-w-[390px] rounded-xl border border-amber-200/20 bg-amber-100/[0.08] px-3.5 py-2.5 text-center text-[11.5px] leading-relaxed text-amber-100/90">
+            <div className="mt-3 w-full max-w-[390px] rounded-2xl border border-gold/25 bg-gold-soft/80 px-3.5 py-2.5 text-center text-[11.5px] leading-relaxed text-[#8a4b05]">
               {note}
             </div>
           )}
@@ -565,7 +565,7 @@ export default function LiveVoiceMode({
             <button
               type="button"
               onClick={() => void startSession()}
-              className="mt-5 inline-flex h-12 items-center justify-center rounded-2xl bg-white px-8 text-[14px] font-bold text-night shadow-[0_16px_40px_-18px_rgba(255,255,255,0.55)] transition-transform active:scale-[0.98]"
+              className="mt-5 inline-flex h-12 items-center justify-center rounded-2xl bg-accent px-8 text-[14px] font-bold text-white shadow-[0_18px_40px_-22px_rgba(8,127,140,0.85)] transition-transform hover:bg-accent-deep active:scale-[0.98]"
             >
               Start live conversation
             </button>
@@ -575,7 +575,7 @@ export default function LiveVoiceMode({
                 <button
                   type="button"
                   onClick={() => void playPausedAnswer()}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-[12.5px] font-bold text-night"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[12.5px] font-bold text-white hover:bg-accent-deep"
                 >
                   Play answer
                 </button>
@@ -586,14 +586,14 @@ export default function LiveVoiceMode({
                   stopSession(false);
                   onUseServer();
                 }}
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-[12.5px] font-semibold text-white/80 transition-colors hover:bg-white/10 focus-ring"
+                className="glass-tile inline-flex h-11 items-center gap-2 rounded-xl px-4 text-[12.5px] font-semibold text-ink/80 transition-colors hover:text-ink focus-ring"
               >
                 Use PulseLine voice
               </button>
               <button
                 type="button"
                 onClick={endSession}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-rose-500/90 px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-rose-500 focus-ring"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-alert px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#9c1e2b] focus-ring"
               >
                 End
               </button>
@@ -601,21 +601,21 @@ export default function LiveVoiceMode({
           )}
 
           {voiceConfigured === false && (
-            <p className="mt-3 max-w-[340px] text-center text-[11px] text-amber-200/80">
+            <p className="mt-3 max-w-[340px] text-center text-[11px] text-[#8a4b05]">
               Server text-to-speech is not configured. Live captions still work and answers appear as text.
             </p>
           )}
         </section>
 
-        <section className="mx-3 mb-3 flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.045] backdrop-blur-sm sm:mx-5 sm:mb-5 lg:my-5 lg:ml-0">
-          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/45">Live transcript</p>
-            <span className="text-[10px] text-white/35">{turns.length} turns</span>
+        <section className="glass-panel mx-3 mb-3 flex min-h-0 flex-col rounded-3xl sm:mx-5 sm:mb-5 lg:my-5 lg:ml-0">
+          <div className="flex items-center justify-between border-b border-line/70 px-4 py-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">Live transcript</p>
+            <span className="text-[10px] text-muted/80">{turns.length} turns</span>
           </div>
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-4 sm:px-4">
             {turns.length === 0 && !interim ? (
               <div className="flex h-full min-h-[120px] flex-col items-center justify-center px-6 text-center">
-                <p className="text-[12px] leading-relaxed text-white/45">
+                <p className="text-[12px] leading-relaxed text-muted">
                   Your words appear here while you speak. PulseLine then answers from its verified records
                   and the reply is spoken back to you.
                 </p>
@@ -627,8 +627,8 @@ export default function LiveVoiceMode({
                     <div
                       className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed ${
                         turn.role === "user"
-                          ? "bg-accent text-white"
-                          : "border border-white/10 bg-white/[0.06] text-white/85"
+                          ? "bg-accent text-white shadow-[0_14px_30px_-24px_rgba(8,127,140,0.9)]"
+                          : "glass-tile text-ink/90"
                       }`}
                     >
                       <p className="whitespace-pre-wrap">{turn.text}</p>
@@ -637,7 +637,7 @@ export default function LiveVoiceMode({
                 ))}
                 {interim && (
                   <div className="flex justify-end">
-                    <div className="max-w-[88%] rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-white/80">
+                    <div className="max-w-[88%] rounded-2xl border border-accent/20 bg-accent-soft/80 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-accent-deep">
                       {interim}
                     </div>
                   </div>
@@ -646,9 +646,9 @@ export default function LiveVoiceMode({
             )}
             {(phase === "thinking" || phase === "requesting") && (
               <div className="flex justify-start">
-                <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5">
-                  <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-[#9EDDD4]" />
-                  <span className="text-[10.5px] text-white/55">
+                <div className="glass-tile flex items-center gap-1.5 rounded-full px-3 py-1.5">
+                  <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-accent" />
+                  <span className="text-[10.5px] text-muted">
                     {phase === "requesting" ? "Starting microphone…" : "Checking PulseLine records…"}
                   </span>
                 </div>
@@ -656,7 +656,7 @@ export default function LiveVoiceMode({
             )}
             <div ref={transcriptEndRef} />
           </div>
-          <div className="border-t border-white/10 px-4 py-2.5 text-[9.5px] leading-relaxed text-white/35">
+          <div className="border-t border-line/70 px-4 py-2.5 text-[9.5px] leading-relaxed text-muted/90">
             Live mode uses your browser&apos;s speech recognition service. Audio is not sent to PulseLine for
             transcription in this mode. Answers still come from PulseLine records, and speech playback uses
             Sarvam when configured.

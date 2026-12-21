@@ -292,7 +292,10 @@ export type ChatFacilityCard = {
   amount_text?: string | null;
   amount_min?: number | null;
   amount_max?: number | null;
+  amount_point?: number | null;
   price_nature: "verified_price" | "modelled_estimate" | "no_price_data";
+  /** Cheapest attributable option in this answer, so the UI can mark it. */
+  is_lowest?: boolean;
   badge?: string;
   phone?: string | null;
   directions_url: string;

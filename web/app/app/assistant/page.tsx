@@ -634,8 +634,8 @@ export default function AssistantPage() {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface/95 px-3 backdrop-blur md:px-5">
+      <div className="clinical-wash flex min-w-0 flex-1 flex-col">
+        <header className="glass-bar sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b px-3 md:px-5">
           <Link
             href="/app"
             aria-label="Back to PulseLine home"
@@ -997,7 +997,7 @@ function SidebarContent({
 function Welcome({ onPrompt }: { onPrompt: (prompt: (typeof PROMPTS)[number]) => void }) {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[820px] flex-col justify-center px-4 py-8 sm:px-6">
-      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-7">
+      <div className="glass-panel rounded-3xl p-5 sm:p-7">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-mint/30 bg-mint-soft px-2.5 py-1 text-[10.5px] font-semibold text-[#0f5f42]">
           <span className="h-1.5 w-1.5 rounded-full bg-mint" aria-hidden />
           Grounded in PulseLine records
@@ -1025,7 +1025,7 @@ function Welcome({ onPrompt }: { onPrompt: (prompt: (typeof PROMPTS)[number]) =>
             key={prompt.title}
             type="button"
             onClick={() => onPrompt(prompt)}
-            className="group flex min-h-[76px] items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-left transition-colors hover:border-accent/40 hover:bg-mint-soft/40 focus-ring"
+            className="glass-tile group flex min-h-[76px] items-start gap-3 rounded-2xl px-3.5 py-3 text-left transition-all hover:border-accent/40 hover:shadow-[0_18px_36px_-28px_rgba(8,127,140,0.7)] focus-ring"
           >
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-mint-soft text-accent-deep">
               {prompt.icon}
@@ -1046,6 +1046,10 @@ function Welcome({ onPrompt }: { onPrompt: (prompt: (typeof PROMPTS)[number]) =>
       </p>
     </div>
   );
+}
+
+function pricedCount(cards: ChatFacilityCard[]) {
+  return cards.filter((card) => card.price_nature !== "no_price_data" && card.amount_text).length;
 }
 
 const UserMessage = memo(function UserMessage({ message }: { message: UiMessage }) {
@@ -1140,71 +1144,99 @@ const AssistantMessage = memo(function AssistantMessage({
         )}
 
         {!message.streaming && message.cards && message.cards.length > 0 && (
-          <div className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
-            <div className="flex items-center justify-between gap-2 border-b border-line bg-canvas/70 px-3 py-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted">
+          <div className="mt-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
+              <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted">
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" />
+                  <circle cx="12" cy="10" r="2.4" />
+                </svg>
                 Facilities, prices &amp; directions
               </span>
               <span className="text-[10.5px] text-muted">
-                {message.cards.length} {message.cards.length === 1 ? "facility" : "facilities"}
+                {message.cards.length} listed
+                {pricedCount(message.cards) > 0 && ` · ${pricedCount(message.cards)} with a published price`}
               </span>
             </div>
-            <ul className="divide-y divide-line">
-              {message.cards.map((card, index) => (
-                <li
-                  key={`${card.name}-${index}`}
-                  className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-3 py-2.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[12.5px] font-medium text-ink">{card.name}</p>
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      {[card.locality, card.city, card.state].filter(Boolean).join(", ") || "Location not published"}
-                    </p>
-                    {card.phone && (
-                      <a
-                        href={`tel:${card.phone.replace(/\s/g, "")}`}
-                        className="text-[11px] text-accent hover:underline"
+
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {message.cards.map((card, index) => {
+                const lowest = Boolean(card.is_lowest);
+                return (
+                  <li
+                    key={`${card.name}-${index}`}
+                    className={cx(
+                      "glass-tile relative flex min-w-0 flex-col gap-1.5 rounded-2xl px-3 py-2.5",
+                      lowest && "glass-tile-lowest"
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[12.5px] font-semibold text-ink">{card.name}</p>
+                        <p className="mt-0.5 truncate text-[10.5px] text-muted">
+                          {[card.locality, card.city, card.state].filter(Boolean).join(", ") ||
+                            "Location not published"}
+                        </p>
+                      </div>
+                      <span
+                        className={cx(
+                          "shrink-0 rounded-full border px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.08em]",
+                          card.price_nature === "verified_price"
+                            ? "border-mint/30 bg-mint-soft text-[#0d6b4f]"
+                            : card.price_nature === "modelled_estimate"
+                            ? "border-gold/30 bg-gold-soft text-[#8a4b05]"
+                            : "border-line bg-white/70 text-muted"
+                        )}
                       >
-                        {card.phone}
-                      </a>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {card.amount_text && (
-                      <span className="tabular text-[12.5px] font-semibold text-ink">{card.amount_text}</span>
-                    )}
-                    <span
-                      className={cx(
-                        "rounded-full border px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em]",
-                        card.price_nature === "verified_price"
-                          ? "border-mint/30 bg-mint-soft text-[#0d6b4f]"
+                        {card.price_nature === "verified_price"
+                          ? "published"
                           : card.price_nature === "modelled_estimate"
-                          ? "border-gold/30 bg-gold-soft text-[#8a4b05]"
-                          : "border-line bg-canvas text-muted"
+                          ? "modelled"
+                          : "no price"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="tabular text-[17px] font-semibold leading-none tracking-[-0.01em] text-ink">
+                        {card.amount_text || "Price not published"}
+                      </span>
+                      {lowest && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-accent px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.08em] text-white">
+                          <span className="h-1 w-1 rounded-full bg-white" />
+                          lowest
+                        </span>
                       )}
-                    >
-                      {card.price_nature === "verified_price"
-                        ? "published price"
-                        : card.price_nature === "modelled_estimate"
-                        ? "modelled"
-                        : "no price"}
-                    </span>
-                    {card.directions_url && (
-                      <a
-                        href={card.directions_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas px-2 py-1 text-[11px] font-medium text-accent hover:border-accent/40"
-                      >
-                        Directions
-                        <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M7 17 17 7M9 7h8v8" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </a>
-                    )}
-                  </div>
-                </li>
-              ))}
+                    </div>
+
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                      {card.phone && (
+                        <a
+                          href={`tel:${card.phone.replace(/\s/g, "")}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-line/80 bg-white/70 px-2 py-1 text-[10.5px] font-medium text-ink/80 transition-colors hover:border-accent/30 hover:text-accent"
+                        >
+                          <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.9">
+                            <path d="M5 4h3.4l1.6 4-2 1.4a11 11 0 0 0 5.6 5.6l1.4-2 4 1.6V19a1.6 1.6 0 0 1-1.8 1.6A15.4 15.4 0 0 1 3.4 5.8 1.6 1.6 0 0 1 5 4Z" strokeLinejoin="round" />
+                          </svg>
+                          {card.phone}
+                        </a>
+                      )}
+                      {card.directions_url && (
+                        <a
+                          href={card.directions_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-accent/95 px-2.5 py-1 text-[10.5px] font-semibold text-white transition-colors hover:bg-accent-deep"
+                        >
+                          Directions
+                          <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="2.4">
+                            <path d="M7 17 17 7M9 7h8v8" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}
@@ -1228,35 +1260,58 @@ const AssistantMessage = memo(function AssistantMessage({
         )}
 
         {message.sources && message.sources.length > 0 && (
-          <details className="mt-3 rounded-xl border border-line bg-accent-soft/45 px-3 py-2.5 text-[11.5px] open:bg-accent-soft/70">
-            <summary className="cursor-pointer list-none select-none text-muted marker:hidden">
-              <span className="inline-flex items-center gap-1.5 hover:text-ink">
+          <details className="glass-panel mt-3 rounded-2xl px-3 py-2.5 text-[11.5px] open:pb-3">
+            <summary className="cursor-pointer list-none select-none marker:hidden">
+              <span className="inline-flex flex-wrap items-center gap-1.5 text-muted hover:text-ink">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
                   <path d="M4 5h7v14H4zM13 5h7v14h-7z" />
                 </svg>
-                Grounded in {message.sources.length} verified source{message.sources.length > 1 ? "s" : ""}
-                <span className="text-muted/70">· {message.sources[0]?.retriever ? message.sources[0].retriever.replaceAll("_", " ") : "PulseLine records"}</span>
+                <span className="font-semibold text-ink/80">
+                  {message.sources.length} source{message.sources.length > 1 ? "s" : ""}
+                </span>
+                {message.engine?.includes("pricing") || message.engine?.includes("cost") ? (
+                  <span>· the price above comes from these records</span>
+                ) : (
+                  <span>· PulseLine records</span>
+                )}
               </span>
             </summary>
             <ul className="mt-2 space-y-1.5 border-t border-line/70 pt-2">
               {message.sources.map((source, index) => (
-                <li key={`${source.title}-${index}`} className="flex flex-wrap items-baseline gap-x-1.5">
+                <li
+                  key={`${source.title}-${index}`}
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-white/70 bg-white/55 px-2 py-1.5"
+                >
                   {source.source_url ? (
                     <a
                       href={source.source_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="font-medium text-accent underline decoration-accent/30 underline-offset-2 hover:decoration-accent"
+                      className="min-w-0 flex-1 truncate font-medium text-accent underline decoration-accent/25 underline-offset-2 hover:decoration-accent"
                     >
                       {source.title}
                     </a>
                   ) : (
-                    <span className="font-medium text-ink">{source.title}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium text-ink">{source.title}</span>
                   )}
-                  <span className="text-[10.5px] text-muted">
-                    {source.retriever ? source.retriever.replaceAll("_", " ") : ""}
-                    {typeof source.score === "number" ? ` · ${Math.round(source.score * 100)}% match` : ""}
-                  </span>
+                  {source.verification_status && (
+                    <span
+                      className={cx(
+                        "shrink-0 rounded-full border px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.08em]",
+                        source.verification_status === "verified_price" ||
+                          source.verification_status === "government_reference_rate"
+                          ? "border-mint/30 bg-mint-soft text-[#0d6b4f]"
+                          : "border-line bg-canvas text-muted"
+                      )}
+                    >
+                      {source.verification_status.replaceAll("_", " ")}
+                    </span>
+                  )}
+                  {typeof source.score === "number" && (
+                    <span className="shrink-0 text-[10px] text-muted">
+                      {Math.round(source.score * 100)}% match
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

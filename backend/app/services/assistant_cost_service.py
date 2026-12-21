@@ -220,6 +220,29 @@ def _locality_index(db: Session) -> dict[str, tuple[str, str | None]]:
     return out
 
 
+# "Indore me", "Bhopal mein", "in Indore" — a capitalised place the indexes did not match.
+_NAMED_PLACE = re.compile(
+    r"\b(?:in|at)\s+([A-Z][A-Za-z]{2,})|\b([A-Z][A-Za-z]{2,})\s+(?:me|mein|में)\b"
+)
+
+
+def _named_place(message: str) -> str | None:
+    match = _NAMED_PLACE.search(message)
+    if not match:
+        return None
+    name = match.group(1) or match.group(2)
+    # Sentence-start words and service words are not places.
+    if not name or _norm(name) in _NON_PLACE_WORDS:
+        return None
+    return name
+
+
+_NON_PLACE_WORDS = {
+    "what", "which", "where", "when", "how", "does", "cost", "price", "rate", "mri", "ct",
+    "scan", "blood", "test", "report", "sir", "madam", "please", "pulseline",
+}
+
+
 def resolve_place(db: Session, message: str) -> Place:
     text = _norm(message)
     best: tuple[int, Place] | None = None
@@ -250,6 +273,13 @@ def resolve_place(db: Session, message: str) -> Place:
         if place.state is None and place.city:
             place.state = _city_index(db).get(place.city.lower(), (None, place.city, 0))[0]
         return place
+
+    # A named place we could not resolve must not inherit the Bhopal default: answering an
+    # Indore question with Bhopal prices would be a fabricated location. "Indore me ..." /
+    # "... in Indore" is treated as that place, and the answer says what is missing.
+    named = _named_place(message)
+    if named:
+        return Place(city=named, state=None, label=named, explicit=True)
 
     return Place(
         city="Bhopal",
@@ -394,7 +424,7 @@ def answer(
     service_text: str | None = None,
     history: list[dict] | None = None,
     force: bool = False,
-    limit: int = 5,
+    limit: int = 20,
 ) -> dict | None:
     """Answer a cost / "where do I go" question, or return None to let RAG answer.
 
@@ -427,19 +457,49 @@ def answer(
         verified = pricing_estimate(db, {"service_key": service["key"], "city": "Bhopal"})
 
     if verified and verified.get("status") == "ok" and verified.get("estimate"):
-        return _verified_answer(verified, place, language, match, limit, message)
+        return _verified_answer(db, verified, place, language, match, limit, message)
     return _modelled_answer(db, service_row, place, language, match, limit, verified, message)
+
+
+# Chat text lists this many providers before deferring to the cards; the cards themselves are
+# never truncated below the number of providers on record.
+TEXT_BULLET_LIMIT = 6
 
 
 def _facility_card(entry: dict, *, label: str, badge: str) -> dict:
     return {"kind": "facility", "label": label, "badge": badge, **entry}
 
 
-def _verified_answer(result: dict, place: Place, language: str, match: ServiceMatch,
+def _other_bhopal_providers(db: Session, place: Place, priced_names: set[str],
+                            limit: int = 12) -> list[Provider]:
+    """Directory providers in the same city that carry no published price for this test.
+
+    The price answer must still name every provider the directory holds for that city — a
+    facility without a rate is listed with "price not published" instead of being dropped.
+    """
+    if not place.city:
+        return []
+    rows = db.scalars(
+        select(Provider)
+        .where(func.lower(Provider.city) == place.city.strip().lower())
+        .order_by(Provider.name)
+    ).all()
+    extras = [row for row in rows if _norm_name(row.name) not in priced_names]
+    return extras[:limit]
+
+
+def _norm_name(name: str | None) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (name or "").lower()).strip()
+
+
+def _verified_answer(db: Session, result: dict, place: Place, language: str, match: ServiceMatch,
                      limit: int, message: str) -> dict:
     service = result["service"]
     estimate = result["estimate"]
+    # Every attributable Bhopal price on record for this exact protocol — the cards are the
+    # answer for "kahan se karwau", so they must not stop at an arbitrary first four.
     prices = result.get("providers", [])[:limit]
+    cheapest = prices[0] if prices else None  # pricing_service sorts cheapest-first
 
     head = _sentence(
         language,
@@ -466,21 +526,34 @@ def _verified_answer(result: dict, place: Place, language: str, match: ServiceMa
                  f"based (confidence: {result.get('confidence')}).",
     )
 
-    lines = [head, range_line, basis, ""]
+    lines = [head]
+    if cheapest:
+        lines.append(_sentence(
+            language,
+            en=f"Lowest published price: {_money(cheapest['price'])} at {cheapest['provider_name']}.",
+            hi=f"सबसे सस्ता प्रकाशित रेट: {_money(cheapest['price'])} — {cheapest['provider_name']}।",
+            hinglish=f"Sabse sasta published price: {_money(cheapest['price'])} — {cheapest['provider_name']}.",
+        ))
+    lines += [range_line, basis, ""]
     cards: list[dict] = []
-    lines.append(_sentence(language, en="Facilities and directions:",
-                           hi="सुविधाएँ और दिशाएँ:", hinglish="Facilities aur directions:"))
-    for item in prices:
+    lines.append(_sentence(
+        language,
+        en=f"Facilities and directions ({len(prices)} providers on record):",
+        hi=f"सुविधाएँ और दिशाएँ ({len(prices)} प्रदाता रिकॉर्ड में):",
+        hinglish=f"Facilities aur directions ({len(prices)} providers record me):",
+    ))
+    for index, item in enumerate(prices):
         directions = _maps_url(item["provider_name"], place.city, place.state,
                                item.get("lat"), item.get("lon"))
-        bits = [f"{item['provider_name']} — {_money(item['price'])}"]
-        where = ", ".join(filter(None, [item.get("locality"), place.city]))
-        if where:
-            bits.append(where)
-        if item.get("phone"):
-            bits.append(item["phone"])
-        lines.append("• " + " · ".join(bits))
-        lines.append(f"  {_sentence(language, en='Directions', hi='दिशा', hinglish='Directions')}: {directions}")
+        if index < TEXT_BULLET_LIMIT:
+            # The chat text stays readable; every provider still gets a card below.
+            bits = [f"{item['provider_name']} — {_money(item['price'])}"]
+            where = ", ".join(filter(None, [item.get("locality"), place.city]))
+            if where:
+                bits.append(where)
+            if item.get("phone"):
+                bits.append(item["phone"])
+            lines.append("• " + " · ".join(bits))
         cards.append(_facility_card({
             "name": item["provider_name"],
             "city": place.city,
@@ -488,8 +561,10 @@ def _verified_answer(result: dict, place: Place, language: str, match: ServiceMa
             "locality": item.get("locality"),
             "amount_min": item["price"],
             "amount_max": item["price"],
+            "amount_point": item["price"],
             "amount_text": _money(item["price"]),
             "price_nature": "verified_price",
+            "is_lowest": index == 0,
             "badge": _sentence(language, en="published price", hi="प्रकाशित कीमत",
                                hinglish="published price"),
             "phone": _mask_phone(item.get("phone")),
@@ -497,14 +572,60 @@ def _verified_answer(result: dict, place: Place, language: str, match: ServiceMa
             "source_url": item.get("source_url"),
         }, label=f"{item['provider_name']}, {place.label}", badge="verified_price"))
 
-    if len(prices) > 1 and wants_comparison(message):
-        cheapest = prices[0]  # the list is sorted cheapest-first
+    if len(prices) > TEXT_BULLET_LIMIT:
+        more = len(prices) - TEXT_BULLET_LIMIT
         lines.append(_sentence(
             language,
-            en=f"Cheapest option: {cheapest['provider_name']} — {_money(cheapest['price'])}.",
-            hi=f"सबसे सस्ता विकल्प: {cheapest['provider_name']} — {_money(cheapest['price'])}.",
-            hinglish=f"Sabse sasta option: {cheapest['provider_name']} — {_money(cheapest['price'])}.",
+            en=f"…and {more} more provider{'s' if more != 1 else ''} — every one is listed below with its price and directions.",
+            hi=f"…और {more} प्रदाता — नीचे हर एक की कीमत और दिशा दी गई है।",
+            hinglish=f"…aur {more} providers — neeche har ek ki price aur directions di hui hain.",
         ))
+
+    extras = _other_bhopal_providers(
+        db, place, {_norm_name(item["provider_name"]) for item in prices}
+    )
+    if extras:
+        lines.append("")
+        lines.append(_sentence(
+            language,
+            en=(f"Also listed in {place.label} — no published price for this test, call to confirm:"),
+            hi=(f"{place.label} में भी सूचीबद्ध — इस जाँच का प्रकाशित रेट नहीं है, पुष्टि के लिए कॉल करें:"),
+            hinglish=(f"{place.label} me bhi listed — is test ka published rate nahi hai, confirm karne ke liye call karein:"),
+        ))
+        for extra in extras[:TEXT_BULLET_LIMIT]:
+            bits = [extra.name]
+            if extra.locality:
+                bits.append(extra.locality)
+            if extra.phone:
+                bits.append(extra.phone)
+            lines.append("• " + " · ".join(bits))
+        if len(extras) > TEXT_BULLET_LIMIT:
+            more_extra = len(extras) - TEXT_BULLET_LIMIT
+            lines.append(_sentence(
+                language,
+                en=f"…and {more_extra} more — all listed below with directions.",
+                hi=f"…और {more_extra} — नीचे सभी दिशाओं के साथ।",
+                hinglish=f"…aur {more_extra} — neeche sab directions ke saath.",
+            ))
+        for extra in extras:
+            lines_directions = _maps_url(extra.name, extra.city, extra.state, extra.lat, extra.lon)
+            cards.append(_facility_card({
+                "name": extra.name,
+                "city": extra.city,
+                "state": extra.state,
+                "locality": extra.locality,
+                "amount_min": None,
+                "amount_max": None,
+                "amount_point": None,
+                "amount_text": None,
+                "price_nature": "no_price_data",
+                "is_lowest": False,
+                "badge": _sentence(language, en="price not published", hi="कीमत प्रकाशित नहीं",
+                                   hinglish="price not published"),
+                "phone": _mask_phone(extra.phone),
+                "directions_url": lines_directions,
+                "source_url": extra.source_url,
+            }, label=f"{extra.name}, {place.label}", badge="no_price_data"))
 
     note = _sentence(
         language,
@@ -517,12 +638,16 @@ def _verified_answer(result: dict, place: Place, language: str, match: ServiceMa
     )
     lines += ["", note]
 
+    # One source per provider, with the amount it supports — "verified sources" must show the
+    # same complete set the cards do, not a sample of four.
     sources = [
         {
-            "title": f"{item['provider_name']} price",
+            "title": f"{item['provider_name']} — {_money(item['price'])}",
             "source_url": item["source_url"],
             "verification_status": item["verification_status"],
             "last_verified_at": item["last_verified_at"],
+            "amount": item["price"],
+            "price_nature": "verified_price",
         }
         for item in prices
     ]
@@ -534,6 +659,13 @@ def _verified_answer(result: dict, place: Place, language: str, match: ServiceMa
         "method": "published provider prices",
         "service": service,
         "place": {"city": place.city, "state": place.state, "label": place.label},
+        "providers": len(prices),
+        "directory_providers": len(extras),
+        "lowest": (
+            {"provider": cheapest["provider_name"], "amount": cheapest["price"],
+             "source_url": cheapest.get("source_url")}
+            if cheapest else None
+        ),
     }
     return {
         "answer": "\n".join(lines),
@@ -591,8 +723,6 @@ def _modelled_answer(db: Session, service: Service, place: Place, language: str,
                 if item.get("phone"):
                     bits.append(item["phone"])
                 lines.append("• " + " · ".join(bits))
-                lines.append(f"  {_sentence(language, en='Directions', hi='दिशा', hinglish='Directions')}: "
-                             f"{item['directions_url']}")
         cards = [
             _facility_card({
                 "name": item["name"],
@@ -647,7 +777,19 @@ def _modelled_answer(db: Session, service: Service, place: Place, language: str,
                   f"{tier.get('tier', 'Y')} × facility type ±18%. {NOT_A_QUOTE['hinglish']}"),
     )
 
-    lines = [head, range_line, method]
+    lines = [head]
+    if facilities:
+        lowest = facilities[0]  # modelled_pricing_service sorts by modelled amount
+        lines.append(_sentence(
+            language,
+            en=(f"Lowest modelled estimate: {_money(lowest['modelled_amount'])} at {lowest['name']} "
+                f"({_money(lowest['modelled_min'])}–{_money(lowest['modelled_max'])})."),
+            hi=(f"सबसे कम मॉडल अनुमान: {_money(lowest['modelled_amount'])} — {lowest['name']} "
+                f"({_money(lowest['modelled_min'])}–{_money(lowest['modelled_max'])})."),
+            hinglish=(f"Sabse kam model estimate: {_money(lowest['modelled_amount'])} — {lowest['name']} "
+                      f"({_money(lowest['modelled_min'])}–{_money(lowest['modelled_max'])})."),
+        ))
+    lines += [range_line, method]
     if category_note:
         lines.append(category_note)
     lines.append("")
@@ -662,18 +804,21 @@ def _modelled_answer(db: Session, service: Service, place: Place, language: str,
 
     cards: list[dict] = []
     if facilities:
-        lines.append(_sentence(language, en="Facilities and directions:",
-                               hi="सुविधाएँ और दिशाएँ:", hinglish="Facilities aur directions:"))
-        for item in facilities:
-            bits = [item["name"]]
-            if item.get("city"):
-                bits.append(item["city"])
-            if item.get("phone"):
-                bits.append(item["phone"])
-            bits.append(f"{_money(item['modelled_min'])}–{_money(item['modelled_max'])}")
-            lines.append("• " + " · ".join(bits))
-            lines.append(f"  {_sentence(language, en='Directions', hi='दिशा', hinglish='Directions')}: "
-                         f"{item['directions_url']}")
+        lines.append(_sentence(
+            language,
+            en=f"Facilities and directions ({len(facilities)} on record):",
+            hi=f"सुविधाएँ और दिशाएँ ({len(facilities)} रिकॉर्ड में):",
+            hinglish=f"Facilities aur directions ({len(facilities)} record me):",
+        ))
+        for index, item in enumerate(facilities):
+            if index < TEXT_BULLET_LIMIT:
+                bits = [item["name"]]
+                if item.get("city"):
+                    bits.append(item["city"])
+                if item.get("phone"):
+                    bits.append(item["phone"])
+                bits.append(f"{_money(item['modelled_min'])}–{_money(item['modelled_max'])}")
+                lines.append("• " + " · ".join(bits))
             cards.append(_facility_card({
                 "name": item["name"],
                 "city": item.get("city"),
@@ -684,6 +829,7 @@ def _modelled_answer(db: Session, service: Service, place: Place, language: str,
                 "amount_point": item["modelled_amount"],
                 "amount_text": f"{_money(item['modelled_min'])}–{_money(item['modelled_max'])}",
                 "price_nature": "modelled_estimate",
+                "is_lowest": index == 0,
                 "badge": _sentence(language, en="modelled", hi="मॉडल", hinglish="modelled"),
                 "phone": item.get("phone"),
                 "directions_url": item["directions_url"],
@@ -700,16 +846,13 @@ def _modelled_answer(db: Session, service: Service, place: Place, language: str,
                      "directions nahi de sakta. /app/directory me 700+ cities hain.",
         ))
 
-    if len(facilities) > 1 and wants_comparison(message):
-        cheapest = min(facilities, key=lambda item: item["modelled_amount"])
+    if len(facilities) > TEXT_BULLET_LIMIT:
+        more = len(facilities) - TEXT_BULLET_LIMIT
         lines.append(_sentence(
             language,
-            en=f"Cheapest listed option: {cheapest['name']} — {_money(cheapest['modelled_amount'])} "
-               f"({_money(cheapest['modelled_min'])}–{_money(cheapest['modelled_max'])}).",
-            hi=f"सबसे सस्ता विकल्प: {cheapest['name']} — {_money(cheapest['modelled_amount'])} "
-               f"({_money(cheapest['modelled_min'])}–{_money(cheapest['modelled_max'])}).",
-            hinglish=f"Sabse sasta option: {cheapest['name']} — {_money(cheapest['modelled_amount'])} "
-                     f"({_money(cheapest['modelled_min'])}–{_money(cheapest['modelled_max'])}).",
+            en=f"…and {more} more facilit{'ies' if more != 1 else 'y'} — all listed below with directions.",
+            hi=f"…और {more} सुविधाएँ — नीचे सभी दिशाओं के साथ दी गई हैं।",
+            hinglish=f"…aur {more} facilities — neeche sab directions ke saath di hui hain.",
         ))
 
     note = _sentence(
@@ -730,7 +873,7 @@ def _modelled_answer(db: Session, service: Service, place: Place, language: str,
             "source_url": schedule["source_url"],
             "verification_status": "government_reference_rate",
         })
-    for item in facilities[:2]:
+    for item in facilities:
         if item.get("source_url"):
             sources.append({
                 "title": f"{item['name']} — directory record",
@@ -752,6 +895,12 @@ def _modelled_answer(db: Session, service: Service, place: Place, language: str,
             "amount": schedule.get("amount"),
             "source_url": schedule.get("source_url"),
         },
+        "facilities": len(facilities),
+        "lowest": (
+            {"provider": facilities[0]["name"], "amount": facilities[0]["modelled_amount"],
+             "source_url": facilities[0].get("source_url")}
+            if facilities else None
+        ),
     }
     return {
         "answer": "\n".join(lines),

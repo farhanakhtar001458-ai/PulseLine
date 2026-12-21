@@ -109,20 +109,59 @@ signed in as the demo patient (or the admin account for `/admin`). Full-page, 14
 ### Mobile dashboard (390 px)
 ![Mobile dashboard before and after](ui-2.0/07-mobile-home-before-after.jpg)
 
-## 5. Deliberately unchanged
+## 5. Assistant, sources and voice — second pass
+
+The assistant answers were already price-first, but three things were still wrong for a chat people
+actually use: only the first five priced providers reached "verified sources", the cheapest option was
+only named when the question said "compare", and both chat cards and voice mode were plain white cards
+inside a dark full-screen voice page. This pass fixes the data selection and rebuilds the surfaces in
+glass.
+
+**Backend (one service file, no route/schema/data change).** `assistant_cost_service` now:
+
+- returns every attributable price for the protocol (limit raised from 5 to 20) — Bhopal holds four
+  published MRI prices today, and all four now reach the sources list, each titled with its amount
+  (`Choice Pathlab — ₹4,098`);
+- appends the rest of the city's directory providers as cards labelled **price not published**, so a
+  Bhopal answer shows all 16 listed providers, not only the priced ones;
+- always states the lowest option (`Sabse sasta published price: ₹4,098 — Choice Pathlab`, and
+  `Lowest modelled estimate` for other cities), independent of how the question is phrased;
+- drops raw Google Maps URLs from the prose (both voice and text read badly) — the map link stays on
+  the card and in its source record;
+- refuses to inherit the Bhopal default for a named city it cannot resolve (`"Indore me"` is answered
+  as Indore with what is missing, never with Bhopal prices).
+
+**Frontend.** A shared `glass-panel` / `glass-tile` / `glass-bar` language on the clinical wash:
+thread composer, facility cards, sources panel, header, and both voice overlays (live browser-caption
+mode and the Sarvam hands-free fallback). Facility cards are a two-column glass grid; the cheapest
+option carries a teal ring and a **LOWEST** chip; directions stay a one-tap button; the sources panel is
+collapsed by default and shows each price with its verification status.
+
+### Assistant thread and facility cards
+![Chat before and after](ui-2.0/08-chat-before-after.jpg)
+
+### Voice mode
+![Voice mode before and after](ui-2.0/09-voice-before-after.jpg)
+
+### Mobile chat (390 px)
+![Mobile chat before and after](ui-2.0/10-chat-mobile-before-after.jpg)
+
+## 6. Deliberately unchanged
 
 - Login and registration keep the glass treatment the user approved; only the accent ramp moved from
   violet/indigo to teal/mint.
-- All API calls, payload shapes, auth flows, SSE handling, safety guards, and every backend file.
+- All API calls, payload shapes, auth flows, SSE handling and safety guards.
 - Pricing engines, RAG retrieval, matching rules, and database contents.
+- The one backend change is the assistant cost answer described in section 5; no route, schema,
+  migration, seed or pricing rule was touched.
 
-## 6. Verification
+## 7. Verification
 
 | Check | Result |
 | --- | --- |
 | `tsc --noEmit` | clean |
 | `next build` | 19 routes compiled |
-| `pytest -q` (backend) | 230 passed, 2 skipped |
+| `pytest -q` (backend) | 233 passed, 2 skipped (3 new tests for sources, lowest price, unknown city) |
 | Route smoke test (`next start`) | `/`, `/login`, `/register`, `/app`, all 12 app routes, `/admin` → 200 |
 | API bindings | health, catalog, reference-rates, provider-records, hospitals/nearby, hospitals/search(+cities/states), emergency/guidance, costs/modelled → 200 |
 | Banned patterns | no `indigo|violet|fuchsia` classes in app/components; no full-page navy; no gradient text |

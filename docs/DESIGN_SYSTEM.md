@@ -60,7 +60,22 @@ backgrounds, per-card rainbow gradients, text-clipped gradients.
 | `Skeleton`, `ErrorNote`, `Modal` | Loading, `role="alert"`, focus-return dialog |
 | `money`, `dateShort`, `cx` | `₹` with Indian grouping, `dd Mon yyyy` |
 
-## 5. Navigation model
+## 5. Glass surfaces
+
+One glass language covers the chat and voice surfaces; everything else stays flat white.
+
+| Utility | Used on | Rules |
+| --- | --- | --- |
+| `.glass-panel` | chat composer, sources panel, welcome hero, voice transcript, voice page headers | white → mint tint at 10–14% opacity, 1px white edge plus a `#E2EBE9` hairline, `backdrop-filter: blur(22px) saturate(155%)` |
+| `.glass-tile` | facility cards, prompt cards, voice secondary buttons, transcript bubbles | 78% white → 58% mint, 16px blur, no heavy shadow |
+| `.glass-tile-lowest` | the cheapest facility card only | teal 34% border + 16% ring; the price also carries a `LOWEST` chip so the state is never colour-only |
+| `.glass-bar` | chat header, voice header | 72% white, bottom hairline |
+| `.clinical-wash` | chat and voice backgrounds | three soft mint radial washes on `#F6F9F8` — light-first, never a navy page |
+
+Fallbacks: browsers without `backdrop-filter` get solid white (`@supports not`). Glass is never placed
+on top of data tables or forms, where transparency would cost legibility.
+
+## 6. Navigation model
 
 ```
 Home            /app
@@ -77,7 +92,7 @@ Admin           /admin (role === "admin" only)
 - Mobile: 5-slot bottom bar (Home, Find care, Costs, Assistant, Menu) + full-height drawer.
 - Assistant is a `bare` full-height surface with its own light history rail and a home affordance.
 
-## 6. Evidence rules in the UI
+## 7. Evidence rules in the UI
 
 1. A number never appears without its evidence type (`Provenance`).
 2. Published price, government rate and modelled estimate are visually distinct and never averaged
@@ -87,7 +102,7 @@ Admin           /admin (role === "admin" only)
 5. Assistant engine labels name the actual source (`pricing_engine`, `grounded_kb_fallback`) and never
    imply a live model or a working voice channel when one is not configured.
 
-## 7. Accessibility (WCAG 2.2 AA)
+## 8. Accessibility (WCAG 2.2 AA)
 
 - Skip link, single `<main id="main">`, landmark `nav`/`header`/`footer` elements.
 - Visible 2px teal focus ring (`:focus-visible`) on every interactive element; 44px minimum targets.
@@ -96,7 +111,7 @@ Admin           /admin (role === "admin" only)
 - `prefers-reduced-motion` disables all animation, including the voice orb.
 - Language switcher sets `<html lang>`; Devanagari falls back to Noto Sans Devanagari.
 
-## 8. Responsive behaviour
+## 9. Responsive behaviour
 
 - 320–480px: single column, stacked actions, sticky bottom bar, chat composer pinned above the
   keyboard (`interactiveWidget: resizes-content`).
@@ -104,7 +119,7 @@ Admin           /admin (role === "admin" only)
 - 1024px+: persistent rail, 1280px content, three-column discovery grids.
 - No layout is a shrunk desktop: filters become sheets, tabs scroll, and tables keep their own axis.
 
-## 9. Copy conventions
+## 10. Copy conventions
 
 - Sentence case; no exclamation marks; no "AI magic" phrasing.
 - Say what a thing is, then its limit: "Directory listing — not verified a price or availability".
