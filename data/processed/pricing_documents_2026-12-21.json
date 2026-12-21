@@ -1,0 +1,375 @@
+{
+  "generated_at": "2026-12-21",
+  "currency": "INR",
+  "documents": [
+    {
+      "name": "MP_Ayushman_Zilawar_v2.pdf",
+      "characters": 111673,
+      "fictional": true,
+      "derived": false,
+      "compiled_guide": false,
+      "evidence": [
+        "कुल 1105 प्र׌वि׌᭯ष्टियाँ, 51 ׌֩ ज़िले। इला֩ और कीमत अभी असली नहीं हैं। यो֩ ना के पात्र लाभा׌ֲ र्थियों का सूचीबद्ध इला֩ कैशलेस होता है। सही ֩ ानकारी अस्पताल या"
+      ],
+      "counters": {
+        "price_tokens": 2210,
+        "ranges": 0,
+        "district_groups": 51,
+        "total_hospitals": null
+      }
+    },
+    {
+      "name": "Recognized_Hospitals_with_Diseases_and_Expenses.pdf",
+      "characters": 471723,
+      "fictional": false,
+      "derived": true,
+      "compiled_guide": false,
+      "evidence": [
+        "Note: The source PDF (Directorate of Medical Education, A.P.) does not contain disease or expense data. The disease and expense columns here are indicative private-hospital price ranges",
+        "They are not the actual charges of that hospital. Costs vary by city, hospital, room type, implants and complications; please confirm the final estimate with the hospital. \"L\" = lakh (1 L = 1,00,000).",
+        "(INR) taken from public web sources (Yashoda Hospitals price list, ImpactGuru, AB PM-JAY HBP 2.0, AP High Court order) and attached according to each hospital's recognized specializations.",
+        "Common diseases/procedures and indicative expenses added by specialization"
+      ],
+      "counters": {
+        "price_tokens": 0,
+        "ranges": 9882,
+        "district_groups": 0,
+        "total_hospitals": 892
+      }
+    },
+    {
+      "name": "Maharashtra_Government_Hospitals_Treatment_Price_Guide_2026.pdf",
+      "characters": 13543,
+      "fictional": false,
+      "derived": false,
+      "compiled_guide": true,
+      "evidence": [],
+      "counters": {
+        "price_tokens": 18,
+        "ranges": 0,
+        "district_groups": 0,
+        "total_hospitals": null
+      }
+    }
+  ],
+  "rows": [
+    {
+      "document": "MP Ayushman Bharat hospital list (district-wise, v2)",
+      "label": "1105 hospital entries with two price columns",
+      "decision": "quarantined",
+      "reason": "source_declares_prices_fictional",
+      "service_key": null,
+      "provider_name": null,
+      "city": null,
+      "state": "Madhya Pradesh",
+      "amount_inr": null,
+      "unit": null,
+      "currency": "INR",
+      "price_nature": "fictional_placeholder",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": null,
+      "evidence": "कुल 1105 प्र׌वि׌᭯ष्टियाँ, 51 ׌֩ ज़िले। इला֩ और कीमत अभी असली नहीं हैं। यो֩ ना के पात्र लाभा׌ֲ र्थियों का सूचीबद्ध इला֩ कैशलेस होता है। सही ֩ ानकारी अस्पताल या",
+      "notes": [
+        "The header says the treatment and price columns are not real yet; the footer calls them fictional and says not to rely on them.",
+        "Importing these would create prices that no hospital ever published."
+      ]
+    },
+    {
+      "document": "Recognized Hospitals List, Andhra Pradesh (as on 01-10-2026)",
+      "label": "892 hospital rows with a derived expense range",
+      "decision": "quarantined",
+      "reason": "price_derived_by_compiler_not_the_hospital",
+      "service_key": null,
+      "provider_name": null,
+      "city": null,
+      "state": "Andhra Pradesh",
+      "amount_inr": null,
+      "unit": null,
+      "currency": "INR",
+      "price_nature": "derived_range",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": null,
+      "evidence": "They are not the actual charges of that hospital. Costs vary by city, hospital, room type, implants and complications; please confirm the final estimate with the hospital. \"L\" = lakh (1 L = 1,00,000).",
+      "notes": [
+        "The document states the source PDF has no expense data and that the ranges were attached by specialisation from Yashoda/ImpactGuru/PM-JAY figures.",
+        "Using these per hospital would attribute a compiler's range to that facility."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "GMC Nagpur OPD registration",
+      "decision": "quarantined",
+      "reason": "service_not_in_catalogue",
+      "service_key": null,
+      "provider_name": "Government Medical College & Hospital, Nagpur",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "amount_inr": 20.0,
+      "unit": null,
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": "https://gmcnagpur.org/page/hospital/patient-charges",
+      "evidence": "GMC Nagpur OPD registration",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "GMC Nagpur general bed",
+      "decision": "quarantined",
+      "reason": "service_not_in_catalogue",
+      "service_key": null,
+      "provider_name": "Government Medical College & Hospital, Nagpur",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "amount_inr": 30.0,
+      "unit": null,
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": "https://gmcnagpur.org/page/hospital/patient-charges",
+      "evidence": "GMC Nagpur general bed",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "GMC Nagpur ICU",
+      "decision": "quarantined",
+      "reason": "service_not_in_catalogue",
+      "service_key": null,
+      "provider_name": "Government Medical College & Hospital, Nagpur",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "amount_inr": 400.0,
+      "unit": null,
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": "https://gmcnagpur.org/page/hospital/patient-charges",
+      "evidence": "GMC Nagpur ICU",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "GMC Nagpur blood sugar / RBS",
+      "decision": "quarantined",
+      "reason": "service_not_in_catalogue",
+      "service_key": null,
+      "provider_name": "Government Medical College & Hospital, Nagpur",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "amount_inr": 40.0,
+      "unit": null,
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": "https://gmcnagpur.org/page/hospital/patient-charges",
+      "evidence": "GMC Nagpur blood sugar / RBS",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "GMC Nagpur serum creatinine",
+      "decision": "quarantined",
+      "reason": "service_not_in_catalogue",
+      "service_key": null,
+      "provider_name": "Government Medical College & Hospital, Nagpur",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "amount_inr": 40.0,
+      "unit": null,
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": "https://gmcnagpur.org/page/hospital/patient-charges",
+      "evidence": "GMC Nagpur serum creatinine",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "GMC Nagpur LFT",
+      "decision": "staged",
+      "reason": null,
+      "service_key": "lft",
+      "provider_name": "Government Medical College & Hospital, Nagpur",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "amount_inr": 200.0,
+      "unit": "per test",
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": "https://gmcnagpur.org/page/hospital/patient-charges",
+      "evidence": "GMC Nagpur LFT",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "GMC Nagpur lipid profile",
+      "decision": "staged",
+      "reason": null,
+      "service_key": "lipid_profile",
+      "provider_name": "Government Medical College & Hospital, Nagpur",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "amount_inr": 250.0,
+      "unit": "per test",
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": "https://gmcnagpur.org/page/hospital/patient-charges",
+      "evidence": "GMC Nagpur lipid profile",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "GMC Nagpur CT head (plain)",
+      "decision": "staged",
+      "reason": null,
+      "service_key": "ct_brain_plain",
+      "provider_name": "Government Medical College & Hospital, Nagpur",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "amount_inr": 350.0,
+      "unit": "per test",
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": "https://gmcnagpur.org/page/hospital/patient-charges",
+      "evidence": "GMC Nagpur CT head (plain)",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "GMC Nagpur CT abdomen (plain)",
+      "decision": "staged",
+      "reason": null,
+      "service_key": "ct_abdomen",
+      "provider_name": "Government Medical College & Hospital, Nagpur",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "amount_inr": 450.0,
+      "unit": "per test",
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": "https://gmcnagpur.org/page/hospital/patient-charges",
+      "evidence": "GMC Nagpur CT abdomen (plain)",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "GMC Nagpur CT cardiac",
+      "decision": "quarantined",
+      "reason": "ambiguous_protocol_needs_split",
+      "service_key": null,
+      "provider_name": "Government Medical College & Hospital, Nagpur",
+      "city": "Nagpur",
+      "state": "Maharashtra",
+      "amount_inr": 1100.0,
+      "unit": null,
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": "https://gmcnagpur.org/page/hospital/patient-charges",
+      "evidence": "GMC Nagpur CT cardiac",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page.",
+        "'CT cardiac' can mean calcium score or coronary CTA — protocols are not merged."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "CT contrast agent",
+      "decision": "quarantined",
+      "reason": "consumable_not_a_patient_service",
+      "service_key": null,
+      "provider_name": null,
+      "city": null,
+      "state": "Maharashtra",
+      "amount_inr": 420.0,
+      "unit": null,
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": null,
+      "evidence": "CT contrast agent",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    },
+    {
+      "document": "Maharashtra Government Hospitals Treatment Price Guide (compiled 21 Dec 2026)",
+      "label": "MRI gadolinium contrast",
+      "decision": "quarantined",
+      "reason": "consumable_not_a_patient_service",
+      "service_key": null,
+      "provider_name": null,
+      "city": null,
+      "state": "Maharashtra",
+      "amount_inr": 950.0,
+      "unit": null,
+      "currency": "INR",
+      "price_nature": "published_price_list",
+      "source_type": "third_party_compilation",
+      "verification_status": "unverified_third_party",
+      "source_url": null,
+      "evidence": "MRI gadolinium contrast",
+      "notes": [
+        "Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."
+      ]
+    }
+  ],
+  "summary": {
+    "documents": 3,
+    "candidate_rows": 14,
+    "staged_rows": 4,
+    "quarantined_rows": 10,
+    "staged_services": [
+      "ct_abdomen",
+      "ct_brain_plain",
+      "lft",
+      "lipid_profile"
+    ],
+    "quarantine_reasons": {
+      "source_declares_prices_fictional": 1,
+      "price_derived_by_compiler_not_the_hospital": 1,
+      "service_not_in_catalogue": 5,
+      "ambiguous_protocol_needs_split": 1,
+      "consumable_not_a_patient_service": 2
+    },
+    "writes_to_database": 0,
+    "note": "Staging only. Nothing here is written to pricing_records, and no row is marked verified_official_web: PulseLine has not fetched the provider's own page."
+  }
+}

@@ -115,6 +115,15 @@ exists and is consumed read-only:
 Two procedures with different protocols or contrast remain different `services` rows, so their
 prices can never be pooled into one target — the same rule the existing pricing engine enforces.
 
+### 3.6 Supplied pricing documents (2026-12-21)
+
+Three user-supplied PDFs (MP Ayushman list, AP recognised-hospitals list, Maharashtra government
+guide) were triaged by `app.scripts.ingest_pricing_documents`. Only 4 per-item figures survive as
+attributable; the MP list declares its prices fictional and the AP list attaches compiler-derived
+ranges to facilities. Nothing was written to `pricing_records`; a training-only overlay run on 74+4
+rows stayed `insufficient_data`. Details, quotes and the exact promotion blockers:
+**`docs/PRICING_DOCUMENT_INTAKE.md`**.
+
 ## 4. Compatibility analysis — why the weights cannot be productionised
 
 | Dimension | SPARCS engine | PulseLine | Compatible? |

@@ -302,3 +302,18 @@ stated rather than hidden.
 | Route smoke | `next start` + curl | `/app/estimator`, `/estimator`, `/login` → 200 |
 
 Full report: `docs/COST_ENGINE_INTEGRATION.md`.
+
+## Pricing document intake — 2026-12-21 (`arena/b5b60684-pulseline`)
+
+Three user-supplied PDFs were triaged before anything was imported. See
+`docs/PRICING_DOCUMENT_INTAKE.md` for the quotes and the full table.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Document triage | `python -m app.scripts.ingest_pricing_documents --pdf … --out ../data/processed/pricing_documents_2026-12-21.json` | 3 documents, 14 candidate figures, **4 staged**, 10 quarantined, **0 DB writes** |
+| Rejected sources | same run | MP list `source_declares_prices_fictional` (1,105 entries); AP list `price_derived_by_compiler_not_the_hospital` (892 hospitals) |
+| Staged (not verified) | same run | GMC Nagpur `lft` ₹200, `lipid_profile` ₹250, `ct_brain_plain` ₹350, `ct_abdomen` ₹450 — all `unverified_third_party`, source `gmcnagpur.org` |
+| Training-only overlay | `python -m app.scripts.train_with_documents --staging …` | 74 + 4 = **78 rows**, 59 procedures, `insufficient_data`, `served_for_estimates: false`; xgboost MAE 1,270.40 / R² 0.5181 on 20 test rows (smoke test only) |
+| Intake tests | `pytest app/tests/test_pricing_document_intake.py -q` | 8 passed |
+| Full suite | `cd backend && ../.venv/bin/python -m pytest -q` | **302 passed, 2 skipped** |
+| Database effect | counts before/after | `pricing_records 74` unchanged — nothing promoted |
