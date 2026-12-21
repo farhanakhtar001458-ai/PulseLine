@@ -479,9 +479,9 @@ export default function LiveVoiceMode({
       : "voice-orb";
 
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-[#070B1A] text-white">
+    <div className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-[#062F33] text-white">
       <div className="pointer-events-none absolute inset-0 aurora-mesh opacity-70" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(129,140,248,0.20),transparent_38%),radial-gradient(circle_at_15%_85%,rgba(56,189,248,0.10),transparent_45%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(94,189,180,0.22),transparent_38%),radial-gradient(circle_at_15%_85%,rgba(56,189,248,0.10),transparent_45%)]" />
 
       <header className="relative z-10 flex items-center justify-between px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
         <div className="flex items-center gap-2.5">
@@ -548,10 +548,10 @@ export default function LiveVoiceMode({
           </p>
 
           {interim && (
-            <div className="mt-4 w-full max-w-[390px] rounded-xl border border-indigo-300/25 bg-indigo-300/10 px-3.5 py-2.5 text-center text-[12.5px] leading-relaxed text-indigo-100">
-              <span className="mr-1.5 text-[9.5px] font-bold uppercase tracking-[0.12em] text-indigo-300">Live</span>
+            <div className="mt-4 w-full max-w-[390px] rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-center text-[12.5px] leading-relaxed text-white/80">
+              <span className="mr-1.5 text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#9EDDD4]">Live</span>
               {interim}
-              <span className="ml-0.5 inline-block h-3 w-[2px] translate-y-0.5 animate-pulse-soft rounded bg-indigo-200" />
+              <span className="ml-0.5 inline-block h-3 w-[2px] translate-y-0.5 animate-pulse-soft rounded bg-[#9EDDD4]" />
             </div>
           )}
 
@@ -627,7 +627,7 @@ export default function LiveVoiceMode({
                     <div
                       className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed ${
                         turn.role === "user"
-                          ? "bg-gradient-to-br from-indigo-500 to-violet-500 text-white"
+                          ? "bg-accent text-white"
                           : "border border-white/10 bg-white/[0.06] text-white/85"
                       }`}
                     >
@@ -637,7 +637,7 @@ export default function LiveVoiceMode({
                 ))}
                 {interim && (
                   <div className="flex justify-end">
-                    <div className="max-w-[88%] rounded-2xl border border-indigo-300/25 bg-indigo-300/10 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-indigo-100">
+                    <div className="max-w-[88%] rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-white/80">
                       {interim}
                     </div>
                   </div>
@@ -647,7 +647,7 @@ export default function LiveVoiceMode({
             {(phase === "thinking" || phase === "requesting") && (
               <div className="flex justify-start">
                 <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5">
-                  <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-indigo-200" />
+                  <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-[#9EDDD4]" />
                   <span className="text-[10.5px] text-white/55">
                     {phase === "requesting" ? "Starting microphone…" : "Checking PulseLine records…"}
                   </span>

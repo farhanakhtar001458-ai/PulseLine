@@ -628,9 +628,9 @@ export default function VoiceMode({
   const showStart = !sessionActive;
 
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-[#070B1A] text-white">
+    <div className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-[#062F33] text-white">
       <div className="pointer-events-none absolute inset-0 aurora-mesh opacity-70" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(129,140,248,0.20),transparent_38%),radial-gradient(circle_at_15%_85%,rgba(56,189,248,0.10),transparent_45%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(94,189,180,0.22),transparent_38%),radial-gradient(circle_at_15%_85%,rgba(56,189,248,0.10),transparent_45%)]" />
 
       <header className="relative z-10 flex items-center justify-between px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
         <div className="flex items-center gap-2.5">
@@ -720,7 +720,7 @@ export default function VoiceMode({
               {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((index) => (
                 <span
                   key={index}
-                  className="w-1.5 rounded-full bg-indigo-300/80 transition-all duration-100"
+                  className="w-1.5 rounded-full bg-[#9EDDD4]/80 transition-all duration-100"
                   style={{
                     height: `${6 + Math.min(18, micLevel * 22) * (0.45 + (index % 4) * 0.18)}px`,
                     opacity: 0.35 + micLevel * 0.65,
@@ -753,7 +753,7 @@ export default function VoiceMode({
                   onClick={onOrbClick}
                   className="inline-flex h-12 items-center gap-2 rounded-2xl bg-white px-6 text-[13.5px] font-bold text-night shadow-[0_14px_34px_-18px_rgba(255,255,255,0.55)] transition-transform active:scale-[0.98]"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-white">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white">
                     <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
                       <rect x="9" y="3" width="6" height="11" rx="3" />
                       <path d="M5.5 11a6.5 6.5 0 0 0 13 0" strokeLinecap="round" />
@@ -826,7 +826,7 @@ export default function VoiceMode({
                   <div
                     className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed ${
                       turn.role === "user"
-                        ? "bg-gradient-to-br from-indigo-500 to-violet-500 text-white"
+                        ? "bg-accent text-white"
                         : "border border-white/10 bg-white/[0.06] text-white/85"
                     }`}
                   >

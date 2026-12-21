@@ -12,7 +12,7 @@ import {
   Field,
   Input,
   LinkButton,
-  SectionHeading,
+  PageHeader,
   Select,
   Skeleton,
   Stat,
@@ -78,7 +78,7 @@ function ModelledCost({ data }: { data: ModelledEstimate }) {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-      <Card id="estimate-result" className="scroll-mt-24 p-6">
+      <Card id="result" className="scroll-mt-24 p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
@@ -230,7 +230,7 @@ function ModelledCost({ data }: { data: ModelledEstimate }) {
       </Card>
 
       <div className="space-y-5">
-        <Card className="p-5">
+        <Card className="p-4 sm:p-5">
           <h3 className="text-[13px] font-medium text-ink">Facilities in {place}</h3>
           <div className="mt-3 grid grid-cols-2 gap-2.5">
             <Stat label="Directory listings" value={data.facilities_total.toLocaleString("en-IN")} />
@@ -245,7 +245,7 @@ function ModelledCost({ data }: { data: ModelledEstimate }) {
           </p>
         </Card>
 
-        <Card className="p-5">
+        <Card className="p-4 sm:p-5">
           <h3 className="text-[13px] font-medium text-ink">Want a real number?</h3>
           <ul className="mt-2 space-y-2 text-[12px] leading-relaxed text-muted">
             <li>Call the facility with the protocol name and ask for a written estimate.</li>
@@ -299,8 +299,17 @@ export default function EstimatorPage() {
     if (!catalog) return;
     setStateName((current) => current || defaultState());
     const params = new URLSearchParams(window.location.search);
+    const searchTerm = params.get("q");
+    if (searchTerm) setServiceQuery(searchTerm);
     const prefill = params.get("service");
-    if (!prefill) return;
+    if (!prefill) {
+      if (params.get("mode") === "modelled") {
+        window.setTimeout(() => {
+          document.getElementById("modelled")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 350);
+      }
+      return;
+    }
     const service = catalog.services.find((item) => item.key === prefill);
     if (!service) return;
     const requestedScope = params.get("scope");
@@ -456,8 +465,9 @@ export default function EstimatorPage() {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
-        eyebrow="Cost estimator"
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Cost intelligence" }, { label: "Cost estimator" }]}
+        eyebrow="Cost intelligence"
         title={
           scope === "bhopal"
             ? "What will this cost in Bhopal?"
@@ -467,12 +477,63 @@ export default function EstimatorPage() {
         }
         description={
           scope === "bhopal"
-            ? "Verified provider price lists for Bhopal (74 records, 19 centres). Every number here is a published price with its source."
-            : "Any city or state in India: PulseLine calculates a cost from the CGHS/PM-JAY government schedule × city tier × facility type, lists the facilities nearby with directions, and labels every amount as a modelled estimate — because these centres have not published a price list."
+            ? "Published provider price lists for Bhopal — each figure keeps its provider, protocol and collection date."
+            : "No provider in this location publishes a price list, so PulseLine models a range from the government schedule × city tier × facility type and labels every amount as an estimate."
+        }
+        actions={
+          <>
+            <div className="inline-flex overflow-hidden rounded-lg border border-line bg-surface" role="group" aria-label="Estimate scope">
+              {SCOPES.map((item) => (
+                <button
+                  key={`header-${item.id}`}
+                  type="button"
+                  title={item.hint}
+                  aria-pressed={scope === item.id}
+                  onClick={() => {
+                    setScope(item.id);
+                    setResult(null);
+                    setModelled(null);
+                    if (item.id === "state" && !stateName) setStateName(defaultState());
+                  }}
+                  className={cx(
+                    "h-9 px-3 text-[12px] font-semibold transition-colors focus-ring",
+                    scope === item.id ? "bg-accent text-white" : "text-muted hover:bg-canvas hover:text-ink"
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <LinkButton href="/app/rates" variant="secondary" size="sm" className="h-9">Reference rates</LinkButton>
+          </>
         }
       />
 
-      <Card className="p-5">
+      <nav aria-label="How the estimate is built" className="mb-4 rounded-xl border border-line bg-surface px-3 py-2.5">
+        <ol className="scroll-soft flex items-center gap-1 overflow-x-auto text-[11.5px]">
+          {[
+            { label: "Service", href: "#service" },
+            { label: "Protocol", href: "#service" },
+            { label: "Location", href: "#location" },
+            { label: "Evidence", href: "#modelled" },
+            { label: "Range", href: "#result" },
+            { label: "Providers", href: "#result" },
+            { label: "Directions", href: "#result" },
+          ].map((step, index) => (
+            <li key={step.label} className="flex shrink-0 items-center gap-1">
+              {index > 0 && <span aria-hidden className="text-line">›</span>}
+              <a href={step.href} className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-muted hover:bg-canvas hover:text-accent-deep focus-ring">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-mint-soft text-[9.5px] font-bold text-accent-deep">
+                  {index + 1}
+                </span>
+                {step.label}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <Card id="service" className="scroll-mt-24 p-4 sm:p-5">
         <div className="flex flex-wrap gap-1.5">
           {(catalog?.categories || Object.keys(CATEGORY_LABELS)).map((cat) => (
             <button
@@ -527,31 +588,15 @@ export default function EstimatorPage() {
           </div>
         )}
 
-        <div className="mt-5 space-y-2">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Location</p>
-          <div className="flex flex-wrap gap-1.5">
-            {SCOPES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                title={item.hint}
-                onClick={() => {
-                  setScope(item.id);
-                  setResult(null);
-                  setModelled(null);
-                  if (item.id === "state" && !stateName) setStateName(defaultState());
-                }}
-                className={cx(
-                  "inline-flex h-11 items-center gap-1.5 rounded-xl border px-4 text-[13px] font-semibold transition-colors",
-                  scope === item.id
-                    ? "border-accent bg-accent text-white"
-                    : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+        <div id="location" className="mt-4 scroll-mt-24">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
+            Location ·{" "}
+            {scope === "bhopal"
+              ? "Bhopal — verified price lists"
+              : scope === "city"
+              ? "any city or district — modelled"
+              : "any state / UT — modelled"}
+          </p>
         </div>
 
         <div className="mt-4 grid gap-4 md:grid-cols-[1.6fr_1fr_auto] md:items-end">
@@ -700,7 +745,7 @@ export default function EstimatorPage() {
           <div className="grid gap-5 p-6 sm:grid-cols-[1fr_auto] sm:items-center">
             <div>
               <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-accent">Ready when you are</p>
-              <h2 className="mt-1.5 font-display text-[22px] font-bold tracking-[-0.03em] text-ink">
+              <h2 className="mt-1.5 font-display text-[22px] font-semibold tracking-[-0.02em] text-ink">
                 Choose a protocol, then tap Calculate
               </h2>
               <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-muted">
@@ -726,17 +771,44 @@ export default function EstimatorPage() {
         </Card>
       )}
 
+      <Card id="modelled" className="scroll-mt-24 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-2xl">
+            <h2 className="font-display text-[15.5px] font-semibold text-ink">Modelled estimates, clearly separated</h2>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+              Published provider prices (Bhopal) and government reference rates are evidence. Anything outside that
+              evidence is a <span className="font-semibold text-gold">modelled estimate</span> — computed from the
+              CGHS/PM-JAY schedule, the city tier and the facility type. The two are never blended into one unlabelled
+              number.
+            </p>
+          </div>
+          <LinkButton href="/app/rates" variant="secondary" size="sm" className="h-9">See reference rates</LinkButton>
+        </div>
+        <dl className="mt-3 grid gap-2 sm:grid-cols-3">
+          {[
+            ["Published provider price", "A centre's own price list, dated and linked. Only Bhopal has these today."],
+            ["Government reference rate", "CGHS/PM-JAY schedule — a benchmark, not what you will be billed."],
+            ["Modelled estimate", "Schedule × city tier × facility type, with the band and basis shown."],
+          ].map(([term, description]) => (
+            <div key={term} className="rounded-lg border border-line bg-canvas px-3 py-2.5">
+              <dt className="text-[12px] font-semibold text-ink">{term}</dt>
+              <dd className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{description}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
       {modelled && !loading && <ModelledCost data={modelled} />}
 
       {result && result.status === "ok" && result.estimate && (
         <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-          <Card id="estimate-result" className="scroll-mt-24 p-6">
+          <Card id="result" className="scroll-mt-24 p-4 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                   {result.service?.category} · {result.service?.body_part}
                 </p>
-                <h2 className="mt-1 font-display text-2xl tracking-[-0.01em]">{result.service?.name}</h2>
+                <h2 className="mt-1 font-display text-[22px] font-semibold tracking-[-0.015em] text-ink">{result.service?.name}</h2>
                 <p className="mt-1 text-[12px] text-muted">
                   protocol: {result.service?.protocol.replaceAll("_", " ")} · contrast:{" "}
                   {result.service?.contrast ? "yes" : "no"}
@@ -822,8 +894,8 @@ export default function EstimatorPage() {
           </Card>
 
           <div className="space-y-5">
-            <Card className="p-5">
-              <h3 className="text-[13px] font-medium text-ink">Where these numbers come from</h3>
+            <Card className="p-4 sm:p-5">
+              <h3 className="text-[13.5px] font-semibold text-ink">Where these numbers come from</h3>
               <div className="mt-3 space-y-2">
                 {[...new Map((result.providers || []).map((p) => [p.source_url, p])).values()].map((provider) => (
                   <div key={provider.source_url} className="rounded-lg border border-line bg-canvas/50 p-2.5">
@@ -849,8 +921,8 @@ export default function EstimatorPage() {
               </p>
             </Card>
 
-            <Card className="p-5">
-              <h3 className="text-[13px] font-medium text-ink">Before you book</h3>
+            <Card className="p-4 sm:p-5">
+              <h3 className="text-[13.5px] font-semibold text-ink">Before you book</h3>
               <ul className="mt-2 space-y-2 text-[12px] leading-relaxed text-muted">
                 <li>Ask whether contrast, reporting and films are included.</li>
                 <li>Confirm the machine and protocol (plain vs contrast changes the price).</li>
@@ -862,7 +934,7 @@ export default function EstimatorPage() {
       )}
 
       {result && result.status !== "ok" && (
-        <Card id="estimate-result" className="scroll-mt-24 p-6">
+        <Card id="result" className="scroll-mt-24 p-4 sm:p-6">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft text-gold">
               !

@@ -1,0 +1,100 @@
+# UI rebuild audit — PulseLine 2.0 ("Clinical Intelligence")
+
+Audited on branch `arena/4310ae66-pulseline` from `a590af8`. Scope was **presentation only**: no backend
+route, schema, migration, pricing algorithm, retrieval path, auth contract or safety guard was changed.
+Every URL that existed in 1.x still resolves.
+
+## 1. Route inventory (verified in source)
+
+| Route | File | Lines (before) | Purpose | API bindings |
+| --- | --- | --- | --- | --- |
+| `/` | `web/app/page.tsx` | 286 | Marketing + data-quality proof | `GET /costs/data-quality` (server side) |
+| `/login` | `web/app/login/page.tsx` | — | Glass sign-in | `POST /auth/login` |
+| `/register` | `web/app/register/page.tsx` | — | Glass registration | `POST /auth/register` |
+| `/app` | `web/app/app/page.tsx` | 322 | Dashboard | `GET /plans`, `GET /appointments` |
+| `/app/assistant` | `web/app/app/assistant/page.tsx` | 1329 | Conversational surface | `POST /assistant/chat`, SSE stream, `/assistant/conversations`, `/assistant/status`, voice endpoints |
+| `/app/compare` | `web/app/app/compare/page.tsx` | 271 | Provider comparison | `GET /costs/catalog`, `GET /costs/providers`, `POST /comparison/hospitals` |
+| `/app/directory` | `web/app/app/directory/page.tsx` | 341 | National directory | `GET /hospitals/search`, `…/cities`, `…/states` |
+| `/app/emergency` | `web/app/app/emergency/page.tsx` | 133 | Emergency numbers + nearby | `GET /emergency/guidance`, `GET /emergency/nearby` |
+| `/app/estimator` | `web/app/app/estimator/page.tsx` | 1014 | Cost estimator (Bhopal / city / state) | `GET /costs/catalog`, `POST /costs/estimate`, `GET /costs/modelled`, `GET /hospitals/search/cities` |
+| `/app/finder` | `web/app/app/finder/page.tsx` | 223 | Nearby facilities | `GET /hospitals/nearby`, `GET /costs/catalog` |
+| `/app/planner` | `web/app/app/planner/page.tsx` | 387 | Plans, expenses, reminders | `/plans`, `/plans/{id}/items`, `/expenses`, `/appointments`, `…/export.csv`, `…/export.pdf` |
+| `/app/profile` | `web/app/app/profile/page.tsx` | 226 | Health profile, consent, deletion | `/users/me`, `/users/me/health-profile`, `/users/me/consents` |
+| `/app/provider-prices` | `web/app/app/provider-prices/page.tsx` | 158 | Provider price records | `GET /costs/provider-records` |
+| `/app/rates` | `web/app/app/rates/page.tsx` | 206 | CGHS / PM-JAY reference rates | `GET /costs/reference-rates` |
+| `/app/reports` | `web/app/app/reports/page.tsx` | 415 | Upload, OCR, values, summary | `/reports`, `/reports/{id}`, `…/extract-text`, `…/summarize`, `…/download-token` |
+| `/admin` | `web/app/admin/page.tsx` | 663 | 8-tab governance console | `/admin/analytics`, `/admin/pricing`, `/admin/pricing/queue`, `/admin/sources`, `/admin/providers`, `/admin/models`, `/admin/ai-monitor`, `/admin/feedback`, `/admin/audit-logs`, `GET /health` |
+| **`/app/specialities`** | `web/app/app/specialities/page.tsx` | new | Speciality + department discovery over the catalogue | `GET /costs/catalog` |
+
+Shared components before the rebuild: `Shell.tsx` (407), `ui.tsx` (331), `chat/Composer.tsx`,
+`chat/Markdown.tsx`, `voice/{VoiceMode,LiveVoiceMode,VoiceExperience}.tsx`, `GlassAuth.tsx` +
+CSS module. Mobile: `App.tsx`, `src/api.ts`, `src/theme.ts`, `src/components.tsx`, six screens.
+
+## 2. Problems found (presentation-level)
+
+1. **Two competing identities.** Indigo/violet gradients (hero, buttons, assistant bubbles, avatar,
+   scrollbar-free dark rail) against clinical subject matter; `.aurora-mesh` used as a full-page
+   background on the assistant rail and the marketing "rules" band.
+2. **Navigation grouped by data type, not by task.** Groups were "Plan your care / Explore the data /
+   Understand / Help & account", which put the estimator next to the finder and the reference rates
+   next to the price records. Users had to know the data model to find a screen.
+3. **No honest empty states on the dashboard.** Plan and appointment cards rendered nothing when the
+   API returned empty arrays, and API failures were silently swallowed into empty arrays.
+4. **Fabricated fallback numbers.** `rates` showed `3,478` and `provider-prices` showed `74` when the
+   request had not returned — a hardcoded dataset size presented as live data.
+5. **A broken class name** (`className="13px font-medium"`) on the report values heading.
+6. **Directory ignored inbound links.** `/app/directory?q=…` (and the shell search) did not prefill the
+   query; only `?state=` was read.
+7. **Assistant had no mobile route home** in its bare (full-height) surface; only the drawer offered
+   "Back to app".
+8. **Reminders read like bookings.** The planner described appointments without saying PulseLine does
+   not book with providers.
+9. **Fonts were never loaded.** `--font-sans`/`--font-display` referenced Inter/Noto Devanagari but no
+   font was shipped, so the system fell back to platform UI fonts.
+10. **Cards were inconsistent**: five different shadow/radius recipes, random per-card gradient colours,
+    `font-bold` at display sizes, `tracking-[-0.05em]` on numerals.
+
+## 3. What the rebuild changed
+
+- **Tokens** (`web/tailwind.config.ts`, `web/app/globals.css`): teal primary `#087F8C`, deep teal
+  `#07545B`, mint `#E5F5F1`, canvas `#F6F9F8`, surface white, ink `#172B32`, muted `#62757B`, line
+  `#E2EBE9`, success/warning/error/info. Legacy semantic class names were kept and re-valued so no
+  screen silently lost styling.
+- **Typography**: self-hosted Inter Variable + Noto Sans Devanagari (fontsource) — no Google Fonts
+  request at build or runtime.
+- **Shell**: task-based IA (Home / Find care / Cost intelligence / My health / Support + Admin), light
+  surface rail, breadcrumbs, global search, profile menu with language switcher and sign-out, mobile
+  drawer + 5-slot bottom bar, skip link, always-visible 108 pill.
+- **Dashboard**: real `/plans` + `/appointments` data with explicit empty states, budget progress from
+  `plan.totals`, provenance explainer, emergency card, honest API-failure notice.
+- **Estimator**: scope switch in the header, 7-step evidence trail (`Service → Protocol → Location →
+  Evidence → Range → Providers → Directions`), a dedicated "Modelled estimates, clearly separated"
+  block, anchors (`#service`, `#location`, `#modelled`, `#result`), `?q=` prefill.
+- **Find care**: shared mode switcher across nearby / directory / specialities / compare; directory
+  accepts `?q=`, `?city=`, `?state=`; city chips capped at 12 with an explicit count; new Specialities
+  surface built only from `catalog.specialities` and catalogue departments.
+- **Cost intelligence**: rates and provider prices keep their separate screens, each labelled with its
+  own evidence type; hardcoded totals removed; tabs and filters restyled.
+- **Assistant**: light history rail, teal thread, mobile home affordance, unchanged streaming, history,
+  sources, regenerate, delete, voice and safety behaviour.
+- **Reports / planner / emergency / profile / admin**: same tokens, page headers with breadcrumbs,
+  honest reminder copy, `#privacy` anchor, tab semantics for admin.
+- **Mobile**: `src/theme.ts` re-valued to the same tokens (SecureStore, API config and screens intact).
+
+## 4. Deliberately unchanged
+
+- Login and registration keep the glass treatment the user approved; only the accent ramp moved from
+  violet/indigo to teal/mint.
+- All API calls, payload shapes, auth flows, SSE handling, safety guards, and every backend file.
+- Pricing engines, RAG retrieval, matching rules, and database contents.
+
+## 5. Verification
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit` | clean |
+| `next build` | 19 routes compiled |
+| `pytest -q` (backend) | 230 passed, 2 skipped |
+| Route smoke test (`next start`) | `/`, `/login`, `/register`, `/app`, all 12 app routes, `/admin` → 200 |
+| API bindings | health, catalog, reference-rates, provider-records, hospitals/nearby, hospitals/search(+cities/states), emergency/guidance, costs/modelled → 200 |
+| Banned patterns | no `indigo|violet|fuchsia` classes in app/components; no full-page navy; no gradient text |

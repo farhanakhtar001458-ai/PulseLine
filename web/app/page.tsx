@@ -29,7 +29,6 @@ const tools = [
     body: "Pick MRI, CT, ultrasound, a blood test or a procedure. Get a range built from published provider prices — never an invented number.",
     href: "/app/estimator",
     cta: "Open estimator",
-    tone: "from-indigo-500 to-violet-500",
     icon: <path d="M4 19V9m5 10V5m5 14v-7m5 7V8" strokeLinecap="round" />,
   },
   {
@@ -37,7 +36,6 @@ const tools = [
     body: "Official website, discounted list, third-party directory — each price is labelled, dated and linked so you can check it yourself.",
     href: "/app/compare",
     cta: "Compare providers",
-    tone: "from-sky-500 to-cyan-500",
     icon: <path d="M4 6h7v12H4zM13 6h7v12h-7z" />,
   },
   {
@@ -45,7 +43,6 @@ const tools = [
     body: "The assistant answers in Hindi, English or Hinglish from PulseLine records. It refuses to diagnose, prescribe or guess a price.",
     href: "/app/assistant",
     cta: "Talk to the assistant",
-    tone: "from-fuchsia-500 to-pink-500",
     icon: <path d="M4 5h16v11H9l-5 4V5Z" />,
   },
   {
@@ -53,7 +50,6 @@ const tools = [
     body: "Upload a lab PDF, see extracted values beside their printed reference ranges, and get a plain-language explanation.",
     href: "/app/reports",
     cta: "Open report reader",
-    tone: "from-emerald-500 to-teal-500",
     icon: <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h4" strokeLinecap="round" />,
   },
 ];
@@ -73,12 +69,12 @@ export default async function Landing() {
         <div className="mx-auto flex h-[72px] w-full max-w-[1200px] items-center justify-between px-5">
           <Brand />
           <nav className="flex items-center gap-2">
-            <Link href="/login" className="hidden rounded-xl px-4 py-2.5 text-sm font-semibold text-muted hover:bg-white hover:text-ink sm:block">
+            <Link href="/login" className="hidden rounded-lg px-3.5 py-2 text-[13.5px] font-medium text-muted hover:bg-surface hover:text-ink sm:block">
               Sign in
             </Link>
             <Link
               href="/register"
-              className="inline-flex h-11 items-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 text-sm font-semibold text-white shadow-[0_10px_24px_-14px_rgba(79,70,229,0.85)] transition-all hover:from-indigo-500 hover:to-violet-500 active:scale-[0.985]"
+              className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-accent-deep"
             >
               Create account
             </Link>
@@ -90,18 +86,18 @@ export default async function Landing() {
         <section className="grid gap-10 py-10 md:grid-cols-[1.1fr_0.9fr] md:items-center md:py-16">
           <div className="animate-fade-up">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[11px] font-semibold text-muted shadow-card">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span className="h-1.5 w-1.5 rounded-full bg-mint" />
               Bhopal · launch city
               <span className="text-line">|</span>
               Verified price records
             </div>
-            <h1 className="font-display text-[42px] font-bold leading-[1.03] tracking-[-0.05em] text-ink sm:text-[60px]">
+            <h1 className="font-display text-[38px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[54px]">
               Healthcare costs,
-              <span className="block bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-500 bg-clip-text text-transparent">
+              <span className="block text-accent">
                 without the surprise.
               </span>
             </h1>
-            <p className="mt-5 max-w-xl text-[15.5px] leading-relaxed text-muted">
+            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
               PulseLine turns publicly published hospital and diagnostic price lists into a range you can
               check — with the provider, protocol, date and source attached. No invented prices, no fake
               ratings, no diagnostic claims.
@@ -109,14 +105,14 @@ export default async function Landing() {
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
                 href="/app/estimator"
-                className="inline-flex h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 text-[14.5px] font-semibold text-white shadow-[0_16px_32px_-18px_rgba(79,70,229,0.9)] transition-all hover:from-indigo-500 hover:to-violet-500 active:scale-[0.985]"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-5 text-[14px] font-semibold text-white transition-colors hover:bg-accent-deep"
               >
                 Estimate a cost in Bhopal
                 <span aria-hidden>→</span>
               </Link>
               <Link
                 href="/register"
-                className="inline-flex h-12 items-center rounded-xl border border-line bg-surface px-5 text-[14.5px] font-semibold text-ink transition-colors hover:border-accent/25 hover:bg-accent-soft/50"
+                className="inline-flex h-11 items-center rounded-lg border border-line bg-surface px-5 text-[14px] font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-mint-soft/60"
               >
                 Create a free account
               </Link>
@@ -129,24 +125,24 @@ export default async function Landing() {
                 ["From official sites", quality ? String(quality.official_records) : "—"],
               ].map(([label, value]) => (
                 <div key={label}>
-                  <dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">{label}</dt>
-                  <dd className="tabular mt-1 font-display text-[26px] font-bold tracking-[-0.04em] text-ink">{value}</dd>
+                  <dt className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</dt>
+                  <dd className="tabular mt-1 font-display text-[24px] font-semibold tracking-[-0.02em] text-ink">{value}</dd>
                 </div>
               ))}
             </dl>
           </div>
 
           <div className="relative animate-fade-up">
-            <div className="absolute -left-6 top-10 h-32 w-32 rounded-full bg-indigo-300/30 blur-3xl" />
-            <div className="relative rounded-3xl border border-line bg-surface p-5 shadow-lift sm:p-6">
+            <div className="absolute -inset-x-4 -top-6 bottom-6 rounded-3xl bg-mint-soft/70" aria-hidden />
+            <div className="relative rounded-2xl border border-line bg-surface p-5 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-accent-deep">
-                    <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-mint" />
                     Verified sample
                   </p>
                   <p className="mt-2 text-[13px] font-semibold text-ink">MRI Brain Plain · Bhopal</p>
-                  <p className="mt-1 font-display text-[36px] font-bold leading-none tracking-[-0.04em] text-ink">
+                  <p className="tabular mt-1 font-display text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink">
                     ₹4,098<span className="text-[18px] font-semibold text-muted"> – ₹6,000</span>
                   </p>
                 </div>
@@ -182,7 +178,7 @@ export default async function Landing() {
           <div className="mb-4 flex items-end justify-between gap-3">
             <div>
               <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent">One workspace</p>
-              <h2 className="mt-1 font-display text-[26px] font-bold tracking-[-0.035em] text-ink sm:text-[32px]">
+              <h2 className="mt-1 font-display text-[24px] font-semibold tracking-[-0.025em] text-ink sm:text-[28px]">
                 Four ways to take control
               </h2>
             </div>
@@ -196,17 +192,17 @@ export default async function Landing() {
               <Link
                 key={tool.title}
                 href={tool.href}
-                className="group rounded-2xl border border-line bg-surface p-5 shadow-card transition-all hover:-translate-y-0.5 hover:border-accent/25 hover:shadow-lift"
+                className="group rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-accent/35 hover:bg-mint-soft/20"
               >
                 <div className="flex items-start gap-3.5">
-                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tool.tone} text-white`}>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-mint-soft text-accent-deep">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7">
                       {tool.icon}
                     </svg>
                   </span>
                   <div>
-                    <h3 className="font-display text-[18px] font-bold tracking-[-0.02em] text-ink">{tool.title}</h3>
-                    <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">{tool.body}</p>
+                    <h3 className="font-display text-[16.5px] font-semibold tracking-[-0.015em] text-ink">{tool.title}</h3>
+                    <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{tool.body}</p>
                     <span className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-accent">
                       {tool.cta}
                       <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
@@ -218,27 +214,28 @@ export default async function Landing() {
           </div>
         </section>
 
-        <section className="mb-12 overflow-hidden rounded-3xl bg-night text-white">
-          <div className="relative grid gap-8 px-6 py-8 sm:px-8 md:grid-cols-[1fr_1fr] md:items-center">
-            <div className="pointer-events-none absolute inset-0 aurora-mesh opacity-80" />
-            <div className="relative">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-indigo-200">The rules we build by</p>
-              <h2 className="mt-2 max-w-md font-display text-[28px] font-bold leading-tight tracking-[-0.035em]">
+        <section className="mb-10 overflow-hidden rounded-2xl border border-line bg-surface">
+          <div className="grid gap-7 px-5 py-7 sm:px-7 md:grid-cols-[1fr_1fr] md:items-center">
+            <div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-accent">The rules we build by</p>
+              <h2 className="mt-2 max-w-md font-display text-[24px] font-semibold leading-tight tracking-[-0.025em] text-ink">
                 A healthcare cost layer that shows its working.
               </h2>
-              <p className="mt-3 max-w-md text-[13px] leading-relaxed text-slate-300">
+              <p className="mt-2.5 max-w-md text-[13px] leading-relaxed text-muted">
                 If the evidence is thin, PulseLine says so instead of filling the gap with a guess.
               </p>
             </div>
-            <ul className="relative grid gap-2.5 text-[12.5px] leading-relaxed text-slate-300">
+            <ul className="grid gap-2 text-[12.5px] leading-relaxed text-[#3f5459]">
               {[
                 "No diagnosis, prescription or invented rating.",
                 "No price without a source URL and retrieval date.",
                 "No city average built from one clinic’s rate.",
                 "No claim of live bed availability.",
               ].map((item) => (
-                <li key={item} className="flex gap-2.5 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300" />
+                <li key={item} className="flex gap-2.5 rounded-lg border border-line bg-canvas px-3.5 py-2.5">
+                  <svg viewBox="0 0 16 16" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <path d="m3 8.5 3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                   {item}
                 </li>
               ))}
@@ -246,11 +243,11 @@ export default async function Landing() {
           </div>
         </section>
 
-        <section className="mb-14 rounded-3xl border border-line bg-surface px-5 py-8 shadow-card sm:px-8">
+        <section className="mb-12 rounded-2xl border border-line bg-surface px-5 py-7 sm:px-7">
           <div className="grid gap-7 md:grid-cols-[1fr_1fr] md:items-center">
             <div>
               <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-muted">Where we are today</p>
-              <h2 className="mt-1.5 font-display text-[24px] font-bold tracking-[-0.035em] text-ink">Built for Bhopal first</h2>
+              <h2 className="mt-1.5 font-display text-[21px] font-semibold tracking-[-0.02em] text-ink">Built for Bhopal first</h2>
               <p className="mt-2 text-[13px] leading-relaxed text-muted">
                 Add a city by adding attributable price records. The estimator, comparison and assistant all
                 read from the same verified dataset.

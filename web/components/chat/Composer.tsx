@@ -126,7 +126,7 @@ export default function Composer({
                 className={cx(
                   "inline-flex h-11 w-11 items-center justify-center rounded-xl transition-all focus-ring",
                   canSend
-                    ? "bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-[0_10px_22px_-12px_rgba(79,70,229,0.9)] hover:from-indigo-500 hover:to-violet-500 active:scale-[0.97]"
+                    ? "bg-accent text-white hover:bg-accent-deep active:scale-[0.97]"
                     : "bg-line/70 text-muted"
                 )}
               >

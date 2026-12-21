@@ -6,13 +6,15 @@ import {
   Button,
   Card,
   DataNote,
+  EmptyState,
   ErrorNote,
   Input,
-  SectionHeading,
+  PageHeader,
   Select,
   Skeleton,
   cx,
 } from "@/components/ui";
+import { FindCareTabs } from "@/components/FindCareTabs";
 import { api, ApiError } from "@/lib/api";
 import type { DirectoryCities, DirectoryHospital, DirectorySearch, DirectoryStates } from "@/lib/types";
 
@@ -25,10 +27,10 @@ function place(hospital: DirectoryHospital) {
 function HospitalCard({ hospital }: { hospital: DirectoryHospital }) {
   const specialties = hospital.specialties.slice(0, 4);
   return (
-    <Card as="article" className="flex flex-col p-5">
+    <Card as="article" className="flex flex-col p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-[14px] font-medium leading-snug text-ink">{hospital.name}</h3>
+          <h3 className="text-[14.5px] font-semibold leading-snug text-ink">{hospital.name}</h3>
           <p className="mt-1 text-[11.5px] text-muted">
             {[hospital.care_type, hospital.hospital_category, hospital.ownership]
               .filter(Boolean)
@@ -69,7 +71,7 @@ function HospitalCard({ hospital }: { hospital: DirectoryHospital }) {
         </p>
       )}
 
-      <div className="mt-auto flex flex-wrap items-center gap-3 pt-4 text-[12px]">
+      <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-line/70 pt-3.5 text-[12px]">
         <a href={hospital.directions_url} target="_blank" rel="noreferrer"
            className="inline-flex h-8 items-center rounded-lg bg-accent px-3 font-medium text-white hover:bg-accent-deep">
           Directions
@@ -97,8 +99,16 @@ export default function DirectoryPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("state");
-    if (requested) setStateName(requested);
+    const params = new URLSearchParams(window.location.search);
+    const requestedState = params.get("state");
+    const requestedCity = params.get("city");
+    const requestedQuery = params.get("q");
+    if (requestedState) setStateName(requestedState);
+    if (requestedCity) setCity(requestedCity);
+    if (requestedQuery) {
+      setQ(requestedQuery);
+      setTerm(requestedQuery);
+    }
   }, []);
 
   useEffect(() => {
@@ -170,15 +180,18 @@ export default function DirectoryPage() {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
-        eyebrow="National directory"
-        title="Search hospitals across India"
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Find care" }, { label: "National directory" }]}
+        eyebrow="Find care"
+        title="National hospital directory"
         description={
           cityData
-            ? `${cityData.total_hospitals.toLocaleString("en-IN")} directory listings across ${cityData.total_cities.toLocaleString("en-IN")} cities and districts, from the ingested AIKosh/NIHFW national hospital directory.`
+            ? `${cityData.total_hospitals.toLocaleString("en-IN")} directory listings across ${cityData.total_cities.toLocaleString("en-IN")} cities and districts, ingested from the AIKosh/NIHFW national hospital directory.`
             : "Search the ingested national hospital directory by hospital name, city, district, state or pincode."
         }
       />
+
+      <FindCareTabs />
 
       <Card className="p-5">
         <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
@@ -192,7 +205,7 @@ export default function DirectoryPage() {
             className="h-11 flex-1"
             autoComplete="off"
           />
-          <Button type="submit" className="h-11">Search</Button>
+          <Button type="submit" className="h-11 sm:w-auto">Search</Button>
         </form>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -250,7 +263,10 @@ export default function DirectoryPage() {
           >
             All cities
           </button>
-          {(cityData?.cities || []).map((item) => (
+          {cityData && cityData.cities.length > 12 && (
+            <span className="text-[11px] text-muted">+{(cityData.cities.length - 12).toLocaleString("en-IN")} more in the city menu</span>
+          )}
+          {(cityData?.cities || []).slice(0, 12).map((item) => (
             <button
               key={`${item.city}-${item.state}`}
               type="button"
@@ -316,18 +332,14 @@ export default function DirectoryPage() {
           {data.results.map((hospital) => <HospitalCard key={hospital.id} hospital={hospital} />)}
         </div>
       ) : (
-        <Card className="p-6">
-          <h3 className="text-[13px] font-medium text-ink">Nothing matched</h3>
-          <p className="mt-2 max-w-2xl text-[12px] leading-relaxed text-muted">
-            Try a shorter city or hospital name, or clear the city chip. If every search is empty,
-            the national directory ingestion has not been run against this database yet — the table
-            exists, but it holds no rows.
-          </p>
-        </Card>
+        <EmptyState
+          title="Nothing matched"
+          body="Try a shorter city or hospital name, or clear the city chip. If every search is empty, the national directory ingestion has not been run against this database yet — the table exists, but it holds no rows."
+        />
       )}
 
-      <Card className="p-5">
-        <h3 className="text-[13px] font-medium text-ink">What this directory is — and is not</h3>
+      <Card className="p-4 sm:p-5">
+        <h3 className="text-[13.5px] font-semibold text-ink">What this directory is — and is not</h3>
         <p className="mt-2 max-w-3xl text-[12px] leading-relaxed text-muted">
           These rows come from the AIKosh/NIHFW National Hospital Directory, as published. PulseLine
           has not verified that each facility is currently operating, that its contact details are

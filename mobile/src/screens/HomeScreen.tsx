@@ -46,11 +46,11 @@ export default function HomeScreen({
       </View>
 
       <Pressable onPress={() => navigate("emergency")} style={{ marginTop: 18 }}>
-        <Card style={{ borderColor: "#E7C6B8", backgroundColor: theme.color.alertSoft }}>
+        <Card style={{ borderColor: "#EBC5CB", backgroundColor: theme.color.alertSoft }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <View>
               <Text style={{ fontSize: 12.5, fontWeight: "600", color: theme.color.alert }}>Emergency?</Text>
-              <Text style={{ fontSize: 12, color: "#5c2a1c", marginTop: 2 }}>Call 108 · nearest facility</Text>
+              <Text style={{ fontSize: 12, color: "#7C1A25", marginTop: 2 }}>Call 108 · nearest facility</Text>
             </View>
             <Text style={{ fontSize: 22, fontWeight: "700", color: theme.color.alert }}>108</Text>
           </View>

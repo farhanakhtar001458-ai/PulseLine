@@ -40,7 +40,7 @@ export default function EmergencyScreen({ onBack }: { onBack: () => void }) {
       </Text>
 
       {guidance.numbers.map((item) => (
-        <Card key={item.number} style={{ backgroundColor: theme.color.alertSoft, borderColor: "#E7C6B8", marginBottom: 10 }}>
+        <Card key={item.number} style={{ backgroundColor: theme.color.alertSoft, borderColor: "#EBC5CB", marginBottom: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 10.5, letterSpacing: 1, color: theme.color.alert, fontWeight: "600" }}>

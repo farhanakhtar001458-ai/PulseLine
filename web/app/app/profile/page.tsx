@@ -9,7 +9,7 @@ import {
   ErrorNote,
   Field,
   Input,
-  SectionHeading,
+  PageHeader,
   Select,
   Textarea,
 } from "@/components/ui";
@@ -99,17 +99,18 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
-        eyebrow="Profile & privacy"
-        title="Your health profile and consent"
-        description="Health details are optional and only used to personalise navigation. Consent changes are recorded as an audit trail."
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Support" }, { label: "Profile & privacy" }]}
+        eyebrow="Support"
+        title="Profile, consent and privacy"
+        description="Health details are optional and only used to personalise navigation. Consent changes are recorded in an audit trail you can read."
       />
 
       <ErrorNote message={error} />
 
       <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-        <Card className="p-5">
-          <h2 className="text-[13px] font-medium">Health profile</h2>
+        <Card className="p-4 sm:p-5">
+          <h2 className="text-[13.5px] font-semibold text-ink">Health profile</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <Field label="Date of birth" htmlFor="dob">
               <Input id="dob" type="date" value={profile.date_of_birth || ""}
@@ -163,8 +164,8 @@ export default function ProfilePage() {
         </Card>
 
         <div className="space-y-4">
-          <Card className="p-5">
-            <h2 className="text-[13px] font-medium">Consent</h2>
+          <Card className="p-4 sm:p-5">
+            <h2 className="text-[13.5px] font-semibold text-ink">Consent</h2>
             <ul className="mt-3 space-y-3">
               {Object.entries(CONSENT_COPY).map(([type, copy]) => {
                 const current = consents.find((item) => item.consent_type === type);
@@ -204,7 +205,7 @@ export default function ProfilePage() {
             </div>
           </Card>
 
-          <Card className="p-5">
+          <Card className="p-4 sm:p-5">
             <h2 className="text-[13px] font-medium">Account</h2>
             <p className="mt-1 text-[11.5px] text-muted">{user?.email} · role {user?.role}</p>
             <div className="mt-3 space-y-2">
@@ -214,9 +215,14 @@ export default function ProfilePage() {
               </p>
               <Input placeholder='Type "DELETE" to confirm' value={confirmDelete}
                      onChange={(event) => setConfirmDelete(event.target.value)} />
-              <Button variant="danger" size="sm" disabled={confirmDelete !== "DELETE"} onClick={deleteAccount}>
-                Delete my account
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="danger" size="sm" disabled={confirmDelete !== "DELETE"} onClick={deleteAccount}>
+                  Delete my account
+                </Button>
+                <Button variant="secondary" size="sm" onClick={logout}>
+                  Sign out
+                </Button>
+              </div>
             </div>
           </Card>
         </div>

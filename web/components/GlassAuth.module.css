@@ -11,9 +11,9 @@
   --input-bg: rgba(15, 23, 42, 0.45);
   --input-border: rgba(255, 255, 255, 0.12);
 
-  --accent-1: #38bdf8;
-  --accent-2: #6366f1;
-  --accent-3: #a855f7;
+  --accent-1: #2bb3ae;
+  --accent-2: #087f8c;
+  --accent-3: #16845b;
   --accent-glow: rgba(56, 189, 248, 0.32);
   --orb-1: rgba(56, 189, 248, 0.34);
   --orb-2: rgba(99, 102, 241, 0.36);
@@ -43,9 +43,9 @@
 }
 
 .root[data-accent="aurora"] {
-  --accent-1: #c084fc;
-  --accent-2: #ec4899;
-  --accent-3: #6366f1;
+  --accent-1: #5ebdb4;
+  --accent-2: #087f8c;
+  --accent-3: #16845b;
   --accent-glow: rgba(236, 72, 153, 0.32);
   --orb-1: rgba(192, 132, 252, 0.34);
   --orb-2: rgba(236, 72, 153, 0.3);
@@ -235,8 +235,8 @@
 .swatchBtn.active { border-color: var(--text-primary); transform: scale(1.1); }
 .root[data-theme="light"] .swatchBtn.active { border-color: #0f172a; }
 
-.swatchOcean { background: linear-gradient(135deg, #38bdf8, #6366f1); }
-.swatchAurora { background: linear-gradient(135deg, #c084fc, #ec4899); }
+.swatchOcean { background: linear-gradient(135deg, #2bb3ae, #087f8c); }
+.swatchAurora { background: linear-gradient(135deg, #5ebdb4, #16845b); }
 .swatchEmerald { background: linear-gradient(135deg, #34d399, #06b6d4); }
 
 .themeToggle {
