@@ -10,6 +10,7 @@ import {
   EmptyState,
   ErrorNote,
   Field,
+  Input,
   LinkButton,
   SectionHeading,
   Select,
@@ -20,7 +21,7 @@ import {
   money,
 } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import type { Catalog, CostBenchmark, Estimate, ProviderPrice } from "@/lib/types";
+import type { Catalog, Estimate, ModelledEstimate, ProviderPrice } from "@/lib/types";
 
 const CATEGORY_LABELS: Record<string, string> = {
   MRI: "MRI",
@@ -47,29 +48,27 @@ function verificationBadge(provider: ProviderPrice) {
   return <Badge tone="neutral">{provider.source_type.replaceAll("_", " ")}</Badge>;
 }
 
-type Scope = "bhopal" | "state" | "national";
+// No all-India option: every cost answer is tied to a city or a state/UT the user picked.
+type Scope = "bhopal" | "city" | "state";
 
 const SCOPES: { id: Scope; label: string; hint: string }[] = [
-  { id: "bhopal", label: "Bhopal", hint: "Verified provider price lists (74 records, Bhopal only)" },
-  { id: "state", label: "State / UT", hint: "CGHS/PM-JAY government benchmark + directory count for your state" },
-  { id: "national", label: "All India", hint: "National CGHS/PM-JAY benchmark + all-India directory count" },
+  { id: "bhopal", label: "Bhopal", hint: "Verified provider price lists (Bhopal only)" },
+  { id: "city", label: "City", hint: "Pick any of the 700+ directory cities — modelled cost + directions" },
+  { id: "state", label: "State / UT", hint: "State-wide modelled cost + every listed facility" },
 ];
 
-function GovernmentBenchmark({ data }: { data: CostBenchmark }) {
+function ModelledCost({ data }: { data: ModelledEstimate }) {
   const [copied, setCopied] = useState(false);
-  const bench = data.national_benchmark;
-  const rows = bench.rows;
-  const place = data.scope === "state" && data.state ? data.state : "All India";
-  const lowest = rows.length ? Math.min(...rows.map((row) => Number(row.amount))) : null;
+  const place = data.city || data.state || "All India";
+  const summary = data.summary;
+  const rows = data.facilities;
 
   async function copy() {
-    const summary = rows.length
-      ? `${data.service?.name || "Test"} — ${place} government benchmark (CGHS/PM-JAY): ${rows
-          .map((row) => `${money(Number(row.amount))} ${row.source_name.split("(")[0].trim()}`)
-          .join(" · ")}. Not a hospital quote. Checked via PulseLine.`
-      : `${data.service?.name || "Test"} — no CGHS/PM-JAY schedule row found for ${place}. PulseLine will not guess a government rate.`;
+    const summaryLine = summary
+      ? `${data.service?.name || "Test"} — ${place} modelled cost ${money(summary.minimum)}–${money(summary.maximum)} (expected ${money(summary.expected)}). Model estimate from CGHS/PM-JAY, not a published price.`
+      : `${data.service?.name || "Test"} — no CGHS/PM-JAY schedule row found for ${place}.`;
     try {
-      await navigator.clipboard.writeText(summary);
+      await navigator.clipboard.writeText(summaryLine);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -78,154 +77,184 @@ function GovernmentBenchmark({ data }: { data: CostBenchmark }) {
   }
 
   return (
-    <Card id="estimate-result" className="scroll-mt-24 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-            Government reference rate · {place}
-          </p>
-          <h2 className="mt-1 font-display text-2xl tracking-[-0.01em]">
-            {data.service?.name || "Selected protocol"}
-          </h2>
-          <p className="mt-1 text-[12px] text-muted">
-            {data.service
-              ? `${data.service.category} · ${data.service.body_part} · protocol ${data.service.protocol.replaceAll("_", " ")}`
-              : "Protocol not resolved"}
-          </p>
+    <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+      <Card id="estimate-result" className="scroll-mt-24 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              Calculated cost · {place}
+            </p>
+            <h2 className="mt-1 font-display text-2xl tracking-[-0.01em]">
+              {data.service?.name || "Selected protocol"}
+            </h2>
+            <p className="mt-1 text-[12px] text-muted">
+              {data.service
+                ? `${data.service.category} · ${data.service.body_part} · protocol ${data.service.protocol.replaceAll("_", " ")}`
+                : "Protocol not resolved"}
+              {data.city_tier ? ` · CGHS tier ${data.city_tier.tier} (×${data.city_tier.factor})` : ""}
+            </p>
+          </div>
+          <Badge tone="gold" dot>Modelled estimate</Badge>
         </div>
-        <Badge tone="gold" dot>
-          {bench.match_quality === "exact" ? "Exact schedule row" : bench.match_quality === "related" ? "Closest schedule row" : "No schedule row"}
-        </Badge>
-      </div>
 
-      {rows.length > 0 ? (
-        <>
+        {summary ? (
+          <>
+            <div className="mt-5 grid grid-cols-3 gap-3">
+              {[
+                ["Minimum", summary.minimum],
+                ["Expected", summary.expected],
+                ["Maximum", summary.maximum],
+              ].map(([label, value], index) => (
+                <div
+                  key={String(label)}
+                  className={cx(
+                    "rounded-lg border p-3",
+                    index === 1 ? "border-accent/30 bg-accent-soft" : "border-line bg-canvas/60"
+                  )}
+                >
+                  <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted">{label}</p>
+                  <p className={cx("tabular mt-1.5 text-xl font-semibold", index === 1 ? "text-accent-deep" : "text-ink")}>
+                    {money(Number(value))}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <Stat label="Facilities used" value={summary.facilities_used} />
+              <Stat label="Listed here" value={data.facilities_total.toLocaleString("en-IN")} />
+              <Stat label="Speciality match" value={data.facilities_matched.toLocaleString("en-IN")} />
+              <Stat label="City tier" value={data.city_tier?.tier || "—"} />
+              <Stat label="Model" value="Schedule × tier × type" />
+            </div>
+
+            <div className="mt-4 rounded-xl border border-line p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">How this is calculated</p>
+              <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+                {"schedule_row" in (data.benchmark || {}) && (data.benchmark as { schedule_row?: { code: string; procedure_name: string; amount: number; unit: string | null; source_name: string; source_url: string } }).schedule_row
+                  ? (() => {
+                      const row = (data.benchmark as { schedule_row: { code: string; procedure_name: string; amount: number; unit: string | null; source_name: string; source_url: string } }).schedule_row;
+                      return (
+                        <>
+                          {row.procedure_name} ({row.code}) {money(row.amount)}
+                          {row.unit ? ` ${row.unit}` : ""} — {row.source_name.split("(")[0].trim()} ·{" "}
+                          <a href={row.source_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                            source
+                          </a>
+                          . {data.city_tier?.basis}. {summary.method.replaceAll("_", " ")}. Model output, not a provider&apos;s published price.
+                        </>
+                      );
+                    })()
+                  : "Government schedule × city tier × facility type. Model output, not a provider's published price."}
+              </p>
+            </div>
+          </>
+        ) : (
+          <div className="mt-5 rounded-xl border border-line bg-canvas/60 p-4">
+            <p className="text-[12.5px] font-semibold text-ink">No CGHS/PM-JAY row for this protocol</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">
+              {data.message || "PulseLine will not borrow a different procedure's rate."}
+            </p>
+          </div>
+        )}
+
+        {rows.length > 0 && (
           <div className="mt-5 overflow-hidden rounded-lg border border-line">
-            <table className="w-full min-w-[560px] text-left text-[12.5px]">
+            <table className="w-full min-w-[640px] text-left text-[12.5px]">
               <thead className="bg-canvas text-[10.5px] uppercase tracking-[0.07em] text-muted">
                 <tr>
-                  <th className="px-3 py-2.5 font-medium">Published schedule row</th>
-                  <th className="px-3 py-2.5 font-medium">Rate</th>
-                  <th className="px-3 py-2.5 font-medium">Scheme</th>
-                  <th className="px-3 py-2.5 font-medium">Source</th>
+                  <th className="px-3 py-2.5 font-medium">Facility</th>
+                  <th className="px-3 py-2.5 font-medium">Calculated</th>
+                  <th className="px-3 py-2.5 font-medium">Range</th>
+                  <th className="px-3 py-2.5 font-medium">Reach it</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map((row) => (
-                  <tr key={`${row.source_name}-${row.code}`} className="align-top">
+                {rows.map((facility) => (
+                  <tr key={facility.id} className="align-top">
                     <td className="px-3 py-3">
-                      <p className="font-medium text-ink">{row.procedure_name}</p>
+                      <p className="font-medium text-ink">{facility.name}</p>
                       <p className="mt-0.5 text-[11px] text-muted">
-                        code {row.code}
-                        {row.unit ? ` · ${row.unit}` : ""}
-                        {row.ward ? ` · ${row.ward.replaceAll("_", " ")} ward` : ""}
-                        {row.city_tier ? ` · tier ${row.city_tier}` : ""}
+                        {[facility.city, facility.state].filter(Boolean).join(", ") || "Location not published"}
+                        {facility.accreditation ? ` · ${facility.accreditation}` : ""}
                       </p>
+                      {facility.phone && (
+                        <a href={`tel:${facility.phone.replace(/\s/g, "")}`} className="text-[11px] text-accent hover:underline">
+                          {facility.phone}
+                        </a>
+                      )}
                     </td>
-                    <td className="tabular px-3 py-3 font-medium">
-                      {money(Number(row.amount))}
-                      {Number(row.base_amount) !== Number(row.amount) ? (
-                        <span className="mt-0.5 block text-[10.5px] font-normal text-muted">
-                          base {money(Number(row.base_amount))}
-                        </span>
-                      ) : null}
+                    <td className="tabular px-3 py-3 font-medium">{money(facility.modelled_amount)}</td>
+                    <td className="tabular px-3 py-3 text-muted">
+                      {money(facility.modelled_min)}–{money(facility.modelled_max)}
+                      <span className="mt-0.5 block text-[10px] leading-snug text-muted/80">{facility.modelled_basis}</span>
                     </td>
-                    <td className="px-3 py-3 text-muted">{row.source_name.split("(")[0].trim()}</td>
                     <td className="px-3 py-3">
-                      <a href={row.source_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                        open schedule
-                      </a>
+                      <div className="flex flex-col gap-1">
+                        <a href={facility.directions_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                          directions
+                        </a>
+                        <a href={facility.source_url} target="_blank" rel="noreferrer" className="text-[11px] text-muted hover:underline">
+                          source record
+                        </a>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted">
-            <span>
-              {rows.length} published {rows.length === 1 ? "row" : "rows"}
-              {lowest !== null ? ` · lowest ${money(lowest)}` : ""}
-            </span>
-            <span aria-hidden>·</span>
-            <span>Government benchmark, not a quote from a hospital</span>
-          </div>
-        </>
-      ) : (
-        <div className="mt-5 rounded-xl border border-line bg-canvas/60 p-4">
-          <p className="text-[12.5px] font-semibold text-ink">No CGHS/PM-JAY row for this exact protocol</p>
-          <p className="mt-1 text-[12px] leading-relaxed text-muted">
-            {bench.message ||
-              "PulseLine will not guess a government rate for a different procedure. Use the directory below to contact a facility directly."}
-          </p>
-        </div>
-      )}
-
-      <div className="mt-4 space-y-2 rounded-xl border border-line p-3.5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Read this before comparing</p>
-        <p className="text-[12px] leading-relaxed text-muted">{bench.note}</p>
-        <p className="text-[12px] leading-relaxed text-muted">{data.verified_provider_prices.note}</p>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <LinkButton
-          href={data.scope === "state" && data.state ? `/app/directory?state=${encodeURIComponent(data.state)}` : "/app/directory"}
-          variant="secondary"
-          className="h-9 text-[12.5px]"
-        >
-          {data.scope === "state" && data.state ? `Facilities in ${data.state}` : "All-India directory"}
-        </LinkButton>
-        <LinkButton href="/app/rates" variant="secondary" className="h-9 text-[12.5px]">
-          Full reference-rate table
-        </LinkButton>
-        <Button variant="secondary" className="h-9 text-[12.5px]" onClick={copy}>
-          {copied ? "Copied" : "Copy summary"}
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-function BenchmarkDirectoryPanel({ data }: { data: CostBenchmark }) {
-  const dir = data.directory;
-  const place = dir.state || "India";
-  return (
-    <Card className="p-5">
-      <h3 className="text-[13px] font-medium text-ink">Facilities listed in {place}</h3>
-      <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <Stat label="Directory listings" value={dir.hospitals.toLocaleString("en-IN")} />
-        <Stat
-          label={dir.speciality_hint ? `Matching ${dir.speciality_hint}` : "Speciality match"}
-          value={dir.speciality_hospitals === null ? "—" : dir.speciality_hospitals.toLocaleString("en-IN")}
-        />
-      </div>
-      <div className="mt-3 space-y-2">
-        {dir.samples.length === 0 && (
-          <p className="text-[11.5px] leading-relaxed text-muted">
-            No directory rows loaded for this selection yet.
-          </p>
         )}
-        {dir.samples.map((sample) => (
-          <div key={sample.id} className="rounded-lg border border-line bg-canvas/50 p-2.5">
-            <p className="text-[12px] font-medium text-ink">{sample.name}</p>
-            <p className="mt-0.5 text-[11px] text-muted">
-              {[sample.city, sample.state].filter(Boolean).join(", ") || "Location not published"}
-              {sample.accreditation ? ` · ${sample.accreditation}` : ""}
-            </p>
-            <div className="mt-1 flex items-center gap-3 text-[11px]">
-              {sample.phone && (
-                <a href={`tel:${sample.phone.replace(/\s/g, "")}`} className="text-accent hover:underline">
-                  {sample.phone}
-                </a>
-              )}
-              <a href={sample.source_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                source record
-              </a>
-            </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <LinkButton
+            href={
+              data.state
+                ? `/app/directory?state=${encodeURIComponent(data.state)}`
+                : "/app/directory"
+            }
+            variant="secondary"
+            className="h-9 text-[12.5px]"
+          >
+            Browse the full directory
+          </LinkButton>
+          <LinkButton href="/app/rates" variant="secondary" className="h-9 text-[12.5px]">
+            Government schedule
+          </LinkButton>
+          <Button variant="secondary" className="h-9 text-[12.5px]" onClick={copy}>
+            {copied ? "Copied" : "Copy summary"}
+          </Button>
+        </div>
+
+        <p className="mt-3 text-[11px] leading-relaxed text-muted">{data.label_text} · {data.directory_note}</p>
+      </Card>
+
+      <div className="space-y-5">
+        <Card className="p-5">
+          <h3 className="text-[13px] font-medium text-ink">Facilities in {place}</h3>
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <Stat label="Directory listings" value={data.facilities_total.toLocaleString("en-IN")} />
+            <Stat label="Shown here" value={rows.length} />
+            <Stat label="Speciality match" value={data.facilities_matched.toLocaleString("en-IN")} />
+            <Stat label="City tier" value={data.city_tier?.tier || "—"} />
           </div>
-        ))}
+          <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
+            Every row comes from the AIKosh/NIHFW national directory and keeps its own source and
+            Google Maps directions. None of these facilities published a price list, so the amount
+            next to each is a model estimate.
+          </p>
+        </Card>
+
+        <Card className="p-5">
+          <h3 className="text-[13px] font-medium text-ink">Want a real number?</h3>
+          <ul className="mt-2 space-y-2 text-[12px] leading-relaxed text-muted">
+            <li>Call the facility with the protocol name and ask for a written estimate.</li>
+            <li>Ask whether contrast, reporting and films are included.</li>
+            <li>Government CGHS/PM-JAY rates apply where the facility is empanelled.</li>
+          </ul>
+        </Card>
       </div>
-      <p className="mt-3 text-[11px] leading-relaxed text-muted">{dir.note}</p>
-    </Card>
+    </div>
   );
 }
 
@@ -237,9 +266,12 @@ export default function EstimatorPage() {
   const city = "Bhopal";
   const [scope, setScope] = useState<Scope>("bhopal");
   const [stateName, setStateName] = useState("");
+  const [cityName, setCityName] = useState("");
+  const [serviceQuery, setServiceQuery] = useState("");
+  const [cities, setCities] = useState<{ city: string; state: string | null; hospitals: number }[]>([]);
   const [locality, setLocality] = useState("");
   const [result, setResult] = useState<Estimate | null>(null);
-  const [benchmark, setBenchmark] = useState<CostBenchmark | null>(null);
+  const [modelled, setModelled] = useState<ModelledEstimate | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -248,6 +280,12 @@ export default function EstimatorPage() {
     api<Catalog>("/costs/catalog", { auth: false })
       .then(setCatalog)
       .catch((err) => setError(err instanceof ApiError ? err.message : "Catalogue unavailable"));
+    api<{ cities: { city: string; state: string | null; hospitals: number }[] }>(
+      "/hospitals/search/cities?limit=1000",
+      { auth: false }
+    )
+      .then((data) => setCities(data.cities || []))
+      .catch(() => setCities([]));
   }, []);
 
   const stateOptions = useMemo(() => catalog?.states || [], [catalog]);
@@ -267,14 +305,19 @@ export default function EstimatorPage() {
     if (!service) return;
     const requestedScope = params.get("scope");
     const requestedState = params.get("state") || "";
+    const requestedCity = params.get("city") || "";
     setCategory(service.category);
     setBodyPart(service.body_part || "Other");
     setServiceKey(service.key);
-    if (requestedScope === "national" || (requestedScope === "state" && requestedState)) {
-      const nextScope: Scope = requestedScope === "state" ? "state" : "national";
-      setScope(nextScope);
+    if (requestedScope === "city" && requestedCity) {
+      setScope("city");
+      setCityName(requestedCity);
       if (requestedState) setStateName(requestedState);
-      void runBenchmark(service.key, nextScope, requestedState);
+      void runModelled(service.key, "city", requestedState, requestedCity);
+    } else if (requestedScope === "state" && requestedState) {
+      setScope("state");
+      setStateName(requestedState);
+      void runModelled(service.key, "state", requestedState, "");
     } else {
       void runEstimate(service.key, service.category);
     }
@@ -302,16 +345,41 @@ export default function EstimatorPage() {
     [services, bodyPart]
   );
 
-  function syncUrl(key: string, nextScope: Scope, nextState: string) {
+  // Search reaches every one of the 81 protocols, not just the selected category.
+  const protocolOptions = useMemo(() => {
+    const query = serviceQuery.trim().toLowerCase();
+    if (!query) return protocols;
+    return (catalog?.services || []).filter((service) =>
+      `${service.name} ${service.category} ${service.body_part} ${service.protocol}`
+        .toLowerCase()
+        .includes(query)
+    );
+  }, [serviceQuery, protocols, catalog]);
+
+  function pickService(key: string) {
+    setServiceKey(key);
+    const service = catalog?.services.find((item) => item.key === key);
+    if (service) {
+      setCategory(service.category);
+      setBodyPart(service.body_part || "Other");
+    }
+    setResult(null);
+    setModelled(null);
+  }
+
+  function syncUrl(key: string, nextScope: Scope, nextState: string, nextCity = "") {
     const url = new URL(window.location.href);
     url.searchParams.set("service", key);
     if (nextScope === "bhopal") {
       url.searchParams.delete("scope");
       url.searchParams.delete("state");
+      url.searchParams.delete("city");
     } else {
       url.searchParams.set("scope", nextScope);
       if (nextScope === "state" && nextState) url.searchParams.set("state", nextState);
       else url.searchParams.delete("state");
+      if (nextScope === "city" && nextCity) url.searchParams.set("city", nextCity);
+      else url.searchParams.delete("city");
     }
     window.history.replaceState({}, "", url.toString());
   }
@@ -325,7 +393,7 @@ export default function EstimatorPage() {
   async function runEstimate(key = serviceKey, cat = category) {
     setLoading(true);
     setError(null);
-    setBenchmark(null);
+    setModelled(null);
     try {
       const payload: Record<string, unknown> = { service_key: key, city };
       if (cat === "PROCEDURE") payload.hospital_category = "private";
@@ -341,32 +409,37 @@ export default function EstimatorPage() {
     }
   }
 
-  /** Outside Bhopal there are no attributable provider prices: show the labelled
-      government benchmark plus directory counts for the chosen state instead. */
-  async function runBenchmark(key = serviceKey, nextScope: Scope = scope, nextState = stateName) {
+  /** Outside Bhopal there are no provider price lists, so the calculator works from the
+      government schedule × city tier × facility type and labels every number as modelled. */
+  async function runModelled(
+    key = serviceKey,
+    nextScope: Scope = scope,
+    nextState = stateName,
+    nextCity = cityName
+  ) {
     setLoading(true);
     setError(null);
     setResult(null);
-    const params = new URLSearchParams({ service_key: key, limit: "3" });
-    if (nextScope === "state" && nextState) {
-      params.set("scope", "state");
+    const params = new URLSearchParams({ service_key: key, limit: "20" });
+    if (nextScope === "city" && nextCity.trim()) {
+      params.set("city", nextCity.trim());
+      if (nextState) params.set("state", nextState);
+    } else if (nextScope === "state" && nextState) {
       params.set("state", nextState);
-    } else {
-      params.set("scope", "national");
     }
     try {
-      const data = await api<CostBenchmark>(`/costs/benchmark?${params.toString()}`, { auth: false });
-      setBenchmark(data);
-      syncUrl(key, nextScope, nextState);
+      const data = await api<ModelledEstimate>(`/costs/modelled?${params.toString()}`, { auth: false });
+      setModelled(data);
+      syncUrl(key, nextScope, nextState, nextCity);
       scrollToResult();
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setError(
-          "The state / all-India benchmark service is not live on this API deployment yet. " +
+          "The city / state calculator is not live on this API deployment yet. " +
             "Bhopal estimates keep working — retry in a minute."
         );
       } else {
-        setError(err instanceof ApiError ? err.message : "Could not load the government benchmark");
+        setError(err instanceof ApiError ? err.message : "Could not calculate a modelled cost");
       }
     } finally {
       setLoading(false);
@@ -375,7 +448,7 @@ export default function EstimatorPage() {
 
   function calculate() {
     if (scope === "bhopal") void runEstimate();
-    else void runBenchmark();
+    else void runModelled();
   }
 
   const shownProviders =
@@ -388,14 +461,14 @@ export default function EstimatorPage() {
         title={
           scope === "bhopal"
             ? "What will this cost in Bhopal?"
-            : scope === "state"
-            ? `What will this cost in ${stateName || "your state"}?`
-            : "What will this cost across India?"
+            : scope === "city"
+            ? `What will this cost in ${cityName || "your city"}?`
+            : `What will this cost in ${stateName || "your state"}?`
         }
         description={
           scope === "bhopal"
-            ? "Pick the exact test and protocol. The range uses attributable provider prices only; government reference rates and every imported price record are available separately. PulseLine never merges plain, contrast or screening scans into one number."
-            : "Verified provider price lists exist for Bhopal only, so PulseLine will not invent a local price. For any other state it shows the closest CGHS/PM-JAY government benchmark (clearly labelled, with its source) plus how many directory facilities are listed there."
+            ? "Verified provider price lists for Bhopal (74 records, 19 centres). Every number here is a published price with its source."
+            : "Any city or state in India: PulseLine calculates a cost from the CGHS/PM-JAY government schedule × city tier × facility type, lists the facilities nearby with directions, and labels every amount as a modelled estimate — because these centres have not published a price list."
         }
       />
 
@@ -412,7 +485,7 @@ export default function EstimatorPage() {
                   setServiceKey(first.key);
                 }
                 setResult(null);
-                setBenchmark(null);
+                setModelled(null);
               }}
               className={cx(
                 "inline-flex h-11 items-center rounded-xl border px-4 text-[13px] font-semibold transition-colors",
@@ -438,7 +511,7 @@ export default function EstimatorPage() {
                     const first = services.find((service) => (service.body_part || "Other") === part);
                     if (first) setServiceKey(first.key);
                     setResult(null);
-                    setBenchmark(null);
+                    setModelled(null);
                   }}
                   className={cx(
                     "inline-flex h-10 items-center rounded-full border px-4 text-[12.5px] font-medium transition-colors",
@@ -465,7 +538,7 @@ export default function EstimatorPage() {
                 onClick={() => {
                   setScope(item.id);
                   setResult(null);
-                  setBenchmark(null);
+                  setModelled(null);
                   if (item.id === "state" && !stateName) setStateName(defaultState());
                 }}
                 className={cx(
@@ -483,8 +556,16 @@ export default function EstimatorPage() {
 
         <div className="mt-4 grid gap-4 md:grid-cols-[1.6fr_1fr_auto] md:items-end">
           <Field label="Protocol / exact test" htmlFor="service">
-            <Select id="service" value={serviceKey} onChange={(event) => setServiceKey(event.target.value)}>
-              {protocols.map((service) => (
+            <Input
+              value={serviceQuery}
+              onChange={(event) => setServiceQuery(event.target.value)}
+              placeholder="Search all 81 tests — MRI, CT, delivery, dialysis…"
+              className="mb-2 h-9 text-[12.5px]"
+              aria-label="Search all protocols"
+            />
+            <Select id="service" value={serviceKey} onChange={(event) => pickService(event.target.value)}>
+              {protocolOptions.length === 0 && <option value="">No protocol matches “{serviceQuery}”</option>}
+              {protocolOptions.map((service) => (
                 <option key={service.key} value={service.key}>
                   {service.name}
                   {service.contrast ? " · contrast" : ""}
@@ -502,6 +583,25 @@ export default function EstimatorPage() {
                 ))}
               </Select>
             </Field>
+          ) : scope === "city" ? (
+            <Field label="City / district" htmlFor="city">
+              <Input
+                id="city"
+                list="city-options"
+                value={cityName}
+                placeholder="Type any city — e.g. Indore, Patna, Kochi"
+                onChange={(event) => setCityName(event.target.value)}
+                autoComplete="off"
+                className="h-11"
+              />
+              <datalist id="city-options">
+                {cities.map((item) => (
+                  <option key={`${item.city}-${item.state}`} value={item.city ?? ""}>
+                    {item.city} · {item.state}
+                  </option>
+                ))}
+              </datalist>
+            </Field>
           ) : scope === "state" ? (
             <Field label="State / UT" htmlFor="state">
               <Select
@@ -509,7 +609,7 @@ export default function EstimatorPage() {
                 value={stateName}
                 onChange={(event) => {
                   setStateName(event.target.value);
-                  setBenchmark(null);
+                  setModelled(null);
                 }}
               >
                 {stateOptions.length === 0 && <option value="">Directory counts unavailable</option>}
@@ -520,13 +620,7 @@ export default function EstimatorPage() {
                 ))}
               </Select>
             </Field>
-          ) : (
-            <Field label="Coverage" htmlFor="coverage">
-              <div id="coverage" className="flex h-11 items-center rounded-lg border border-line bg-canvas/60 px-3 text-[12.5px] text-muted">
-                All states &amp; UTs · national benchmark
-              </div>
-            </Field>
-          )}
+          ) : null}
           <Button onClick={calculate} disabled={loading} className="h-12 md:min-w-[150px]">
             {loading ? "Calculating…" : "Calculate"}
           </Button>
@@ -551,10 +645,10 @@ export default function EstimatorPage() {
               ) : (
                 <>
                   <p className="text-[12px] font-semibold text-ink">
-                    {scope === "state" ? stateName || "Select a state" : "All states & UTs"}
+                    {scope === "city" ? cityName || "Type a city name" : stateName || "Select a state"}
                   </p>
                   <p className="text-[11px] text-muted">
-                    CGHS/PM-JAY government benchmark · no provider price extrapolation.
+                    CGHS/PM-JAY schedule × city tier × facility type · labelled model estimate.
                   </p>
                 </>
               )}
@@ -562,9 +656,9 @@ export default function EstimatorPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             {scope === "bhopal" ? (
-              <Badge tone="accent" dot>Bhopal verified prices</Badge>
+              <Badge tone="accent" dot>Verified provider prices</Badge>
             ) : (
-              <Badge tone="gold" dot>Government benchmark only</Badge>
+              <Badge tone="gold" dot>Modelled estimate</Badge>
             )}
             <LinkButton
               href={scope === "state" && stateName ? `/app/directory?state=${encodeURIComponent(stateName)}` : "/app/directory"}
@@ -584,7 +678,7 @@ export default function EstimatorPage() {
               onClick={() => {
                 setServiceKey(service.key);
                 if (scope === "bhopal") void runEstimate(service.key, category);
-                else void runBenchmark(service.key, scope, stateName);
+                else void runModelled(service.key, scope, stateName, cityName);
               }}
               className={cx(
                 "inline-flex h-9 items-center rounded-full border px-3.5 text-[12px] font-medium transition-colors",
@@ -601,7 +695,7 @@ export default function EstimatorPage() {
         <ErrorNote message={error} />
       </Card>
 
-      {!result && !benchmark && !loading && (
+      {!result && !modelled && !loading && (
         <Card className="overflow-hidden">
           <div className="grid gap-5 p-6 sm:grid-cols-[1fr_auto] sm:items-center">
             <div>
@@ -623,7 +717,7 @@ export default function EstimatorPage() {
         </Card>
       )}
 
-      {loading && !result && !benchmark && (
+      {loading && !result && !modelled && (
         <Card className="p-6">
           <Skeleton className="h-10 w-64" />
           <Skeleton className="mt-4 h-4 w-full" />
@@ -632,22 +726,7 @@ export default function EstimatorPage() {
         </Card>
       )}
 
-      {benchmark && !loading && (
-        <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-          <GovernmentBenchmark data={benchmark} />
-          <div className="space-y-5">
-            <BenchmarkDirectoryPanel data={benchmark} />
-            <Card className="p-5">
-              <h3 className="text-[13px] font-medium text-ink">What this is not</h3>
-              <ul className="mt-2 space-y-2 text-[12px] leading-relaxed text-muted">
-                <li>A CGHS/PM-JAY rate is what the scheme reimburses or pays for a package — not what a private hospital will charge you.</li>
-                <li>PulseLine has no attributable provider price lists outside Bhopal, so it does not show a state or city range.</li>
-                <li>Directory listings are unverified: confirm the facility is operating, offers the test and has the machine.</li>
-              </ul>
-            </Card>
-          </div>
-        </div>
-      )}
+      {modelled && !loading && <ModelledCost data={modelled} />}
 
       {result && result.status === "ok" && result.estimate && (
         <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">

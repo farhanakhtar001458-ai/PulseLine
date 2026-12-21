@@ -189,6 +189,35 @@ not been run against that database yet. `init_db()` creates the empty `hospitals
 startup, but it does not import data; run `scripts/ingest_healthcare_data.py` with the production
 `DATABASE_URL`.
 
+## 7b. Promoting the directory into the provider registry
+
+`providers` is the table every product surface reads (discovery, compare, quote requests,
+admin price entry). To let every one of the 30,292 directory facilities appear there — and to
+give the estimator a city/state/service picker over the whole country — run:
+
+```bash
+cd backend
+python -m app.scripts.import_directory_providers --dry-run     # count first
+python -m app.scripts.import_directory_providers               # ~30k rows, batched commits
+python -m app.scripts.import_directory_providers --undo        # remove them again
+```
+
+The script is idempotent (slug `dir-<external_id>`), keeps the source URL and retrieval date on
+every row, and sets `listing_status = "directory_listing"`. **It creates no price record.** Every
+price surface (`GET /hospitals`, `/hospitals/nearby`, recommendations, `/costs/catalog`
+localities, the RAG provider index and the admin provider list) excludes
+`directory_listing` rows unless explicitly asked (`?include_directory=true`), so the 19
+curated Bhopal providers and their 74 price records stay exactly as they were.
+
+### Costs for the whole country — modelled, never fabricated
+
+`GET /api/v1/costs/modelled` computes a per-facility indicative amount from the published
+CGHS/PM-JAY schedule × city tier × facility type, returns it with `price_nature =
+"modelled_estimate"` and the label *"Modelled estimate — not a published price"*, and attaches a
+Google Maps directions link to each facility. Nothing is written to `pricing_records`, so no
+directory row can ever look like a facility that published a price. Protocols with no
+comparable schedule row return `status: "no_benchmark"` instead of borrowing another rate.
+
 ## 8. Honest limitations
 
 - **Not all 2,584 CGHS procedures:** the publicly reachable PDF contains the Tier-I table with

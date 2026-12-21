@@ -23,7 +23,15 @@ from app.models import (
 
 
 def admin_analytics(db: Session) -> dict:
-    providers = db.scalars(select(Provider)).all()
+    # Directory-only imports are counted separately: they carry no price and must not change
+    # the curated-provider or coverage numbers the admin dashboard reports.
+    providers = db.scalars(
+        select(Provider).where(Provider.listing_status != "directory_listing")
+    ).all()
+    directory_providers = db.scalar(
+        select(func.count()).select_from(Provider)
+        .where(Provider.listing_status == "directory_listing")
+    ) or 0
     records = db.scalars(select(PricingRecord)).all()
     services = db.scalars(select(Service)).all()
     sources = db.scalars(select(PricingSource)).all()
@@ -61,6 +69,7 @@ def admin_analytics(db: Session) -> dict:
         "generated_at": None,
         "providers": {
             "total": len(providers),
+            "directory_listings": int(directory_providers),
             "by_type": dict(provider_counts),
             "by_listing_status": dict(listing_counts),
             "with_published_price": len({r.provider_id for r in records}),

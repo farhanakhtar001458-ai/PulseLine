@@ -68,7 +68,9 @@ def rank_providers(
     limit: int = 8,
 ) -> dict:
     service = db.scalar(select(Service).where(Service.key == service_key)) if service_key else None
-    providers = db.scalars(select(Provider)).all()
+    providers = db.scalars(
+        select(Provider).where(Provider.listing_status != "directory_listing")
+    ).all()
 
     prices_by_provider: dict[str, dict] = {}
     if service:

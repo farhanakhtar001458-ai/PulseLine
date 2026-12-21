@@ -22,6 +22,7 @@ provider-price range.
 from __future__ import annotations
 
 import re
+from urllib.parse import quote_plus
 from typing import Any, Iterable
 
 from sqlalchemy import String, cast, func, select
@@ -318,6 +319,24 @@ def _rate_rows(db: Session) -> list[dict]:
     return [dict(row) for row in rows if is_government_source(row.get("source_name"))]
 
 
+def speciality_counts(db: Session, *, limit: int = 40) -> list[dict]:
+    """Most common specialities across the national directory rows.
+
+    The directory stores ``specialties`` as a JSON list, so this aggregates in Python rather
+    than depending on Postgres-only JSON operators.
+    """
+    from collections import Counter
+
+    counter: Counter[str] = Counter()
+    for row in db.scalars(select(Hospital.specialties)).all():
+        for item in row or []:
+            name = str(item).strip()
+            if name:
+                counter[name] += 1
+    return [{"speciality": name, "facilities": count}
+            for name, count in counter.most_common(limit)]
+
+
 def benchmark_for_service(db: Session, service: dict | None, *, limit: int = 3) -> dict:
     """Closest CGHS/PM-JAY schedule rows for one catalogue service.
 
@@ -405,6 +424,13 @@ def _speciality_condition(service: dict | None):
     return func.lower(cast(Hospital.specialties, String)).like(f"%{hint}%")
 
 
+def _directions_url(row: Hospital) -> str:
+    if row.lat is not None and row.lon is not None:
+        return f"https://www.google.com/maps/dir/?api=1&destination={row.lat},{row.lon}"
+    query = " ".join(filter(None, [row.name, row.city, row.state]))
+    return f"https://www.google.com/maps/search/?api=1&query={quote_plus(query)}"
+
+
 def directory_summary(db: Session, *, state: str | None = None,
                       service: dict | None = None, limit: int = 5) -> dict:
     """Facility counts for a state (or all India) with attributable sample rows."""
@@ -450,7 +476,11 @@ def directory_summary(db: Session, *, state: str | None = None,
                 "name": row.name,
                 "city": row.city,
                 "state": row.state,
+                "address": row.address,
                 "phone": row.phone,
+                "lat": row.lat,
+                "lon": row.lon,
+                "directions_url": _directions_url(row),
                 "accreditation": row.accreditation,
                 "source_url": row.source_url,
                 "verification_status": row.verification_status,

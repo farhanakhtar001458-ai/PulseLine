@@ -14,6 +14,65 @@ export type CatalogState = {
   hospitals: number;
 };
 
+export type CatalogSpeciality = {
+  speciality: string;
+  facilities: number;
+};
+
+export type ModelledFacility = {
+  id: string;
+  name: string;
+  city: string | null;
+  state: string | null;
+  address: string | null;
+  phone: string | null;
+  hospital_category: string | null;
+  ownership: string | null;
+  accreditation: string | null;
+  specialties: string[];
+  geo_precision: string;
+  lat: number | null;
+  lon: number | null;
+  directions_url: string;
+  source_url: string;
+  source_name: string;
+  verification_label: string;
+  has_published_price: boolean;
+  modelled_amount: number;
+  modelled_min: number;
+  modelled_max: number;
+  modelled_basis: string;
+  price_nature: "modelled_estimate";
+  label_text: string;
+};
+
+export type ModelledEstimate = {
+  status: "modelled" | "no_benchmark";
+  service: Service | null;
+  scope: "city" | "state" | "national";
+  city: string | null;
+  state: string | null;
+  facilities_total: number;
+  facilities_matched: number;
+  city_tier: { tier: string; factor: number; basis: string };
+  label: "modelled_estimate";
+  label_text: string;
+  directory_note: string;
+  benchmark:
+    | { schedule_row?: BenchmarkRow; note?: string }
+    | { available: false; match_quality: "none"; rows: BenchmarkRow[]; note: string; message?: string };
+  summary: {
+    minimum: number;
+    expected: number;
+    maximum: number;
+    facilities_used: number;
+    method: string;
+    band_percent: number;
+  } | null;
+  facilities: ModelledFacility[];
+  message: string | null;
+};
+
 export type Catalog = {
   categories: string[];
   services: Service[];
@@ -22,6 +81,7 @@ export type Catalog = {
   dataset_version: string;
   notes: string[];
   states?: CatalogState[];
+  specialities?: CatalogSpeciality[];
   benchmark_states_note?: string | null;
 };
 

@@ -48,10 +48,13 @@ def list_providers(
     provider_type: str | None = None,
     locality: str | None = None,
     emergency_only: bool = False,
+    include_directory: bool = False,
     limit: int = Query(default=50, le=100),
     db: Session = Depends(get_db),
 ):
-    stmt = select(Provider)
+    stmt = select(Provider).where(Provider.listing_status != "directory_listing")
+    if include_directory:
+        stmt = select(Provider)
     if q:
         pattern = f"%{q.lower()}%"
         stmt = stmt.where(or_(Provider.name.ilike(pattern), Provider.services_summary.ilike(pattern)))
@@ -162,10 +165,10 @@ def search_directory(
 @router.get("/search/cities")
 def search_cities(
     q: str | None = Query(default=None, max_length=80),
-    limit: int = Query(default=24, ge=1, le=200),
+    limit: int = Query(default=24, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
-    """City/district labels and row counts for the directory search chips."""
+    """City/district labels and row counts for the directory and estimator selectors."""
     conditions = [Hospital.city.is_not(None), Hospital.city != ""]
     if q and q.strip():
         pattern = f"%{q.strip()}%"

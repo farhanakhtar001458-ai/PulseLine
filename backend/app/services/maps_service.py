@@ -74,7 +74,7 @@ def nearby(
     provider_type: str | None = None,
 ) -> dict:
     o_lat, o_lon, origin_source = resolve_origin(lat=lat, lon=lon, locality=locality)
-    stmt = select(Provider)
+    stmt = select(Provider).where(Provider.listing_status != "directory_listing")
     if provider_type:
         stmt = stmt.where(Provider.provider_type == provider_type)
     providers = db.scalars(stmt).all()
