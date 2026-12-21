@@ -58,6 +58,23 @@ def test_plan_budget_totals_and_exports(client, patient_headers):
     assert pdf_export.content[:4] == b"%PDF"
 
 
+def upload_and_read(client, headers, files, *, language="en"):
+    """Upload, then read the result the way the browser does.
+
+    ``POST /reports/upload`` now returns ``processing`` as soon as the bytes are stored and the
+    OCR runs afterwards, so the values come from ``GET /reports/{id}`` (exactly the poll the web
+    client runs). Asserting on the upload body would only ever see "processing".
+    """
+    upload = client.post(f"/api/v1/reports/upload?language={language}", files=files, headers=headers)
+    assert upload.status_code == 201, upload.text
+    body = upload.json()
+    assert body["status"] == "processing", body
+    assert body["poll_after_seconds"] >= 1
+    detail = client.get(f"/api/v1/reports/{body['report_id']}", headers=headers)
+    assert detail.status_code == 200, detail.text
+    return body, detail.json()
+
+
 def test_expenses_track_estimated_and_actual(client, patient_headers):
     created = client.post("/api/v1/expenses", json={
         "label": "MRI at Choice Pathlab", "amount": 4098, "category": "diagnostics",
@@ -83,32 +100,30 @@ def test_appointments_create_reminder_notification(client, patient_headers):
 
 
 def test_report_upload_extracts_values_from_pdf(client, patient_headers):
-    upload = client.post("/api/v1/reports/upload",
-                         files={"file": ("lab.pdf", make_lab_pdf(), "application/pdf")},
-                         headers=patient_headers)
-    assert upload.status_code == 201, upload.text
-    data = upload.json()
-    assert data["status"] == "processed"
-    assert data["ocr"]["engine"].startswith("pypdf")
-    values = {v["test"].lower(): v for v in data["values"]}
+    _, detail = upload_and_read(client, patient_headers,
+                                {"file": ("lab.pdf", make_lab_pdf(), "application/pdf")})
+    assert detail["report"]["status"] == "processed"
+    assert detail["processing"] is False
+    assert detail["extraction"]["engine"].startswith("pypdf")
+    values = {v["test"].lower(): v for v in detail["extraction"]["values"]}
     assert any("hemoglobin" in key for key in values)
     assert any("hba1c" in key for key in values)
     hba1c = next(v for k, v in values.items() if "hba1c" in k)
     assert hba1c["value"] == 7.2
     assert hba1c["flag"] == "above_range"
-    assert "not a diagnosis" in data["disclaimer"]
-    assert data["summary"]["abnormal_count"] >= 2
-    assert data["glossary"]
+    assert "not a diagnosis" in detail["disclaimer"]
+    assert detail["extraction"]["flags"]["abnormal_count"] >= 2
+    assert detail["extraction"]["summary_en"]
 
 
 def test_report_manual_text_path(client, patient_headers):
-    upload = client.post("/api/v1/reports/upload",
-                         files={"file": ("scan.jpg", b"\xff\xd8\xff\xe0not-a-real-jpeg", "image/jpeg")},
-                         headers=patient_headers)
-    assert upload.status_code == 201
-    data = upload.json()
-    assert data["status"] == "needs_manual_text"
-    report_id = data["report_id"]
+    body, detail = upload_and_read(
+        client, patient_headers,
+        {"file": ("scan.jpg", b"\xff\xd8\xff\xe0not-a-real-jpeg", "image/jpeg")})
+    assert detail["report"]["status"] == "needs_manual_text"
+    assert detail["extraction"] is None
+    assert "type the printed values" in detail["next_step"].lower()
+    report_id = body["report_id"]
     manual = client.post(f"/api/v1/reports/{report_id}/extract-text", json={
         "text": "Vitamin D 18 ng/mL 30 - 100\nESR 25 mm/hr 0 - 20", "language": "en"},
         headers=patient_headers)
@@ -193,15 +208,11 @@ def test_image_report_is_read_by_local_ocr(client, patient_headers):
     import pytest
 
     pytest.importorskip("rapidocr_onnxruntime")
-    upload = client.post("/api/v1/reports/upload",
-                         files={"file": ("scan.png", make_lab_png(), "image/png")},
-                         headers=patient_headers)
-    assert upload.status_code == 201, upload.text
-    data = upload.json()
-    assert data["status"] == "processed", data
-    assert data["ocr"]["engine"] == "rapidocr_onnx_ppocr_v4"
-    assert data["ocr"]["confidence"] and data["ocr"]["confidence"] > 0.5
-    values = {v["test"].lower(): v for v in data["values"]}
+    _, detail = upload_and_read(client, patient_headers,
+                                {"file": ("scan.png", make_lab_png(), "image/png")})
+    assert detail["report"]["status"] == "processed", detail
+    assert detail["extraction"]["engine"] == "rapidocr_onnx_ppocr_v4"
+    values = {v["test"].lower(): v for v in detail["extraction"]["values"]}
     hba1c = next((v for k, v in values.items() if "hba" in k), None)
     assert hba1c is not None, values
     assert hba1c["value"] == 7.2
@@ -217,14 +228,12 @@ def test_scanned_pdf_without_text_layer_is_rendered_and_ocred(client, patient_he
     image = Image.open(io.BytesIO(make_lab_png())).convert("RGB")
     pdf_buffer = io.BytesIO()
     image.save(pdf_buffer, format="PDF")
-    upload = client.post("/api/v1/reports/upload",
-                         files={"file": ("scanned.pdf", pdf_buffer.getvalue(), "application/pdf")},
-                         headers=patient_headers)
-    assert upload.status_code == 201, upload.text
-    data = upload.json()
-    assert data["status"] == "processed", data
-    assert data["ocr"]["engine"] == "rapidocr_onnx_ppocr_v4"
-    assert len(data["values"]) >= 2
+    _, detail = upload_and_read(
+        client, patient_headers,
+        {"file": ("scanned.pdf", pdf_buffer.getvalue(), "application/pdf")})
+    assert detail["report"]["status"] == "processed", detail
+    assert detail["extraction"]["engine"] == "rapidocr_onnx_ppocr_v4"
+    assert len(detail["extraction"]["values"]) >= 2
 
 
 def test_report_bytes_survive_local_disk_loss(client, patient_headers, db):

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Badge,
   Button,
@@ -31,6 +31,9 @@ type ReportDetail = {
   report: ReportRow;
   file_available?: boolean;
   message?: string | null;
+  processing?: boolean;
+  poll_after_seconds?: number | null;
+  next_step?: string | null;
   extraction: {
     values: Value[];
     text_excerpt: string | null;
@@ -42,6 +45,10 @@ type ReportDetail = {
 };
 
 const MAX_REPORT_BYTES = 10 * 1024 * 1024;
+// The upload answers as soon as the bytes are stored; the OCR result arrives by polling.
+const POLL_INTERVAL_MS = 2500;
+const POLL_MAX_ATTEMPTS = 48;
+const READING_COPY = "Report saved. Reading the printed values now — a photo can take 10–40 seconds.";
 const MISSING_FILE_COPY =
   "The server restarted and removed its local copy of this file. The database entry is still here, but the original must be uploaded again. You can remove this old entry below.";
 
@@ -63,13 +70,17 @@ export default function ReportsPage() {
   const [language, setLanguage] = useState("en");
   const [summaryLang, setSummaryLang] = useState<"en" | "hi">("en");
   const [manualText, setManualText] = useState("");
+  // "reading" = the upload returned and we are waiting for the OCR result by polling.
+  const [reading, setReading] = useState(false);
+  const selectedRef = useRef<string | null>(null);
+  const readingRef = useRef(false);
 
-  const loadReports = useCallback(async () => {
+  const loadReports = useCallback(async (openLatest = true) => {
     setListError(null);
     try {
       const data = await api<{ reports: ReportRow[] }>("/reports");
       setReports(data.reports);
-      if (data.reports[0]) await openReport(data.reports[0].id);
+      if (openLatest && data.reports[0]) await openReport(data.reports[0].id);
     } catch (err) {
       setListError(err instanceof ApiError ? err.message : "Could not load your reports.");
     } finally {
@@ -83,11 +94,58 @@ export default function ReportsPage() {
   }, [loadReports]);
 
   async function openReport(id: string) {
+    selectedRef.current = id;
     try {
       const data = await api<ReportDetail>(`/reports/${id}`);
-      setDetail(data);
+      if (selectedRef.current === id) setDetail(data);
     } catch (err) {
       setListError(err instanceof ApiError ? err.message : "Could not open the report");
+    }
+  }
+
+  /**
+   * The upload no longer waits for the OCR engine, so the values arrive later. Poll the report
+   * until it settles; a 502 while the backend restarts is retried instead of being reported as
+   * a failed upload, because the file is already stored on the server.
+   */
+  async function waitForReading(reportId: string) {
+    if (readingRef.current) return;
+    readingRef.current = true;
+    setReading(true);
+    setNotice(READING_COPY);
+    try {
+      for (let attempt = 0; attempt < POLL_MAX_ATTEMPTS; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+        let data: ReportDetail;
+        try {
+          data = await api<ReportDetail>(`/reports/${reportId}`);
+        } catch (err) {
+          const retryable = err instanceof ApiError
+            ? err.code === "backend_unavailable" || err.code === "network_error"
+            : true;
+          if (retryable) continue;
+          setError(err instanceof ApiError ? err.message : "Could not read the report status.");
+          return;
+        }
+        if (selectedRef.current === reportId) setDetail(data);
+        if (data.processing) continue;
+
+        await loadReports(false);
+        if (data.report.status === "processed") {
+          setNotice("Report processed. Verify every extracted value against the original file.");
+        } else if (data.report.status === "needs_manual_text") {
+          setNotice(data.message || "The document could not be read automatically. Enter the printed values below.");
+        } else if (data.report.status === "file_missing") {
+          setError(data.message || "The stored file is no longer available. Please upload it again.");
+        }
+        return;
+      }
+      setNotice(
+        "This scan is taking longer than usual. Your file is saved — reopen the report in a few minutes, or type the printed values below."
+      );
+    } finally {
+      readingRef.current = false;
+      setReading(false);
     }
   }
 
@@ -101,23 +159,35 @@ export default function ReportsPage() {
     setUploading(true);
     const form = new FormData();
     form.append("file", file);
+    let reportId: string | undefined;
     try {
-      const result = await api<{ report: ReportRow; status: string; message?: string; report_id?: string }>(
-        `/reports/upload?language=${language}`,
-        { method: "POST", body: form }
-      );
-      setNotice(
-        result.status === "needs_manual_text"
-          ? result.message || "The document could not be read automatically. Enter the printed values below."
-          : "Report processed. Verify every extracted value against the original file."
-      );
-      await loadReports();
-      if (result.report?.id) await openReport(result.report.id);
+      const result = await api<{
+        report: ReportRow;
+        status: string;
+        message?: string;
+        report_id?: string;
+      }>(`/reports/upload?language=${language}`, { method: "POST", body: form });
+      reportId = result.report?.id || result.report_id;
+      if (!reportId) throw new ApiError(0, { code: "no_report_id", message: "Upload failed" });
+      selectedRef.current = reportId;
+      await loadReports(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Upload failed");
+      const unavailable = err instanceof ApiError && err.code === "backend_unavailable";
+      setError(
+        unavailable
+          ? "The upload did not confirm. The server was waking up — your reports are being refreshed in case the file was saved."
+          : err instanceof ApiError
+          ? err.message
+          : "Upload failed"
+      );
+      // The row is committed before OCR starts, so a lost response can still leave a saved file.
+      // Refreshing is the honest way to show it instead of asking for the same file twice.
+      if (unavailable) await loadReports();
+      return;
     } finally {
       setUploading(false);
     }
+    if (reportId) await waitForReading(reportId);
   }
 
   async function submitManual() {
@@ -134,6 +204,23 @@ export default function ReportsPage() {
       setNotice("Values captured from your typed report. Always compare with the original.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not read those values");
+    }
+  }
+
+  async function reread() {
+    if (!detail || reading) return;
+    const reportId = detail.report.id;
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await api<{ status?: string; message?: string }>(
+        `/reports/${reportId}/process`,
+        { method: "POST" }
+      );
+      if (result.status === "processing") await waitForReading(reportId);
+      else await openReport(reportId);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not read that file again");
     }
   }
 
@@ -156,6 +243,7 @@ export default function ReportsPage() {
         setError(result.message || "The stored file is no longer available. Please upload it again.");
       }
       await openReport(detail.report.id);
+      if (result.status === "processing") await waitForReading(detail.report.id);
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Could not regenerate the summary";
       if (/stored file is missing/i.test(message)) missingFileDetail(message);
@@ -216,14 +304,18 @@ export default function ReportsPage() {
               </Field>
               <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-line bg-canvas/50 px-4 py-6 text-center transition-colors hover:border-accent/40">
                 <span className="text-[12.5px] font-medium text-ink">
-                  {uploading ? "Reading… scans can take up to a minute" : "Choose a PDF, JPG or PNG"}
+                  {uploading
+                    ? "Saving your file…"
+                    : reading
+                    ? "Reading… scans can take up to a minute"
+                    : "Choose a PDF, JPG or PNG"}
                 </span>
                 <span className="mt-1 text-[11px] text-muted">Private storage · maximum 10 MB</span>
                 <input
                   type="file"
                   accept="application/pdf,image/jpeg,image/png"
                   className="sr-only"
-                  disabled={uploading}
+                  disabled={uploading || reading}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     if (file) void upload(file);
@@ -324,6 +416,12 @@ export default function ReportsPage() {
                   </div>
                 )}
 
+                {detail.processing && (
+                  <p className="mt-4 rounded-lg border border-accent/20 bg-accent-soft px-3 py-2 text-[11.5px] leading-relaxed text-accent-deep">
+                    {detail.next_step || "Reading this report now. The status updates by itself."}
+                  </p>
+                )}
+
                 {summary ? (
                   <p className="mt-4 whitespace-pre-wrap rounded-lg border border-line bg-canvas/60 p-3 text-[12.5px] leading-relaxed text-ink">
                     {summary}
@@ -344,9 +442,14 @@ export default function ReportsPage() {
                     </p>
                     <Textarea value={manualText} onChange={(event) => setManualText(event.target.value)}
                               className="mt-2 bg-white" placeholder="HbA1c 7.2 % 4.0 - 5.6" />
-                    <Button size="sm" className="mt-2" onClick={submitManual} disabled={manualText.trim().length < 3}>
-                      Read these values
-                    </Button>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button size="sm" onClick={submitManual} disabled={manualText.trim().length < 3}>
+                        Read these values
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={reread} disabled={reading}>
+                        {reading ? "Reading…" : "Read the file again"}
+                      </Button>
+                    </div>
                   </div>
                 )}
               </Card>
