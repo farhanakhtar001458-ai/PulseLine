@@ -640,7 +640,7 @@ export default function LiveVoiceMode({
   }, [open]);
 
   useEffect(() => {
-    transcriptEndRef.current?.scrollIntoView({ block: "end" });
+    transcriptEndRef.current?.scrollIntoView({ block: "start" });
   }, [turns, sheet]);
 
   useEffect(() => {
@@ -872,14 +872,17 @@ export default function LiveVoiceMode({
                       Nothing yet. Every spoken turn is written here as well, so the call also works without sound.
                     </p>
                   ) : (
-                    turns.map((turn) => (
-                      <div key={turn.id} className={s.transcriptRow}>
+                    turns.map((turn, index) => (
+                      <div
+                        key={turn.id}
+                        className={s.transcriptRow}
+                        ref={index === turns.map((t) => t.role).lastIndexOf("user") ? transcriptEndRef : undefined}
+                      >
                         <span className={s.transcriptRole}>{turn.role === "user" ? "You" : "PulseLine"}</span>
                         <span>{turn.text}</span>
                       </div>
                     ))
                   )}
-                  <div ref={transcriptEndRef} />
                 </div>
               </>
             )}
