@@ -60,23 +60,33 @@ REASON_AMBIGUOUS_PROTOCOL = "ambiguous_protocol_needs_split"
 REASON_CONSUMABLE = "consumable_not_a_patient_service"
 REASON_COMPOUND_RATE = "compound_rate_needs_split"
 REASON_NO_AMOUNT = "amount_not_found"
+REASON_STATEWIDE = "statewide_rate_not_facility_specific"
 
 # (label exactly as printed in the guide, catalogue service key or None, reason or None)
 MAHARASHTRA_LINES: tuple[tuple[str, str | None, str | None], ...] = (
-    ("GMC Nagpur OPD registration", None, REASON_NOT_IN_CATALOGUE),
-    ("GMC Nagpur general bed", None, REASON_NOT_IN_CATALOGUE),
-    ("GMC Nagpur ICU", None, REASON_NOT_IN_CATALOGUE),
-    ("GMC Nagpur blood sugar / RBS", None, REASON_NOT_IN_CATALOGUE),
-    ("GMC Nagpur serum creatinine", None, REASON_NOT_IN_CATALOGUE),
+    ("GMC Nagpur OPD registration", "opd_registration", None),
+    ("GMC Nagpur general bed", "ward_bed_general", None),
+    ("GMC Nagpur ICU", "icu_bed", None),
+    ("GMC Nagpur blood sugar / RBS", "blood_sugar_random", None),
+    ("GMC Nagpur serum creatinine", "serum_creatinine", None),
     ("GMC Nagpur LFT", "lft", None),
     ("GMC Nagpur lipid profile", "lipid_profile", None),
     ("GMC Nagpur CT head (plain)", "ct_brain_plain", None),
     ("GMC Nagpur CT abdomen (plain)", "ct_abdomen", None),
     ("GMC Nagpur CT cardiac", None, REASON_AMBIGUOUS_PROTOCOL),
-    ("Government medical college PPP whole-body PET-CT", None, REASON_NOT_IN_CATALOGUE),
+    ("Government medical college PPP whole-body PET-CT", "pet_ct_whole_body", REASON_STATEWIDE),
     ("CT contrast agent", None, REASON_CONSUMABLE),
     ("MRI gadolinium contrast", None, REASON_CONSUMABLE),
 )
+
+# Units matter as much as the amount: a bed-day is not a test, and a statewide PPP rate is not a
+# facility's own price. These are attached per label, never inferred.
+LABEL_UNITS = {
+    "GMC Nagpur OPD registration": "per registration (valid 7 days)",
+    "GMC Nagpur general bed": "per day",
+    "GMC Nagpur ICU": "per day",
+}
+DEFAULT_UNIT = "per test"
 
 # "I20", "I1,100" — the rupee glyph is rendered as "I" in this document's text layer.
 _AMOUNT = re.compile(r"I\s?([\d][\d,]*)")
@@ -117,12 +127,18 @@ class DocumentRow:
     notes: list[str] = field(default_factory=list)
 
 
+def _flatten(text: str) -> str:
+    """Collapse PDF line wrapping so a label split across lines is still found."""
+    return " ".join(text.split())
+
+
 def _amount_after(text: str, label: str) -> float | None:
-    index = text.find(label)
+    flat = _flatten(text)
+    index = flat.find(_flatten(label))
     if index < 0:
         return None
-    window = text[index: index + 400]
-    match = _AMOUNT.search(window[len(label):])
+    window = flat[index: index + 400]
+    match = _AMOUNT.search(window[len(_flatten(label)):])
     if not match:
         return None
     try:
@@ -178,8 +194,9 @@ def _int_after(text: str, label: str) -> int | None:
 def parse_maharashtra_guide(text: str) -> list[DocumentRow]:
     """Only lines that name the facility *and* a per-item amount become candidates."""
     rows: list[DocumentRow] = []
+    flat = _flatten(text)
     for label, service_key, reason in MAHARASHTRA_LINES:
-        if label not in text:
+        if _flatten(label) not in flat:
             continue
         amount = _amount_after(text, label)
         notes = ["Quoted from a compiled guide; PulseLine has not re-fetched the hospital page."]
@@ -198,7 +215,7 @@ def parse_maharashtra_guide(text: str) -> list[DocumentRow]:
                 city="Nagpur" if label.startswith("GMC Nagpur") else None,
                 state="Maharashtra",
                 amount_inr=amount,
-                unit="per test" if service_key else None,
+                unit=LABEL_UNITS.get(label, DEFAULT_UNIT if service_key else None),
                 currency="INR",
                 price_nature="published_price_list",
                 source_type="third_party_compilation",

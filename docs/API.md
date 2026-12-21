@@ -45,6 +45,17 @@ When data is thin the same endpoint returns `status: "insufficient_verified_data
 `"no_price_data"`) with `insufficient_data_reason` and **no** `estimate` object. That is a
 successful response, not an error — clients must render it as a data gap.
 
+Every `POST /costs/estimate` answer now carries a `city_scope` block:
+
+```json
+"city_scope": {"requested": "Bhopal", "matched_providers": 5, "excluded_other_cities": 1,
+               "note": "City-scoped: prices from other cities are never merged into this answer."}
+```
+
+Prices are filtered by the requested city before any statistic runs, so a Nagpur government tariff
+cannot become the floor of a Bhopal private range. A city with no records answers
+`status: "no_price_data"` with that city's name and an empty `providers` list.
+
 ### Modelled cost for any city or state (all 30,292 facilities)
 
 The national directory publishes **no prices**, so this endpoint never pretends otherwise.

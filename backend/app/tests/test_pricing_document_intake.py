@@ -81,7 +81,7 @@ def test_guide_lines_are_staged_with_tier_and_source_but_never_verified():
     report = intake.build_report([("mh.pdf", GUIDE_DOC)])
     staged = [row for row in report["rows"] if row["decision"] == intake.ROW_STAGED]
     assert {row["service_key"] for row in staged} == {
-        "lft", "lipid_profile", "ct_brain_plain", "ct_abdomen"
+        "opd_registration", "lft", "lipid_profile", "ct_brain_plain", "ct_abdomen",
     }
     by_service = {row["service_key"]: row for row in staged}
     assert by_service["lft"]["amount_inr"] == 200.0
@@ -99,14 +99,14 @@ def test_protocols_consumables_and_unmapped_items_are_quarantined_with_reasons()
     assert reasons["GMC Nagpur CT cardiac"] == intake.REASON_AMBIGUOUS_PROTOCOL
     assert reasons["CT contrast agent"] == intake.REASON_CONSUMABLE
     assert reasons["MRI gadolinium contrast"] == intake.REASON_CONSUMABLE
-    assert reasons["GMC Nagpur OPD registration"] == intake.REASON_NOT_IN_CATALOGUE
-    assert reasons["GMC Nagpur blood sugar / RBS"] if "GMC Nagpur blood sugar / RBS" in reasons else True
+    assert reasons["Government medical college PPP whole-body PET-CT"] == intake.REASON_STATEWIDE
 
 
 def test_the_same_file_twice_is_counted_once():
     report = intake.build_report([("mh.pdf", GUIDE_DOC), ("mh.pdf", GUIDE_DOC)])
     assert report["summary"]["documents"] == 1
-    assert report["summary"]["staged_rows"] == 4
+    staged = [row for row in report["rows"] if row["decision"] == intake.ROW_STAGED]
+    assert len(staged) == 5  # fixture: OPD, LFT, lipid, CT head, CT abdomen
 
 
 def test_staging_writer_is_the_only_output_and_records_no_db_writes(tmp_path):
@@ -126,14 +126,14 @@ def staged_report(client):
 
 def test_training_rows_use_only_staged_lines_and_keep_the_tier(db, staged_report):
     rows, targets, meta = rows_from_staging(db, staged_report)
-    assert len(rows) == 4
-    assert len(targets) == 4
-    assert meta["used_rows"] == 4
+    assert len(rows) == 5
+    assert len(targets) == len(rows)
+    assert meta["used_rows"] == len(rows)
     for row in rows:
         assert set(row) - {"service_key"} == set(ALL_FEATURES)
         assert row["verification_status"] == "unverified_third_party"
         assert row["is_official"] == 0
-    assert sorted(targets) == [200.0, 250.0, 350.0, 450.0]
+    assert set(targets) == {20.0, 200.0, 250.0, 350.0, 450.0}
 
 
 def test_document_training_run_is_never_served(db, staged_report):
@@ -143,7 +143,7 @@ def test_document_training_run_is_never_served(db, staged_report):
     doc_rows, doc_targets, _ = rows_from_staging(db, staged_report)
     report = trainer.train(base_rows + doc_rows, base_targets + doc_targets,
                            models=["median_baseline", "ridge"])
-    assert report["samples"] == len(base_rows) + 4
+    assert report["samples"] == len(base_rows) + len(doc_rows)
     assert report["status"] == "insufficient_data"
     assert report["served_for_estimates"] is False
     assert report["best_model"] in {"median_baseline", "ridge"}

@@ -88,7 +88,13 @@
     {"key": "proc_cataract", "category": "PROCEDURE", "name": "Cataract Surgery", "body_part": "Eye", "protocol": "day_care", "contrast": false, "department": "Ophthalmology", "aliases": ["Cataract Surgery", "Phacoemulsification"]},
     {"key": "proc_knee_replacement", "category": "PROCEDURE", "name": "Knee Replacement", "body_part": "Knee", "protocol": "inpatient", "contrast": false, "department": "Orthopaedics", "aliases": ["Knee Replacement", "TKR", "Total Knee Arthroplasty"]},
     {"key": "proc_dialysis", "category": "PROCEDURE", "name": "Dialysis", "body_part": "Kidney", "protocol": "session", "contrast": false, "department": "Nephrology", "aliases": ["Dialysis", "Hemodialysis"]},
-    {"key": "proc_chemotherapy", "category": "PROCEDURE", "name": "Chemotherapy", "body_part": "Oncology", "protocol": "cycle", "contrast": false, "department": "Oncology", "aliases": ["Chemotherapy", "Chemo"]}
+    {"key": "proc_chemotherapy", "category": "PROCEDURE", "name": "Chemotherapy", "body_part": "Oncology", "protocol": "cycle", "contrast": false, "department": "Oncology", "aliases": ["Chemotherapy", "Chemo"]},
+    {"key": "opd_registration", "category": "OPD", "name": "OPD Registration (government hospital)", "body_part": "Any", "protocol": "registration", "contrast": false, "department": "Outpatient", "aliases": ["OPD Registration", "OPD Card", "Registration Fee OPD", "OPD Ticket"]},
+    {"key": "ward_bed_general", "category": "WARD", "name": "General Ward Bed (per day)", "body_part": "Any", "protocol": "per_day", "contrast": false, "department": "Inpatient", "aliases": ["General Bed", "General Ward Bed", "Bed Charges Per Day", "Ward Bed"]},
+    {"key": "icu_bed", "category": "WARD", "name": "ICU Bed (per day)", "body_part": "Any", "protocol": "per_day", "contrast": false, "department": "Critical Care", "aliases": ["ICU Charges", "ICU Bed", "Intensive Care Per Day"]},
+    {"key": "blood_sugar_random", "category": "PATHOLOGY", "name": "Random Blood Sugar (RBS)", "body_part": "Blood", "protocol": "random", "contrast": false, "department": "Pathology", "aliases": ["RBS", "Random Blood Sugar", "Blood Sugar Random", "GRBS"]},
+    {"key": "serum_creatinine", "category": "PATHOLOGY", "name": "Serum Creatinine", "body_part": "Blood", "protocol": "quantitative", "contrast": false, "department": "Pathology", "aliases": ["Creatinine", "S. Creatinine", "Serum Creatinine Test"]},
+    {"key": "pet_ct_whole_body", "category": "PETCT", "name": "PET-CT Whole Body", "body_part": "Whole Body", "protocol": "whole_body", "contrast": false, "department": "Nuclear Medicine", "aliases": ["PET CT", "Whole Body PET-CT", "PET Scan Whole Body", "FDG PET-CT"]}
   ],
   "specialty_rules": [
     {"specialty": "Cardiology", "concerns": ["chest pain", "palpitations", "heart", "breathlessness on exertion", "seene mein dard", "dil", "blood pressure", "hypertension"], "urgency": "urgent_if_chest_pain_with_sweating"},

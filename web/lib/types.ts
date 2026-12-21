@@ -190,6 +190,7 @@ export type Estimate = {
   insufficient_data_reason?: string;
   message?: string;
   requested?: Record<string, unknown>;
+  city_scope?: { requested: string; matched_providers: number; excluded_other_cities: number; note: string };
 };
 
 export type Tokens = { access_token: string; refresh_token: string; expires_in: number };

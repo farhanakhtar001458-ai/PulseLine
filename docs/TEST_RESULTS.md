@@ -317,3 +317,27 @@ Three user-supplied PDFs were triaged before anything was imported. See
 | Intake tests | `pytest app/tests/test_pricing_document_intake.py -q` | 8 passed |
 | Full suite | `cd backend && ../.venv/bin/python -m pytest -q` | **302 passed, 2 skipped** |
 | Database effect | counts before/after | `pricing_records 74` unchanged — nothing promoted |
+
+## City-scoped pricing + promotion of the reviewed rows — 2026-12-21 (`arena/b5b60684-pulseline`)
+
+Approved promotion, done in this order: catalogue services → city-scoped engine → importer.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Catalogue | `python -m app.scripts.seed` | `services +6` → **87**; `opd_registration`, `ward_bed_general`, `icu_bed`, `blood_sugar_random`, `serum_creatinine`, `pet_ct_whole_body` |
+| Re-triage | `python -m app.scripts.ingest_pricing_documents --pdf … (3) --out ../data/processed/pricing_documents_2026-12-21.json` | 15 candidate figures, **9 staged**, 6 quarantined (fictional 1, compiler-derived 1, ambiguous protocol 1, statewide PET-CT 1, consumables 2) |
+| Import dry run | `python -m app.scripts.import_staged_prices --staging …` | `to_insert: 9`, `refused: 0` |
+| Import apply | … `--apply` | 9 inserted, provider `gmc-nagpur` created, source `gmcnagpur-patient-charges-2026-12` created |
+| Idempotency | … `--apply` again | `to_insert: 0`, `skipped_existing: 9`, `inserted: 0` — no row updated |
+| Database effect | counts | `pricing_records 74 → 83`, `providers 19 → 20`, `services 81 → 87`, `model_versions 0 → 1`, no migration |
+| City isolation | `POST /costs/estimate {ct_brain_plain, Bhopal}` | **unchanged** ₹1,704 / ₹2,200 / ₹2,500 from 5 providers; `city_scope.excluded_other_cities = 1` |
+| City isolation | `POST /costs/estimate {ct_brain_plain, Nagpur}` | `insufficient_verified_data`, 1 provider @ ₹350, no range invented |
+| Empty city | `POST /costs/estimate {ct_brain_plain, Indore}` | `no_price_data`, `providers: []`, 6 prices from other cities excluded, message names Indore |
+| Intelligence | `GET /costs/intelligence?service_key=ct_brain_plain&city=Bhopal` / `&city=Nagpur` | 5 records ₹1,704–₹2,500 / 1 record, `range_inr: null`, 0 verified |
+| Governed model | `python -m app.ml.train_cost_model` | `insufficient_data`, 83 samples, `bhopal-2026-12-21-n83`; baseline MAE 1,736.19 / xgb 823.70 (R² 0.4550, n_test 21) |
+| Engine | `python -m app.ml.engine.trainer` | `insufficient_data`, 83 samples / 64 services / 54 verified, ridge MAE 1,203.10, `served_for_estimates: false` |
+| Gate | `GET /costs/model-comparison` | `gate {samples: 83, unique_services: 64, min_samples: 300, meets_threshold: false}` |
+| City-scope tests | `pytest app/tests/test_city_scoped_pricing.py -q` | 9 passed (isolation, refusal of verified tiers, importer idempotency, catalogue units) |
+| Full suite | `cd backend && ../.venv/bin/python -m pytest -q` | **311 passed, 2 skipped** |
+| Types / lint / build | `cd web && npx tsc --noEmit`, `npm run lint`, `npm run build` | clean · no warnings · compiled, 20 routes |
+| Proxy smoke | `localhost:3000/api/v1/costs/estimate` | same payloads as direct API (Next rewrite, no localhost in the browser path) |

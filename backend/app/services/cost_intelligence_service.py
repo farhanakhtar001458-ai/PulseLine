@@ -167,6 +167,13 @@ def build(db: Session, *, service_key: str, city: str | None = None,
     records = pricing_service.load_records(db, service.id)
     providers = pricing_service.load_providers(db, {r["provider_id"] for r in records})
 
+    # Everything below is city-scoped: a Nagpur tariff must never widen or lower a Bhopal range.
+    requested_city = (city or "Bhopal").strip()
+    city_key = pricing_service.normalize_text(requested_city)
+    providers = {pid: p for pid, p in providers.items()
+                 if pricing_service.normalize_text(p.get("city") or "") == city_key}
+    records = [r for r in records if r["provider_id"] in providers]
+
     today = date.today()
     prices = pricing_service.build_provider_prices(records, providers, today, 180)
     verified_prices = [p.price for p in prices if p.verification_status == "verified_official_web"]
@@ -295,7 +302,7 @@ def build(db: Session, *, service_key: str, city: str | None = None,
         "message": message,
         "service": pricing_service.service_to_dict(service),
         "service_key": service.key,
-        "city": city,
+        "city": requested_city,
         "state": state,
         "currency": CURRENCY,
         "label": published_range["label"] if published_range else None,

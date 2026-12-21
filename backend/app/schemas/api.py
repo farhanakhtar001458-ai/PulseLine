@@ -179,6 +179,7 @@ class CostEstimateResponse(BaseModel):
     model: dict | None = None
     engine: str | None = None
     ml_prediction: dict | None = None
+    city_scope: dict | None = None
 
 
 class CompareRequest(BaseModel):

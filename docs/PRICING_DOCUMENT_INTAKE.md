@@ -4,9 +4,10 @@ Three PDFs were supplied with the request "train the model on this verified hosp
 document records what each file actually contains, what the intake pipeline did with it, what the
 training run showed, and what is still needed before an INR model can be served.
 
-**Bottom line: 4 rows out of ~2,000 candidate price figures are attributable to a named facility
-with a per-item amount. The dataset is therefore still below the 300-record / 25-procedure gate, so
-no model is served. No row was written to `pricing_records`.**
+**Bottom line: 9 rows out of ~2,000 candidate price figures are attributable to a named facility
+with a per-item amount and a unit. Those 9 are now in `pricing_records` as
+`unverified_third_party`, city-scoped to Nagpur, after the catalogue gained the six services they
+needed. The dataset is still below the 300-record / 25-procedure gate, so no model is served.**
 
 ---
 
@@ -61,52 +62,79 @@ cd backend && ../.venv/bin/python -m app.scripts.ingest_pricing_documents \
 
 | Outcome | Rows | Detail |
 |---|---:|---|
-| candidate figures seen | 14 | from the Maharashtra guide only |
-| **staged** | **4** | `lft` ₹200, `lipid_profile` ₹250, `ct_brain_plain` ₹350, `ct_abdomen` ₹450 — all GMC Nagpur, all `unverified_third_party` |
+| candidate figures seen | 15 | from the Maharashtra guide only |
+| **staged** | **9** | GMC Nagpur: OPD registration ₹20, general bed ₹30/day, ICU ₹400/day, RBS ₹40, serum creatinine ₹40, LFT ₹200, lipid profile ₹250, CT head plain ₹350, CT abdomen plain ₹450 |
 | quarantined — fictional source | 1 doc (1,105 entries) | MP list |
 | quarantined — derived from specialisation | 1 doc (892 hospitals) | AP list |
-| quarantined — service not in catalogue | 5 | OPD registration, general bed, ICU, RBS, serum creatinine |
 | quarantined — ambiguous protocol | 1 | "CT cardiac" may be calcium score or coronary CTA; protocols are never merged |
+| quarantined — statewide rate, not facility-specific | 1 | PPP whole-body PET-CT ₹10,250 covers many facilities, so it cannot be a facility price |
 | quarantined — consumable, not a patient service | 2 | CT contrast agent, MRI gadolinium |
-| database writes | **0** | staging JSON only |
+| database writes | 9 | only after review, via `import_staged_prices --apply` |
 
 Staging file: `data/processed/pricing_documents_2026-12-21.json` (every row carries its evidence
 line, tier, source URL and reason).
 
-## 3. Why the 4 staged rows were not promoted into live pricing
+## 3. Promotion: city-scoped pricing first, then 9 rows
 
-`pricing_service.estimate()` loads every record for a service and does **not** filter by city
-(`load_records` → `build_provider_prices`), only warning when `city != "Bhopal"`. Adding a ₹350
-Nagpur CT record would therefore drop the Bhopal CT range minimum from ₹1,704 to ₹350 — a
-government-schedule figure silently entering a private-city range. Promotion needs city-scoped
-pricing first, and that is a change to the core pricing engine, so it is not smuggled in here.
+`pricing_service.estimate()` used to load every record for a service and never filter by city — a
+₹350 Nagpur CT record would have dropped the Bhopal CT minimum from ₹1,704 to ₹350. That had to be
+fixed before any promotion:
 
-## 4. Training run that was actually executed
+* `estimate()` now resolves the requested city (default Bhopal), keeps only providers in that city,
+  and returns `city_scope {requested, matched_providers, excluded_other_cities}`;
+* a city with no records gets `status: "no_price_data"` naming that city — never another city's
+  prices;
+* `/costs/intelligence` applies the same filter to its ranges, tier counts and freshness.
 
-```
-cd backend && ../.venv/bin/python -m app.scripts.train_with_documents \
-  --staging ../data/processed/pricing_documents_2026-12-21.json
-```
+The six services the guide needed were added to the catalogue first (`opd_registration`,
+`ward_bed_general` (per day), `icu_bed` (per day), `blood_sugar_random`, `serum_creatinine`,
+`pet_ct_whole_body`), taking the catalogue from 81 to 87 services. Units live in the service name,
+so no schema change was needed.
 
-Training-only: the 4 document rows are overlaid in memory, nothing is written to the database, and
-no bundle is persisted or served.
+Then `import_staged_prices --apply` inserted the 9 rows:
 
-| Input | Rows |
-|---|---:|
-| existing attributable records | 74 |
-| staged document rows | 4 |
-| **total** | **78** (59 procedures, 54 verified) |
+| After import | Value |
+|---|---|
+| `pricing_records` | 74 → **83** (74 Bhopal + 9 Nagpur) |
+| `providers` | 19 → **20** (GMC Nagpur added) |
+| `services` | 81 → **87** |
+| new source | `gmcnagpur-patient-charges-2026-12`, `source_type = third_party_compilation` |
+| tier of the 9 rows | **`unverified_third_party`** (never `verified_official_web`) |
+| re-run of the importer | 0 inserted, 9 skipped — idempotent, nothing overwritten |
 
-| Model | MAE (INR) | RMSE | R² | n_test |
-|---|---:|---:|---:|---:|
-| median by procedure (baseline) | 2,187.10 | 3,077.75 | −0.0623 | 20 |
-| ridge | 2,037.12 | 2,741.89 | 0.1569 | 20 |
-| random forest | 1,411.45 | 2,302.83 | 0.4053 | 20 |
-| xgboost | 1,270.40 | 2,072.84 | 0.5181 | 20 |
+Behaviour now: Bhopal CT brain plain is still ₹1,704–₹2,500 from 5 providers (unchanged);
+Nagpur CT brain plain returns **one** provider at ₹350 with `insufficient_verified_data` — one
+provider is never turned into a city range.
 
-Status: **`insufficient_data`**, `served_for_estimates: false`. With 20 test rows these numbers are
-a smoke test, not evidence of quality — and they may not be quoted as a model result anywhere in
-the product.
+## 4. Training runs after promotion
+
+Both recorders were re-run on the 83-row dataset (74 Bhopal + 9 Nagpur).
+
+Governed pipeline — `python -m app.ml.train_cost_model`:
+
+| Metric | Value |
+|---|---|
+| status | `insufficient_data` |
+| samples | 83 |
+| dataset version | `bhopal-2026-12-21-n83` |
+| median-by-procedure baseline | MAE 1,736.19 · RMSE 2,357.85 · R² 0.0757 (n_test 21) |
+| xgboost benchmark (not served) | MAE 823.70 · RMSE 1,810.65 · R² 0.4550 (n_test 21) |
+
+Cost-intelligence engine — `python -m app.ml.engine.trainer`:
+
+| Metric | Value |
+|---|---|
+| status | `insufficient_data`, `served_for_estimates: false` |
+| samples / procedures / verified | 83 / 64 / 54 |
+| median baseline | MAE 2,392.19 |
+| ridge | MAE 1,203.10 |
+| random forest | MAE 1,354.53 |
+| xgboost | MAE 1,751.68 |
+| interval | coverage 0.7143 at nominal 0.80 (n_test 21) |
+
+A 21-row test split cannot support a quality claim, and the gate still refuses to serve either
+model — 83 < 300 records. The numbers are recorded so the next data drop can be compared against
+them, not quoted as a result.
 
 ## 5. What would actually unlock a served model
 
@@ -116,13 +144,30 @@ the product.
    the right starting points — DMER `medical-colleges-and-hospitals`, `services`, and each
    hospital's patient-charge page.
 2. **Enough of them.** 300 attributable records across ≥25 procedures, with at least 8 that
-   PulseLine could itself verify as `verified_official_web`.
-3. **A city-scoped pricing step** (small, testable change) before multi-city records can live in
-   `pricing_records` without contaminating the Bhopal range.
-4. **Catalogue decisions** for items that do not exist yet (OPD registration, bed-day, ICU-day,
-   RBS, serum creatinine, PET-CT, contrast agents). These are real priced services; they need their
-   own catalogue entries and units before they can be modelled.
+   PulseLine could itself verify as `verified_official_web`. A hospital list that repeats six
+   procedure names for 1,100 facilities does not add depth per procedure; per-procedure depth is
+   what the model needs.
+3. **~~A city-scoped pricing step~~ — done in this change** (§3).
+4. **~~Catalogue decisions~~ — done for six services**; contrast agents and PET-CT still need a
+   facility-specific rate before they can become price records.
 
 Until then the product keeps answering with published records and the CGHS/PM-JAY modelled path,
 and the model stays in `insufficient_data` — visibly, through `/costs/intelligence` and
 `/costs/model-comparison`.
+
+---
+
+## 6. Commands (reproducible)
+
+```bash
+cd backend
+python -m app.scripts.seed                                   # adds the 6 catalogue services (idempotent)
+python -m app.scripts.ingest_pricing_documents --pdf … --out ../data/processed/pricing_documents_2026-12-21.json
+python -m app.scripts.import_staged_prices --staging ../data/processed/pricing_documents_2026-12-21.json            # dry run
+python -m app.scripts.import_staged_prices --staging ../data/processed/pricing_documents_2026-12-21.json --apply    # writes 9 rows
+python -m app.ml.train_cost_model
+python -m app.ml.engine.trainer
+```
+
+Every write here is additive and idempotent: no existing row is updated, no row is deleted, no
+table is created or altered, and no row can enter with a verified tier.

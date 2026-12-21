@@ -118,11 +118,22 @@ prices can never be pooled into one target — the same rule the existing pricin
 ### 3.6 Supplied pricing documents (2026-12-21)
 
 Three user-supplied PDFs (MP Ayushman list, AP recognised-hospitals list, Maharashtra government
-guide) were triaged by `app.scripts.ingest_pricing_documents`. Only 4 per-item figures survive as
-attributable; the MP list declares its prices fictional and the AP list attaches compiler-derived
-ranges to facilities. Nothing was written to `pricing_records`; a training-only overlay run on 74+4
-rows stayed `insufficient_data`. Details, quotes and the exact promotion blockers:
-**`docs/PRICING_DOCUMENT_INTAKE.md`**.
+guide) were triaged by `app.scripts.ingest_pricing_documents`. The MP list declares its prices
+fictional and the AP list attaches compiler-derived ranges to facilities; **9** per-item figures
+from the Maharashtra guide survived as attributable and were promoted to `pricing_records` as
+`unverified_third_party` for GMC Nagpur — after adding the six catalogue services they needed and
+making pricing city-scoped. Dataset: 74 → 83 records, 81 → 87 services, 19 → 20 providers; both
+models retrained and still `insufficient_data`. Details: **`docs/PRICING_DOCUMENT_INTAKE.md`**.
+
+### 3.7 City-scoped pricing (added with the document import)
+
+`pricing_service.estimate()` now filters providers by the requested city (default Bhopal) before any
+statistic is computed, and returns `city_scope {requested, matched_providers,
+excluded_other_cities}`. A city with no records gets `status: "no_price_data"` naming that city.
+`/costs/intelligence` applies the same filter to ranges, tier counts and freshness. This is what
+lets a Nagpur government tariff exist in the same table as the Bhopal private ranges without
+lowering them: Bhopal CT brain plain stayed ₹1,704–₹2,500, while Nagpur CT brain plain reports one
+provider at ₹350 and refuses to call it a range.
 
 ## 4. Compatibility analysis — why the weights cannot be productionised
 

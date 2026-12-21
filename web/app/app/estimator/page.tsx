@@ -33,6 +33,9 @@ const CATEGORY_LABELS: Record<string, string> = {
   PATHOLOGY: "Blood & urine",
   CARDIAC: "Cardiac",
   PROCEDURE: "Procedures",
+  OPD: "OPD & registration",
+  WARD: "Ward & ICU (per day)",
+  PETCT: "PET-CT",
 };
 
 function verificationBadge(provider: ProviderPrice) {
@@ -849,6 +852,18 @@ export default function EstimatorPage() {
               <Stat label="Directory" value={result.third_party_price_count ?? 0} />
               <Stat label="Last updated" value={dateShort(result.last_updated)} />
             </div>
+
+            {result.city_scope && (
+              <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
+                City-scoped to <span className="font-medium text-ink">{result.city_scope.requested}</span>
+                {" — "}
+                {result.city_scope.matched_providers} provider
+                {result.city_scope.matched_providers === 1 ? "" : "s"} matched
+                {result.city_scope.excluded_other_cities > 0 &&
+                  `, ${result.city_scope.excluded_other_cities} price${result.city_scope.excluded_other_cities === 1 ? "" : "s"} in other cities excluded`}
+                . Prices are never pooled across cities.
+              </p>
+            )}
 
             <div className="mt-5 space-y-2 rounded-xl border border-line p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Confidence basis</p>
