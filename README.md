@@ -36,6 +36,11 @@ Most "healthcare price" products invent a number. PulseLine refuses to:
   ± 18% — with a Google Maps directions link, the schedule row and source URL, and the note
   *"Modelled estimate — not a published price"*. Protocols with no comparable schedule row return
   `no_benchmark` instead of borrowing another rate. Nothing is written to `pricing_records`.
+- The assistant answers cost/navigation questions from the database, not from generic text: it
+  resolves the test (all 81 protocols, category fallbacks like "MRI" included) and the city or
+  state, then replies with published provider prices (Bhopal) or a labelled model estimate, plus
+  a facility list carrying phone numbers and Google Maps directions. Protocols with no schedule
+  row say so and still give directions.
 - Directory listings can be promoted into the provider registry with
   `python -m app.scripts.import_directory_providers` (30,292 rows, `listing_status =
   "directory_listing"`, no price, excluded from every price surface).

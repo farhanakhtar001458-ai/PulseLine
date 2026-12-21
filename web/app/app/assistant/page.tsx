@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
 import { cx } from "@/components/ui";
 import ChatMarkdown from "@/components/chat/Markdown";
+import type { ChatFacilityCard } from "@/lib/types";
 import Composer from "@/components/chat/Composer";
 import VoiceExperience from "@/components/voice/VoiceExperience";
 import {
@@ -50,6 +51,7 @@ type UiMessage = {
   role: "user" | "assistant";
   content: string;
   sources?: ChatSource[];
+  cards?: ChatFacilityCard[];
   safety_flags?: string[];
   engine?: string;
   language?: ChatLanguage;
@@ -311,6 +313,7 @@ export default function AssistantPage() {
         role: "assistant",
         content: normalizeAnswer(reply.answer),
         sources: reply.sources,
+        cards: reply.cards,
         safety_flags: reply.safety_flags,
         engine: reply.engine,
         language: reply.language,
@@ -378,6 +381,7 @@ export default function AssistantPage() {
         id: reply.message_id,
         content: normalizeAnswer(reply.answer),
         sources: reply.sources,
+        cards: reply.cards,
         safety_flags: reply.safety_flags,
         engine: reply.engine,
         language: reply.language,
@@ -398,6 +402,7 @@ export default function AssistantPage() {
             id: done.message_id,
             content: normalizeAnswer(done.answer),
             sources: done.sources,
+            cards: done.cards,
             safety_flags: done.safety_flags,
             engine: done.engine,
             language: done.language,
@@ -1105,7 +1110,7 @@ const AssistantMessage = memo(function AssistantMessage({
           <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-mint" />
-              {message.engine.includes("pricing")
+              {message.engine.includes("pricing") || message.engine.includes("cost")
                 ? "From PulseLine price records"
                 : message.engine.includes("grounded")
                 ? "From PulseLine knowledge base"
@@ -1130,6 +1135,76 @@ const AssistantMessage = memo(function AssistantMessage({
             {message.streaming && !showTyping && (
               <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse-soft rounded bg-accent" />
             )}
+          </div>
+        )}
+
+        {!message.streaming && message.cards && message.cards.length > 0 && (
+          <div className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-canvas/70 px-3 py-2">
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted">
+                Facilities, prices &amp; directions
+              </span>
+              <span className="text-[10.5px] text-muted">
+                {message.cards.length} {message.cards.length === 1 ? "facility" : "facilities"}
+              </span>
+            </div>
+            <ul className="divide-y divide-line">
+              {message.cards.map((card, index) => (
+                <li
+                  key={`${card.name}-${index}`}
+                  className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-3 py-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[12.5px] font-medium text-ink">{card.name}</p>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      {[card.locality, card.city, card.state].filter(Boolean).join(", ") || "Location not published"}
+                    </p>
+                    {card.phone && (
+                      <a
+                        href={`tel:${card.phone.replace(/\s/g, "")}`}
+                        className="text-[11px] text-accent hover:underline"
+                      >
+                        {card.phone}
+                      </a>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {card.amount_text && (
+                      <span className="tabular text-[12.5px] font-semibold text-ink">{card.amount_text}</span>
+                    )}
+                    <span
+                      className={cx(
+                        "rounded-full border px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em]",
+                        card.price_nature === "verified_price"
+                          ? "border-mint/30 bg-mint-soft text-[#0d6b4f]"
+                          : card.price_nature === "modelled_estimate"
+                          ? "border-gold/30 bg-gold-soft text-[#8a4b05]"
+                          : "border-line bg-canvas text-muted"
+                      )}
+                    >
+                      {card.price_nature === "verified_price"
+                        ? "published price"
+                        : card.price_nature === "modelled_estimate"
+                        ? "modelled"
+                        : "no price"}
+                    </span>
+                    {card.directions_url && (
+                      <a
+                        href={card.directions_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas px-2 py-1 text-[11px] font-medium text-accent hover:border-accent/40"
+                      >
+                        Directions
+                        <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M7 17 17 7M9 7h8v8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </a>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 

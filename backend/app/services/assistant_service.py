@@ -23,8 +23,8 @@ from sqlalchemy.orm import Session
 from app.config import DATA_DIR
 from app.core.errors import UpstreamUnavailable
 from app.models import AIConversation, AIMessage, User
-from app.services import (gemini_service, rag_service, recommendation_service,
-                          unified_rag_service)
+from app.services import (assistant_cost_service, gemini_service, rag_service,
+                          recommendation_service, unified_rag_service)
 from app.services.pricing_service import estimate
 
 EMERGENCY_TERMS = [
@@ -328,6 +328,27 @@ def _price_query(message: str, history: list[dict]) -> str:
     # hijack the service match.
     recent = [m["content"] for m in history[-10:] if m["role"] == "user"]
     return " ".join([message, *reversed(recent)])
+
+
+def _cost_service_text(db: Session, message: str, history: list[dict]) -> str:
+    """Which text names the service for a cost answer.
+
+    The current message wins. Otherwise walk the recent user turns backwards and take the most
+    recent one that both names a service and reads like a cost/care question — so
+    "CT aur MRI me difference kya hai" cannot hijack a later "uska price batao".
+    """
+    if assistant_cost_service.match_service(db, message):
+        return message
+    for item in reversed(history[-10:]):
+        if item.get("role") != "user":
+            continue
+        content = item.get("content") or ""
+        if not assistant_cost_service.match_service(db, content):
+            continue
+        if (assistant_cost_service.has_price_words(content)
+                or assistant_cost_service.has_care_words(content)):
+            return content
+    return message
 
 
 def _format_price_answer(result: dict, language: str, *, comparison: bool = False) -> str:
@@ -699,11 +720,43 @@ def chat(
                 "government_reference_rates", language,
             )
 
-    # 4. Pricing intent from the verified dataset. Follow-ups such as "Bhopal mein?" or
-    #    "sabse sasta kaun hai?" reuse the service mentioned in earlier turns.
-    asks_price = any(term in normalized for term in PRICE_TERMS)
+    # 4. Cost + directions for any city or state, straight from the database.
+    #    Verified provider prices where they exist (Bhopal); otherwise the CGHS/PM-JAY schedule
+    #    model, always labelled, with a Google Maps direction for every facility.
+    asks_price = (any(term in normalized for term in PRICE_TERMS)
+                  or assistant_cost_service.has_price_words(effective_message))
     price_followup = _is_price_followup(message, history)
-    if asks_price or price_followup:
+    cost_answer = None
+    cost_lookup_failed = False
+    if asks_price or price_followup or assistant_cost_service.has_care_words(effective_message):
+        service_text = _cost_service_text(db, effective_message, history)
+        try:
+            with db.begin_nested():
+                cost_answer = assistant_cost_service.answer(
+                    db,
+                    message=effective_message,
+                    service_text=service_text,
+                    language=language,
+                    history=history,
+                    force=asks_price or price_followup,
+                )
+        except Exception:
+            # A pricing/directory failure must not become a fabricated number or a 500.
+            cost_answer = None
+            cost_lookup_failed = True
+            safety_flags.append("pricing_lookup_failed")
+        if cost_answer:
+            cost_flags = [*safety_flags, *cost_answer["flags"]]
+            if price_followup and not asks_price:
+                cost_flags.append("conversation_followup")
+            return _finalize(
+                db, conversation, cost_answer["answer"],
+                [*cost_answer["sources"], *cost_answer["cards"]],
+                cost_flags, cost_answer["engine"], language,
+            )
+
+    # 4b. Legacy Bhopal price lookup: still the fallback when the newer layer has no match.
+    if (asks_price or price_followup) and not cost_lookup_failed:
         try:
             # A savepoint keeps the conversation/user inserts alive if only this lookup fails.
             with db.begin_nested():
@@ -895,14 +948,32 @@ def chat(
     return _finalize(db, conversation, answer, sources, safety_flags, engine, language)
 
 
+def _split_cards(sources: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Separate facility cards from citation sources.
+
+    Both live in the message's ``sources`` JSON column so a reloaded conversation keeps its
+    directions; cards are marked with ``kind="facility"`` and split out on the way to a client.
+    """
+    plain: list[dict] = []
+    cards: list[dict] = []
+    for source in sources or []:
+        if isinstance(source, dict) and source.get("kind") == "facility":
+            cards.append(source)
+        else:
+            plain.append(source)
+    return plain, cards
+
+
 def _finalize(db: Session, conversation: AIConversation, answer: str, sources: list[dict],
               flags: list[str], engine: str, language: str) -> dict:
     # Last line of defence: provider payloads are flattened to text before they are stored
     # or returned, so clients never receive a serialised content block.
     answer = gemini_service.coerce_text(answer)
     deduped_flags = list(dict.fromkeys(flags))
+    stored = list(sources or [])
+    plain_sources, cards = _split_cards(stored)
     message = AIMessage(conversation_id=conversation.id, role="assistant", content=answer,
-                        sources=sources, safety_flags=deduped_flags, engine=engine)
+                        sources=stored, safety_flags=deduped_flags, engine=engine)
     db.add(message)
     conversation.language = language
     db.commit()
@@ -910,7 +981,8 @@ def _finalize(db: Session, conversation: AIConversation, answer: str, sources: l
         "conversation_id": conversation.id,
         "message_id": message.id,
         "answer": answer,
-        "sources": sources,
+        "sources": plain_sources,
+        "cards": cards,
         "safety_flags": deduped_flags,
         "engine": engine,
         "language": language,
@@ -926,17 +998,21 @@ def conversation_history(db: Session, conversation_id: str, user: User) -> dict 
     messages = db.scalars(
         select(AIMessage).where(AIMessage.conversation_id == conversation_id).order_by(AIMessage.created_at)
     ).all()
+    rendered = []
+    for m in messages:
+        plain_sources, cards = _split_cards(m.sources or [])
+        rendered.append({
+            "id": m.id, "role": m.role,
+            "content": gemini_service.repair_legacy_text(m.content),
+            "sources": plain_sources, "cards": cards,
+            "safety_flags": m.safety_flags, "engine": m.engine,
+            "created_at": m.created_at.isoformat() if m.created_at else None,
+        })
     return {
         "conversation_id": conversation.id,
         "title": conversation.title,
         "language": conversation.language,
-        "messages": [
-            {"id": m.id, "role": m.role,
-             "content": gemini_service.repair_legacy_text(m.content), "sources": m.sources,
-             "safety_flags": m.safety_flags, "engine": m.engine,
-             "created_at": m.created_at.isoformat() if m.created_at else None}
-            for m in messages
-        ],
+        "messages": rendered,
     }
 
 
