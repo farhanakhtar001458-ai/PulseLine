@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { normalizeAnswer, plainText, type ChatLanguage, type ChatReply } from "@/lib/chat";
+import s from "./VoiceCall.module.css";
 
 type Phase = "idle" | "requesting" | "listening" | "thinking" | "speaking" | "paused" | "error";
 
@@ -72,6 +73,22 @@ const PHASE_LABEL: Record<Phase, string> = {
   error: "Microphone or live captions unavailable",
 };
 
+/** The call caption keeps the answer's line structure (headings, bullets) but
+    drops markdown syntax, so a spoken turn still reads correctly on a dark orb
+    screen where there is no room for a full chat bubble. */
+function callCaption(markdown: string): string {
+  return markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/\*\*/g, "")
+    .replace(/^\s*[-*]\s+/gm, "• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, 700);
+}
+
 function turnId() {
   return Math.random().toString(36).slice(2);
 }
@@ -92,6 +109,9 @@ export default function LiveVoiceMode({
   const [note, setNote] = useState<string | null>(null);
   const [sessionActive, setSessionActive] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [sheet, setSheet] = useState<"menu" | "settings" | "transcript" | null>(null);
 
   const phaseRef = useRef<Phase>("idle");
   const aliveRef = useRef(false);
@@ -109,6 +129,11 @@ export default function LiveVoiceMode({
   const onExchangeRef = useRef(onExchange);
   const onCloseRef = useRef(onClose);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
+  const mutedRef = useRef(false);
+  const orbRef = useRef<HTMLSpanElement | null>(null);
+  const meterStreamRef = useRef<MediaStream | null>(null);
+  const meterCtxRef = useRef<AudioContext | null>(null);
+  const meterRafRef = useRef<number | null>(null);
 
   function updatePhase(next: Phase) {
     phaseRef.current = next;
@@ -159,6 +184,7 @@ export default function LiveVoiceMode({
 
   function scheduleRestart(delay = 300) {
     clearRestart();
+    if (mutedRef.current) return;
     restartTimerRef.current = window.setTimeout(() => {
       void beginRecognition();
     }, delay);
@@ -188,6 +214,50 @@ export default function LiveVoiceMode({
     }
   }
 
+  /** RMS of the live microphone, fed to the orb as --voice-level. Pure decoration:
+      if the browser refuses a second mic stream the call carries on unchanged. */
+  async function startMeter() {
+    if (meterStreamRef.current) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      meterStreamRef.current = stream;
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      meterCtxRef.current = ctx;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let index = 0; index < data.length; index += 1) {
+          const value = (data[index] - 128) / 128;
+          sum += value * value;
+        }
+        const level = Math.min(1, Math.sqrt(sum / data.length) * 3.4);
+        orbRef.current?.style.setProperty("--voice-level", level.toFixed(3));
+        meterRafRef.current = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch {
+      meterStreamRef.current = null;
+    }
+  }
+
+  function stopMeter() {
+    if (meterRafRef.current !== null) cancelAnimationFrame(meterRafRef.current);
+    meterRafRef.current = null;
+    meterStreamRef.current?.getTracks().forEach((track) => track.stop());
+    meterStreamRef.current = null;
+    void meterCtxRef.current?.close().catch(() => undefined);
+    meterCtxRef.current = null;
+    orbRef.current?.style.setProperty("--voice-level", "0");
+  }
+
   async function unlockAudio() {
     const audio = audioRef.current;
     if (!audio) return;
@@ -212,6 +282,7 @@ export default function LiveVoiceMode({
     stopPlayback();
     recognitionRef.current = null;
     recognizingRef.current = false;
+    stopMeter();
     setSessionActive(false);
     setInterim("");
     updatePhase("idle");
@@ -272,7 +343,7 @@ export default function LiveVoiceMode({
   }
 
   async function beginRecognition() {
-    if (!aliveRef.current || busyRef.current) return;
+    if (!aliveRef.current || busyRef.current || mutedRef.current) return;
     if (phaseRef.current === "speaking" || phaseRef.current === "thinking") return;
     const recognition = ensureRecognition();
     if (!recognition) return;
@@ -302,14 +373,35 @@ export default function LiveVoiceMode({
     void unlockAudio();
     aliveRef.current = true;
     setSessionActive(true);
+    void startMeter();
     await beginRecognition();
   }
 
   async function handleFinalTranscript(text: string) {
-    if (busyRef.current || !aliveRef.current) return;
+    if (!aliveRef.current) return;
+    await runTurn(text, true);
+  }
+
+  /** After an answer: go back to listening, or stay paused when muted/closed. */
+  function resumeListening(delay: number) {
+    busyRef.current = false;
+    if (!aliveRef.current) {
+      updatePhase("idle");
+      return;
+    }
+    if (mutedRef.current) {
+      updatePhase("paused");
+      return;
+    }
+    updatePhase("listening");
+    scheduleRestart(delay);
+  }
+
+  async function runTurn(text: string, fromVoice: boolean) {
+    if (busyRef.current) return;
     busyRef.current = true;
     clearRestart();
-    stopRecognition();
+    if (fromVoice) stopRecognition();
     addTurn("user", text);
     updatePhase("thinking");
     try {
@@ -336,18 +428,14 @@ export default function LiveVoiceMode({
             : err.message
           : "Could not reach the assistant. Check your connection and try again.";
       setNote(message);
-      busyRef.current = false;
-      updatePhase("listening");
-      scheduleRestart(600);
+      resumeListening(600);
     }
   }
 
   async function speakAnswer(answer: string, replyLanguage: ChatLanguage) {
     const text = plainText(answer).slice(0, 1200).trim();
     if (!text || voiceConfigured === false) {
-      busyRef.current = false;
-      updatePhase("listening");
-      scheduleRestart(700);
+      resumeListening(700);
       return;
     }
     const token = ++playbackTokenRef.current;
@@ -361,24 +449,18 @@ export default function LiveVoiceMode({
       if (token !== playbackTokenRef.current || !aliveRef.current) return;
       const audio = audioRef.current;
       if (!audio) {
-        busyRef.current = false;
-        updatePhase("listening");
-        scheduleRestart(500);
+        resumeListening(500);
         return;
       }
       audio.src = `data:${data.mime_type};base64,${data.audio_base64}`;
       audio.onended = () => {
         if (token !== playbackTokenRef.current || !aliveRef.current) return;
-        busyRef.current = false;
-        updatePhase("listening");
-        scheduleRestart(400);
+        resumeListening(400);
       };
       audio.onerror = () => {
         if (token !== playbackTokenRef.current || !aliveRef.current) return;
-        busyRef.current = false;
         setNote("The answer is ready as text, but this browser could not play the spoken audio.");
-        updatePhase("listening");
-        scheduleRestart(600);
+        resumeListening(600);
       };
       try {
         await audio.play();
@@ -395,9 +477,7 @@ export default function LiveVoiceMode({
           ? "Sarvam text-to-speech is not configured. The answer is available as text."
           : "Spoken audio failed. The answer is still available as text."
       );
-      busyRef.current = false;
-      updatePhase("listening");
-      scheduleRestart(700);
+      resumeListening(700);
     }
   }
 
@@ -452,6 +532,38 @@ export default function LiveVoiceMode({
     stopSession(true);
   }
 
+  function toggleMute() {
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+    orbRef.current?.style.setProperty("--voice-level", "0");
+    if (next) {
+      clearRestart();
+      stopRecognition();
+      abortRecognition();
+      setInterim("");
+      setNote("Call stays open — unmute to keep talking, or type below.");
+      if (phaseRef.current !== "speaking") updatePhase("paused");
+      return;
+    }
+    setNote(null);
+    if (!aliveRef.current) {
+      void startSession();
+      return;
+    }
+    if (busyRef.current) return;
+    updatePhase("listening");
+    scheduleRestart(120);
+  }
+
+  async function sendTyped() {
+    const text = typed.trim();
+    if (!text) return;
+    setTyped("");
+    setSheet(null);
+    await runTurn(text, false);
+  }
+
   useEffect(() => {
     if (!open) {
       if (aliveRef.current) stopSession(false);
@@ -469,200 +581,280 @@ export default function LiveVoiceMode({
 
   if (!open) return null;
 
-  const orbClass =
-    phase === "speaking"
-      ? "voice-orb voice-orb-speaking"
-      : phase === "listening"
-      ? "voice-orb voice-orb-listening"
-      : phase === "thinking" || phase === "requesting"
-      ? "voice-orb voice-orb-thinking"
-      : "voice-orb";
+  const orbTone = muted && sessionActive
+    ? "muted"
+    : phase === "speaking"
+    ? "speaking"
+    : phase === "listening"
+    ? "listening"
+    : phase === "thinking" || phase === "requesting"
+    ? "thinking"
+    : "idle";
+  const orbClass = [
+    s.orb,
+    orbTone === "muted" ? s.orbMuted : "",
+    orbTone === "speaking" ? s.orbSpeaking : "",
+    orbTone === "listening" ? s.orbListening : "",
+    orbTone === "thinking" ? s.orbThinking : "",
+    orbTone === "idle" ? s.orbIdle : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const lastAnswer = [...turns].reverse().find((turn) => turn.role === "assistant")?.text || "";
+  const phaseLabel = muted && sessionActive ? "Microphone muted" : PHASE_LABEL[phase];
+  const answerCaption = lastAnswer ? callCaption(lastAnswer) : "";
+  const engineLine =
+    voiceConfigured === null
+      ? "Speech engine status unknown"
+      : voiceConfigured
+      ? "Sarvam speech ready"
+      : "Sarvam speech not configured — captions and text only";
 
   return (
-    <div className="clinical-wash fixed inset-0 z-[70] flex flex-col overflow-hidden text-ink">
-      <div className="pointer-events-none absolute -left-24 top-[-10%] h-[420px] w-[420px] rounded-full bg-mint-soft/70 blur-3xl" />
-      <div className="pointer-events-none absolute -right-28 top-1/3 h-[380px] w-[380px] rounded-full bg-accent-soft/80 blur-3xl" />
+    <div className={s.screen} role="dialog" aria-modal="true" aria-label="PulseLine voice call">
+      <div className={s.glow} aria-hidden="true" />
 
-      <header className="glass-bar relative z-10 flex items-center justify-between border-b px-4 pb-2.5 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white shadow-[0_10px_24px_-16px_rgba(8,127,140,0.9)]">
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <path d="M3 12h3l2-5 3 10 2-5h8" />
-            </svg>
+      <header className={s.top}>
+        <button
+          type="button"
+          onClick={() => setSheet(sheet === "menu" ? null : "menu")}
+          className={s.round}
+          aria-label="Call options"
+          aria-expanded={sheet === "menu"}
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+        <span className={s.statusChip}>
+          <span className={s.dot} data-phase={phase} aria-hidden="true" />
+          PulseLine voice
+          <span className={s.chipPhase} aria-hidden="true">
+            {sessionActive ? (muted ? "· muted" : "· live") : ""}
           </span>
-          <div>
-            <p className="text-[13.5px] font-semibold leading-tight tracking-[-0.01em]">PulseLine Live</p>
-            <p className="text-[10.5px] text-muted">Real-time captions · browser speech</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-mint/25 bg-mint-soft px-2.5 py-1 text-[10.5px] font-semibold text-mint sm:inline-flex">
-            <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-mint" />
-            Live
-          </span>
-          <button
-            type="button"
-            onClick={endSession}
-            className="rounded-xl border border-line bg-white/70 px-3.5 py-2 text-[12px] font-semibold text-ink/80 transition-colors hover:bg-white focus-ring"
-          >
-            End
-          </button>
-        </div>
+        </span>
+        <button
+          type="button"
+          onClick={() => setSheet(sheet === "settings" ? null : "settings")}
+          className={s.round}
+          aria-label="Voice settings"
+          aria-expanded={sheet === "settings"}
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+            <path d="M5 7h9M17 7h2M5 17h2m4 0h9" />
+            <circle cx="15" cy="7" r="2.1" />
+            <circle cx="8" cy="17" r="2.1" />
+          </svg>
+        </button>
       </header>
 
-      <div className="relative z-10 grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[1.05fr_0.95fr] lg:grid-rows-1">
-        <section className="flex flex-col items-center justify-center px-5 pb-3 pt-4 sm:pb-6">
-          <div className="relative flex h-[212px] w-[212px] items-center justify-center sm:h-[264px] sm:w-[264px]">
-            <button
-              type="button"
-              onClick={onOrbClick}
-              className={`${orbClass} flex h-[176px] w-[176px] items-center justify-center rounded-full transition-transform duration-300 active:scale-[0.98] sm:h-[218px] sm:w-[218px]`}
-              aria-label={sessionActive ? "Voice conversation controls" : "Start live voice conversation"}
-            >
-              <div className="flex h-12 items-end gap-1.5" aria-hidden="true">
-                {[0, 1, 2, 3, 4].map((index) => (
-                  <span
-                    key={index}
-                    className={`voice-bar w-1.5 rounded-full bg-white ${
-                      phase === "speaking" || phase === "listening" ? "" : "opacity-55"
-                    }`}
-                    style={{
-                      height: `${18 + (index % 3) * 12}px`,
-                      animationDelay: `${index * 0.12}s`,
-                      animationPlayState:
-                        phase === "speaking" || phase === "listening" ? "running" : "paused",
-                    }}
-                  />
-                ))}
-              </div>
-            </button>
-          </div>
+      <main className={s.stage}>
+        <button
+          type="button"
+          onClick={onOrbClick}
+          className={s.orbWrap}
+          aria-label={sessionActive ? "Voice conversation controls" : "Start the voice call"}
+        >
+          <span className={s.halo} aria-hidden="true" />
+          <span className={s.ring} aria-hidden="true" />
+          <span className={s.ring} aria-hidden="true" />
+          <span className={s.ring} aria-hidden="true" />
+          <span ref={orbRef} className={orbClass} aria-hidden="true" />
+        </button>
 
-          <p className="mt-5 min-h-6 text-center text-[15px] font-semibold tracking-[-0.01em] text-ink" aria-live="polite">
-            {PHASE_LABEL[phase]}
+        <p className={s.phase} aria-live="polite">
+          {phaseLabel}
+        </p>
+
+        {interim && !muted && <p className={s.interim}>{interim}</p>}
+
+        {!interim && answerCaption && (
+          <p className={s.answer} aria-live="polite">
+            {answerCaption}
           </p>
-          <p className="mt-1 max-w-[360px] text-center text-[11.5px] leading-relaxed text-muted">
-            {sessionActive
-              ? "Speak naturally. The words appear while you talk and are sent as soon as you pause."
-              : "One tap starts live captions. No record button and no upload wait for each turn."}
+        )}
+
+        {note && (
+          <p className={s.note} role="status">
+            {note}
           </p>
+        )}
 
-          {interim && (
-            <div className="glass-panel mt-4 w-full max-w-[390px] rounded-2xl px-3.5 py-2.5 text-center text-[12.5px] leading-relaxed text-ink/85">
-              <span className="mr-1.5 text-[9.5px] font-bold uppercase tracking-[0.12em] text-accent">Live</span>
-              {interim}
-              <span className="ml-0.5 inline-block h-3 w-[2px] translate-y-0.5 animate-pulse-soft rounded bg-accent" />
-            </div>
-          )}
+        {needsTap && (
+          <button type="button" onClick={() => void playPausedAnswer()} className={s.start}>
+            Play answer
+          </button>
+        )}
 
-          {note && (
-            <div className="mt-3 w-full max-w-[390px] rounded-2xl border border-gold/25 bg-gold-soft/80 px-3.5 py-2.5 text-center text-[11.5px] leading-relaxed text-[#8a4b05]">
-              {note}
-            </div>
-          )}
+        {!sessionActive && (
+          <button type="button" onClick={() => void startSession()} className={s.start}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
+            Start call
+          </button>
+        )}
+      </main>
 
-          {!sessionActive ? (
-            <button
-              type="button"
-              onClick={() => void startSession()}
-              className="mt-5 inline-flex h-12 items-center justify-center rounded-2xl bg-accent px-8 text-[14px] font-bold text-white shadow-[0_18px_40px_-22px_rgba(8,127,140,0.85)] transition-transform hover:bg-accent-deep active:scale-[0.98]"
-            >
-              Start live conversation
+      <footer className={s.dock}>
+        <button
+          type="button"
+          onClick={() => setSheet(sheet === "transcript" ? null : "transcript")}
+          className={`${s.dockBtn} ${sheet === "transcript" ? s.dockBtnActive : ""}`}
+          aria-label="Transcript"
+          aria-expanded={sheet === "transcript"}
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+
+        <form
+          className={s.pill}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void sendTyped();
+          }}
+        >
+          <input
+            className={s.pillInput}
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            placeholder="Ask PulseLine"
+            aria-label="Type a message instead of speaking"
+            enterKeyHint="send"
+            autoComplete="off"
+          />
+          {typed.trim() !== "" && (
+            <button type="submit" aria-label="Send typed message" className="grid h-8 w-8 place-items-center rounded-full bg-white text-[#0b1218]">
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 19V5M6 11l6-6 6 6" />
+              </svg>
             </button>
+          )}
+        </form>
+
+        <button
+          type="button"
+          onClick={toggleMute}
+          className={`${s.dockBtn} ${muted ? s.dockBtnMuted : ""}`}
+          aria-label={muted ? "Unmute microphone" : "Mute microphone"}
+          aria-pressed={muted}
+        >
+          {muted ? (
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+              <path d="M9 5a3 3 0 0 1 6 0v6M9 10v1a3 3 0 0 0 4.6 2.6M5 11a7 7 0 0 0 10.6 6M12 18v3M4 4l16 16" />
+            </svg>
           ) : (
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              {needsTap && (
-                <button
-                  type="button"
-                  onClick={() => void playPausedAnswer()}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[12.5px] font-bold text-white hover:bg-accent-deep"
-                >
-                  Play answer
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  stopSession(false);
-                  onUseServer();
-                }}
-                className="glass-tile inline-flex h-11 items-center gap-2 rounded-xl px-4 text-[12.5px] font-semibold text-ink/80 transition-colors hover:text-ink focus-ring"
-              >
-                Use PulseLine voice
-              </button>
-              <button
-                type="button"
-                onClick={endSession}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-alert px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#9c1e2b] focus-ring"
-              >
-                End
-              </button>
-            </div>
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
           )}
+        </button>
 
-          {voiceConfigured === false && (
-            <p className="mt-3 max-w-[340px] text-center text-[11px] text-[#8a4b05]">
-              Server text-to-speech is not configured. Live captions still work and answers appear as text.
-            </p>
-          )}
-        </section>
+        <button type="button" onClick={endSession} className={s.endBtn} aria-label="End voice call">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </footer>
 
-        <section className="glass-panel mx-3 mb-3 flex min-h-0 flex-col rounded-3xl sm:mx-5 sm:mb-5 lg:my-5 lg:ml-0">
-          <div className="flex items-center justify-between border-b border-line/70 px-4 py-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">Live transcript</p>
-            <span className="text-[10px] text-muted/80">{turns.length} turns</span>
-          </div>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-4 sm:px-4">
-            {turns.length === 0 && !interim ? (
-              <div className="flex h-full min-h-[120px] flex-col items-center justify-center px-6 text-center">
-                <p className="text-[12px] leading-relaxed text-muted">
-                  Your words appear here while you speak. PulseLine then answers from its verified records
-                  and the reply is spoken back to you.
-                </p>
-              </div>
-            ) : (
+      {sheet && (
+        <>
+          <button type="button" className={s.sheetScrim} aria-label="Close panel" onClick={() => setSheet(null)} />
+          <div className={s.sheet} role="dialog" aria-label="Voice call options" aria-modal="true">
+            <div className={s.handle} aria-hidden="true" />
+
+            {sheet === "transcript" && (
               <>
-                {turns.map((turn) => (
-                  <div key={turn.id} className={`flex ${turn.role === "user" ? "justify-end" : "justify-start"}`}>
-                    <div
-                      className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed ${
-                        turn.role === "user"
-                          ? "bg-accent text-white shadow-[0_14px_30px_-24px_rgba(8,127,140,0.9)]"
-                          : "glass-tile text-ink/90"
-                      }`}
-                    >
-                      <p className="whitespace-pre-wrap">{turn.text}</p>
-                    </div>
-                  </div>
-                ))}
-                {interim && (
-                  <div className="flex justify-end">
-                    <div className="max-w-[88%] rounded-2xl border border-accent/20 bg-accent-soft/80 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-accent-deep">
-                      {interim}
-                    </div>
-                  </div>
-                )}
+                <p className={s.sheetTitle}>Transcript</p>
+                <div className="mt-2 max-h-[46vh] overflow-y-auto pr-1">
+                  {turns.length === 0 ? (
+                    <p className={s.sheetHint}>
+                      Nothing yet. Start the call and speak, or type below — every answer is also written here so the
+                      call works without sound.
+                    </p>
+                  ) : (
+                    turns.map((turn) => (
+                      <div key={turn.id} className={s.transcriptRow}>
+                        <span className={turn.role === "user" ? s.transcriptUser : s.transcriptAssistant}>
+                          {turn.role === "user" ? "You" : "PulseLine"}
+                        </span>
+                        <span className={turn.role === "user" ? s.transcriptUser : s.transcriptAssistant}>
+                          {turn.text}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                  <div ref={transcriptEndRef} />
+                </div>
               </>
             )}
-            {(phase === "thinking" || phase === "requesting") && (
-              <div className="flex justify-start">
-                <div className="glass-tile flex items-center gap-1.5 rounded-full px-3 py-1.5">
-                  <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-accent" />
-                  <span className="text-[10.5px] text-muted">
-                    {phase === "requesting" ? "Starting microphone…" : "Checking PulseLine records…"}
-                  </span>
-                </div>
-              </div>
+
+            {sheet === "menu" && (
+              <>
+                <p className={s.sheetTitle}>Voice call</p>
+                <p className={`${s.sheetHint} mt-2`}>
+                  Hands-free turns: speak, pause, and PulseLine answers from its verified price records. Nothing is
+                  invented, and the answer is always written on screen as well as spoken.
+                </p>
+                <button
+                  type="button"
+                  className={s.sheetRow}
+                  onClick={() => {
+                    setSheet(null);
+                    stopSession(false);
+                    onUseServer();
+                  }}
+                >
+                  <span>Use PulseLine server voice</span>
+                  <span className={s.sheetHint}>Sarvam speech-to-text</span>
+                </button>
+                <button
+                  type="button"
+                  className={s.sheetRow}
+                  onClick={() => {
+                    setSheet(null);
+                    document.querySelector<HTMLInputElement>(`.${s.pillInput}`)?.focus();
+                  }}
+                >
+                  <span>Type instead</span>
+                  <span className={s.sheetHint}>No microphone needed</span>
+                </button>
+                <button type="button" className={s.sheetRow} onClick={() => { setSheet(null); endSession(); }}>
+                  <span>End call</span>
+                  <span className={s.sheetHint}>Audio stops immediately</span>
+                </button>
+              </>
             )}
-            <div ref={transcriptEndRef} />
+
+            {sheet === "settings" && (
+              <>
+                <p className={s.sheetTitle}>Voice settings</p>
+                <div className={s.sheetRow}>
+                  <span>Speech engine</span>
+                  <span className={s.sheetHint}>{engineLine}</span>
+                </div>
+                <div className={s.sheetRow}>
+                  <span>Reply language</span>
+                  <span className={s.sheetHint}>{language === "auto" ? "Auto (match my words)" : language === "hi" ? "हिंदी" : "English"}</span>
+                </div>
+                <div className={s.sheetRow}>
+                  <span>Microphone</span>
+                  <span className={s.sheetHint}>{muted ? "Muted" : sessionActive ? "Live" : "Idle"}</span>
+                </div>
+                <p className={`${s.sheetHint} mt-3`}>
+                  Captions come from your browser&apos;s speech service in this mode; audio is not uploaded to PulseLine
+                  for transcription. Spoken answers use Sarvam when the server key is configured, and the same answer is
+                  always on screen.
+                </p>
+              </>
+            )}
           </div>
-          <div className="border-t border-line/70 px-4 py-2.5 text-[9.5px] leading-relaxed text-muted/90">
-            Live mode uses your browser&apos;s speech recognition service. Audio is not sent to PulseLine for
-            transcription in this mode. Answers still come from PulseLine records, and speech playback uses
-            Sarvam when configured.
-          </div>
-        </section>
-      </div>
+        </>
+      )}
 
       <audio ref={audioRef} playsInline className="hidden" />
     </div>
