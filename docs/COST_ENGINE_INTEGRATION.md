@@ -94,6 +94,27 @@ and must not alter these three types' existing members.
 `source_url`, `last_verified_at`, `price_nature`, `currency=INR`. 74 rows, loaded through
 `scripts/load_processed_directory.py` — **must not be re-imported or overwritten.**
 
+### 3.5 Indian pricing-pipeline fields the engine needs (deliverable 3)
+
+The engine does not introduce a second pricing table. Every field the task requires already
+exists and is consumed read-only:
+
+| Required field | Where it lives today | Engine use |
+|---|---|---|
+| hospital / provider id | `pricing_records.provider_id` → `providers.id` | de-duplication, provider comparison, `comparison.providers_compared` |
+| city / state | `providers.city`, `providers.state` (directory: `hospitals.city/state`) | request scope, city/state filtering pass-through |
+| speciality | `services.department`, `services.category`, `hospitals.specialties` | displayed grouping; not used as a model target |
+| procedure | `services.key`, `services.name` | target identity; protocols are never merged |
+| protocol / variant | `services.protocol`, `services.contrast` | separate catalogue rows and a model feature |
+| price type | `pricing_records.price_nature` (`published_price_list`, `published_estimated_price`) | label in every response |
+| source URL | `pricing_records.source_url`, `pricing_sources.url` | `provenance.sources[]` |
+| verification status / date | `pricing_records.verification_status`, `last_verified_at` | trust tiers, `data_freshness`, verified-only range |
+| effective date | `pricing_records.valid_until`, `collected_at` | freshness warnings |
+| currency | `pricing_records.currency = "INR"` | response `currency`, never converted |
+
+Two procedures with different protocols or contrast remain different `services` rows, so their
+prices can never be pooled into one target — the same rule the existing pricing engine enforces.
+
 ## 4. Compatibility analysis — why the weights cannot be productionised
 
 | Dimension | SPARCS engine | PulseLine | Compatible? |
