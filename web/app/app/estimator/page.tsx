@@ -360,7 +360,14 @@ export default function EstimatorPage() {
       syncUrl(key, nextScope, nextState);
       scrollToResult();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load the government benchmark");
+      if (err instanceof ApiError && err.status === 404) {
+        setError(
+          "The state / all-India benchmark service is not live on this API deployment yet. " +
+            "Bhopal estimates keep working — retry in a minute."
+        );
+      } else {
+        setError(err instanceof ApiError ? err.message : "Could not load the government benchmark");
+      }
     } finally {
       setLoading(false);
     }
