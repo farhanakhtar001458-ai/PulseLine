@@ -257,3 +257,23 @@ browser flow displays the backend message on 502 and records no fake success; re
 
 Those gaps are repeated in `docs/LIMITATIONS.md` so no reader can mistake the suite for a
 production sign-off.
+
+
+## Audit run — 2026-12-21 (`arena/2d24ec3a-pulseline`)
+
+Environment: Python 3.11 `.venv` from `backend/requirements.txt`, Node 22.22.3, SQLite development database,
+Chromium 131 headless at 360 / 768 / 1280 px.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Backend suite | `cd backend && pytest app/tests -q` | 239 passed (235 existing + 4 new directory-loader tests) |
+| Lint | `cd web && npm run lint` | No ESLint warnings or errors (config added in this run) |
+| Types | `cd web && npm run typecheck` | clean |
+| Build | `cd web && npm run build` | Compiled successfully, 20 routes |
+| Browser sweep | Puppeteer, 18 routes × 3 widths | 54 renders, 0 console errors, 0 overflow, 0 duplicate ids, 0 unlabelled controls |
+| Directory data | `python scripts/load_processed_directory.py` | 30,292 hospitals + 3,478 rates, 703 cities |
+| Directory search | `GET /hospitals/search?q=Bhopal` | 55–59 ms over 30,292 rows (SQLite) |
+| Pricing | `POST /costs/estimate` | ₹4,098–₹6,000, median-of-published method, 4 providers |
+| Health | `GET /health` | ok (cost model now trained; Gemini/Sarvam/FCM reported not configured) |
+
+Full findings: `docs/FULL_SYSTEM_AUDIT_2026-12-21.md`.
