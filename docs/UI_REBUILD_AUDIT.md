@@ -163,6 +163,13 @@ range.
 
 ![Mobile estimator — idle and live result at 390px](ui-2.0/11-mobile-estimator.jpg)
 
+Re-verified on commit `9f68f82` (the commit production is built from) after a clean install: `/estimator`,
+`/app/estimator` and `/app/assistant` all return 200, the estimator still resolves `MRI Brain Plain`
+Bhopal to ₹4,098 / ₹6,000 / ₹6,000 from 4 real provider records, and the assistant still answers with the
+lowest published price plus 16 facility cards — zero console errors at 390px.
+
+![Verification on 9f68f82 at 390px](ui-2.0/12-verify-9f68f82.jpg)
+
 ## 7. Deliberately unchanged
 
 - Login and registration keep the glass treatment the user approved; only the accent ramp moved from
