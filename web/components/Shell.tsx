@@ -89,7 +89,7 @@ type NavKey =
   | "dashboard" | "estimator" | "finder" | "directory" | "medicalRates" | "publishedPrices"
   | "compare" | "assistant" | "reports" | "planner" | "emergency" | "profile" | "admin"
   | "home" | "costIntelligence" | "myHealth" | "support" | "findCare" | "modelled" | "specialities"
-  | "nearby" | "appointments";
+  | "nearby" | "appointments" | "costs" | "assistantShort" | "findCareShort";
 
 type NavItem = { href: string; key: NavKey; icon: string; hint?: string };
 
@@ -126,7 +126,6 @@ const NAV_GROUPS: { label: string; key: NavKey; items: NavItem[] }[] = [
       { href: "/app/assistant", key: "assistant", icon: "assistant" },
       { href: "/app/reports", key: "reports", icon: "reports" },
       { href: "/app/planner", key: "planner", icon: "planner" },
-      { href: "/app/planner?tab=appointments", key: "appointments", icon: "planner" },
     ],
   },
   {
@@ -139,11 +138,12 @@ const NAV_GROUPS: { label: string; key: NavKey; items: NavItem[] }[] = [
   },
 ];
 
-const MOBILE_NAV: NavItem[] = [
-  { href: "/app", key: "home", icon: "home" },
-  { href: "/app/finder", key: "findCare", icon: "finder" },
-  { href: "/app/estimator", key: "estimator", icon: "estimator" },
-  { href: "/app/assistant", key: "assistant", icon: "assistant" },
+// Short labels keep the five-slot bar readable at 320px.
+const MOBILE_NAV: (NavItem & { short: NavKey })[] = [
+  { href: "/app", key: "home", icon: "home", short: "home" },
+  { href: "/app/finder", key: "findCare", icon: "finder", short: "findCareShort" },
+  { href: "/app/estimator", key: "estimator", icon: "estimator", short: "costs" },
+  { href: "/app/assistant", key: "assistant", icon: "assistant", short: "assistantShort" },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -272,7 +272,7 @@ export default function Shell({ children, bare = false }: { children: React.Reac
 
         <nav className="flex-1 overflow-y-auto px-2.5 pb-4 scroll-soft">
           {NAV_GROUPS.map((group) => (
-            <div key={group.label + group.items[0].href} className="mb-3">
+            <div key={group.label + group.items[0].href} className="mb-2.5">
               <p className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#8ba0a3]">
                 {group.label}
               </p>
@@ -581,7 +581,7 @@ export default function Shell({ children, bare = false }: { children: React.Reac
                 <span className={cx("flex h-7 w-7 items-center justify-center rounded-lg", active && "bg-accent-soft text-accent")}>
                   <Icon name={item.icon} />
                 </span>
-                <span className="max-w-[64px] truncate">{t(item.key)}</span>
+                <span className="max-w-[76px] truncate">{t(item.short)}</span>
               </Link>
             );
           })}

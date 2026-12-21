@@ -51,6 +51,9 @@ const strings = {
     help: "Help",
     skipToContent: "Skip to content",
     emergencyCall: "Emergency",
+    costs: "Costs",
+    assistantShort: "Assistant",
+    findCareShort: "Find care",
   },
   hi: {
     dashboard: "डैशबोर्ड",
@@ -92,6 +95,9 @@ const strings = {
     help: "सहायता",
     skipToContent: "मुख्य सामग्री पर जाएँ",
     emergencyCall: "आपातकाल",
+    costs: "खर्च",
+    assistantShort: "सहायक",
+    findCareShort: "खोजें",
   },
 } as const;
 

@@ -349,10 +349,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <p className="rounded-xl border border-line bg-surface px-3.5 py-3 text-[11.5px] leading-relaxed text-muted">
-        PulseLine is a cost and navigation tool, not a diagnostic service. It does not replace a clinician, does not
-        recommend one hospital over another, and never presents a modelled figure as a provider quote.
-      </p>
     </div>
   );
 }

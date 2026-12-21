@@ -81,14 +81,42 @@ CSS module. Mobile: `App.tsx`, `src/api.ts`, `src/theme.ts`, `src/components.tsx
   honest reminder copy, `#privacy` anchor, tab semantics for admin.
 - **Mobile**: `src/theme.ts` re-valued to the same tokens (SecureStore, API config and screens intact).
 
-## 4. Deliberately unchanged
+## 4. Visual comparison
+
+Captured with headless Chromium against a local build of `main @ a590af8` (port 3001) and this branch
+(port 3000), both talking to the same seeded API (`19 providers · 74 price records · 81 services`),
+signed in as the demo patient (or the admin account for `/admin`). Full-page, 1440 px desktop and
+390 px mobile.
+
+### Dashboard (`/app`)
+![Dashboard before and after](ui-2.0/01-home-before-after.jpg)
+
+### Cost estimator (`/app/estimator`)
+![Estimator before and after](ui-2.0/02-estimator-before-after.jpg)
+
+### Assistant (`/app/assistant`)
+![Assistant before and after](ui-2.0/03-assistant-before-after.jpg)
+
+### National directory (`/app/directory`)
+![Directory before and after](ui-2.0/04-directory-before-after.jpg)
+
+### Admin console (`/admin`)
+![Admin before and after](ui-2.0/05-admin-before-after.jpg)
+
+### Marketing (`/`)
+![Landing before and after](ui-2.0/06-landing-before-after.jpg)
+
+### Mobile dashboard (390 px)
+![Mobile dashboard before and after](ui-2.0/07-mobile-home-before-after.jpg)
+
+## 5. Deliberately unchanged
 
 - Login and registration keep the glass treatment the user approved; only the accent ramp moved from
   violet/indigo to teal/mint.
 - All API calls, payload shapes, auth flows, SSE handling, safety guards, and every backend file.
 - Pricing engines, RAG retrieval, matching rules, and database contents.
 
-## 5. Verification
+## 6. Verification
 
 | Check | Result |
 | --- | --- |

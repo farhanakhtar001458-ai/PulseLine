@@ -590,7 +590,7 @@ export default function EstimatorPage() {
 
         <div id="location" className="mt-4 scroll-mt-24">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-            Location ·{" "}
+            Protocol &amp; location ·{" "}
             {scope === "bhopal"
               ? "Bhopal — verified price lists"
               : scope === "city"

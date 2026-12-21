@@ -227,10 +227,28 @@ export default function AdminPage() {
 
   if (!authLoading && user?.role !== "admin") {
     return (
-      <Card className="p-8">
-        <EmptyState title="Administrator access required"
-                    body="This area manages pricing records and verification. Sign in with an administrator account." />
-      </Card>
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Admin" }]}
+          eyebrow="Administration"
+          title="Administrator access required"
+          description="This area manages pricing records, verification and model governance. It is restricted to accounts with the administrator role."
+        />
+        <Card className="p-4 sm:p-6">
+          <EmptyState
+            title={`Signed in as ${user?.role ?? "a patient"}`}
+            body="You do not have permission to open the governance console. Everything else in PulseLine stays available — estimates, the directory, the assistant and your own care plan."
+            action={
+              <a
+                href="/app"
+                className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-[13px] font-semibold text-white hover:bg-accent-deep focus-ring"
+              >
+                Back to PulseLine
+              </a>
+            }
+          />
+        </Card>
+      </div>
     );
   }
 
@@ -279,9 +297,9 @@ export default function AdminPage() {
                 <Stat label="Price records" value={analytics.pricing_records.total}
                       sub={`${Math.round(analytics.pricing_records.official_share * 100)}% from official sources`} tone="accent" />
                 <Stat label="Catalogue coverage" value={`${analytics.catalog_coverage.coverage_percent}%`}
-                      sub={`${analytics.catalog_coverage.services_without_price} services without a price yet`} />
+                      sub={`${analytics.catalog_coverage.services_without_price} service${analytics.catalog_coverage.services_without_price === 1 ? "" : "s"} without a price yet`} />
                 <Stat label="Registered users" value={analytics.users.total}
-                      sub={`${analytics.users.patients} patients · ${analytics.users.admins} admins`} />
+                      sub={`${analytics.users.patients} patient${analytics.users.patients === 1 ? "" : "s"} · ${analytics.users.admins} admin${analytics.users.admins === 1 ? "" : "s"}`} />
               </div>
 
               <div className="grid gap-5 lg:grid-cols-2">

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Badge, Card, EmptyState, ErrorNote, Input, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorNote, Input, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { FindCareTabs } from "@/components/FindCareTabs";
 import { api, ApiError } from "@/lib/api";
 import type { Catalog } from "@/lib/types";
@@ -92,7 +92,12 @@ export default function SpecialitiesPage() {
             <h2 id="speciality-list" className="mb-2.5 font-display text-[17px] font-semibold text-ink">
               Specialities in the directory
             </h2>
-            {specialities.length === 0 ? (
+            {specialities.length === 0 && !query.trim() ? (
+              <Notice tone="neutral" title="No speciality tags in this deployment yet">
+                Speciality tags come from the ingested national hospital directory, which is empty in this
+                database. The department list below is built from the priced service catalogue and is unaffected.
+              </Notice>
+            ) : specialities.length === 0 ? (
               <EmptyState
                 title="No speciality matched"
                 body="Try a shorter term. Speciality tags come from the ingested national hospital directory; centres without tags are still searchable by name."
@@ -143,7 +148,7 @@ export default function SpecialitiesPage() {
                   <Card key={department} className="p-4">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-[13.5px] font-semibold text-ink">{department}</h3>
-                      <span className="text-[11px] text-muted">{services.length} services</span>
+                      <span className="text-[11px] text-muted">{services.length} service{services.length === 1 ? "" : "s"}</span>
                     </div>
                     <ul className="mt-2 space-y-1">
                       {services.slice(0, 5).map((service) => (

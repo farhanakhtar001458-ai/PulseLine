@@ -133,7 +133,6 @@ export default async function Landing() {
           </div>
 
           <div className="relative animate-fade-up">
-            <div className="absolute -inset-x-4 -top-6 bottom-6 rounded-3xl bg-mint-soft/70" aria-hidden />
             <div className="relative rounded-2xl border border-line bg-surface p-5 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div>

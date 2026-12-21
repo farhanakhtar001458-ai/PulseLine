@@ -165,7 +165,11 @@ export function PageHeader({
 }) {
   return (
     <header className={cx("mb-6", className)}>
-      {breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
+      {breadcrumbs && (
+        <div className="lg:hidden">
+          <Breadcrumbs items={breadcrumbs} />
+        </div>
+      )}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           {eyebrow && (

@@ -402,12 +402,34 @@ export default function ReportsPage() {
               </Card>
             </>
           ) : (
+            <>
             <Card className="p-4 sm:p-6">
               <EmptyState
                 title="Select or upload a report"
                 body="PulseLine will extract test names, values, units and printed reference ranges, then explain them in simple language."
               />
             </Card>
+            <Card className="p-4 sm:p-5">
+              <h2 className="text-[13.5px] font-semibold text-ink">What happens to a report</h2>
+              <ul className="mt-2.5 space-y-2 text-[12px] leading-relaxed text-muted">
+                <li className="flex gap-2">
+                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" />
+                  The file is stored against your account — never shared with a provider, directory or research partner
+                  unless you grant that consent in your profile.
+                </li>
+                <li className="flex gap-2">
+                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" />
+                  Text is extracted with OCR and compared to the reference range printed on the same document. If OCR is
+                  unavailable you can type the printed values.
+                </li>
+                <li className="flex gap-2">
+                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" />
+                  Flags (low / normal / high) describe the printed range only. They are not a diagnosis, a severity
+                  score or a treatment decision — check the original and ask a clinician.
+                </li>
+              </ul>
+            </Card>
+            </>
           )}
         </div>
       </div>
