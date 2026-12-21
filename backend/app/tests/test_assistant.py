@@ -36,10 +36,17 @@ def test_english_cost_question_lists_providers(client):
     assert "Choice Pathlab" in data["answer"] or "Mediscan" in data["answer"]
 
 
-def test_procedure_cost_question_does_not_invent_a_price(client):
+def test_procedure_cost_question_never_invents_a_price(client):
+    """The test database has no CGHS/PM-JAY rows for appendectomy.
+
+    PulseLine must then say that no rate exists instead of producing a number. With schedule
+    rows loaded (see test_assistant_cost.py) the same question returns a *labelled* model
+    estimate with directions.
+    """
     data = chat(client, "How much does appendix surgery cost in Bhopal?")
-    assert "₹" not in data["answer"] or "not publicly available" in data["answer"]
-    assert data["engine"] == "pricing_engine"
+    assert data["engine"] in {"cost_engine", "pricing_engine"}
+    assert "₹" not in data["answer"] or "not a published price" in data["answer"]
+    assert "CGHS" in data["answer"] or "not publicly available" in data["answer"]
 
 
 def test_diagnosis_request_is_refused(client):

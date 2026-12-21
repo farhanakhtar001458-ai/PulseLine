@@ -132,9 +132,45 @@ curl -s -X POST localhost:8000/api/v1/assistant/chat \
   -d '{"message":"MRI brain ka kharcha kitna hai?"}'
 ```
 
-Response fields: `answer`, `language`, `engine` (`pricing_engine` / `grounded_kb_fallback` /
-`llm_grounded`), `safety_flags`, `sources[]`, `conversation_id`, `message_id`.
+Response fields: `answer`, `language`, `engine` (`pricing_engine` / `cost_engine` /
+`grounded_kb_fallback` / `llm_grounded`), `safety_flags`, `sources[]`, `cards[]`,
+`conversation_id`, `message_id`.
 Emergency messages return `safety_flags: ["emergency_escalation"]` with 108/112 and no model call.
+
+#### Cost + directions answers
+
+Any cost or "where do I go" question is answered deterministically from the database — no model
+call, so the numbers cannot drift:
+
+| Situation | Engine | Amount | Directions |
+| --- | --- | --- | --- |
+| Bhopal + ≥3 published provider prices | `pricing_engine` | Published prices per provider | Google Maps link per provider |
+| Bhopal, no/too few published prices | `cost_engine` | Labelled model estimate (schedule × tier × facility type ±18%) | Google Maps link per facility |
+| Any other city / state | `cost_engine` | Same labelled model estimate | Google Maps link per facility |
+| Protocol with no CGHS/PM-JAY row | `cost_engine` | **None** (`no_verified_price`) | Facilities listed with directions |
+
+```bash
+curl -s -X POST localhost:8000/api/v1/assistant/chat -H 'content-type: application/json' \
+  -d '{"message":"MRI karwana hai Patna me, kitna lagega aur kahan se karwau?"}'
+```
+
+```json
+{
+  "engine": "cost_engine",
+  "answer": "Patna me MRI Brain Plain — model estimate …",
+  "cards": [{
+    "kind": "facility", "name": "Arvind Hospital", "city": "Patna", "state": "Bihar",
+    "amount_text": "₹2,330–₹3,360", "price_nature": "modelled_estimate",
+    "phone": "9771496911",
+    "directions_url": "https://www.google.com/maps/dir/?api=1&destination=25.612207,85.1980334"
+  }],
+  "safety_flags": ["cost_engine", "pricing_from_model_estimate", "directions_from_directory"]
+}
+```
+
+`price_nature` is one of `verified_price`, `modelled_estimate`, `no_price_data`. Cards live in the
+message's stored `sources` JSON (marked `kind: "facility"`), so reopening a conversation keeps its
+directions. "MRI me kitna time lagta hai" is a duration question and is not turned into a price.
 
 `POST /assistant/chat/stream` accepts the same body and returns `text/event-stream`: a `meta` event
 (`conversation_id`, `message_id`, `engine`, `language`), `delta` events carrying the answer produced by

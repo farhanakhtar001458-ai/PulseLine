@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.errors import UpstreamUnavailable
-from app.services import assistant_service, gemini_service
+from app.services import assistant_cost_service, assistant_service, gemini_service
 
 
 def chat(client, message, **extra):
@@ -199,10 +199,9 @@ def test_retrieval_failure_is_flagged_and_general_answer_still_possible(client, 
 
 
 def test_pricing_lookup_failure_does_not_500_or_invent_a_price(client, monkeypatch):
-    monkeypatch.setattr(
-        assistant_service, "estimate",
-        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("price table unavailable")),
-    )
+    boom = lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("price table unavailable"))
+    monkeypatch.setattr(assistant_service, "estimate", boom)
+    monkeypatch.setattr(assistant_cost_service, "pricing_estimate", boom)
     data = chat(client, "MRI brain plain ka price kya hai?")
     assert "pricing_lookup_failed" in data["safety_flags"]
     assert "₹" not in data["answer"]
@@ -270,7 +269,8 @@ def test_explicit_english_switch_reanswers_the_previous_topic_in_english(client)
     assert switched["language"] == "en"
     assert "language_switch" in switched["safety_flags"]
     assert switched["engine"] == "pricing_engine"
-    assert "Indicative cost" in switched["answer"] or "Cheapest option" in switched["answer"]
+    assert "₹" in switched["answer"]
+    assert "MRI" in switched["answer"]
 
 
 def test_non_health_request_is_blocked_inside_an_ongoing_conversation(client):

@@ -206,6 +206,8 @@ class ChatResponse(BaseModel):
     message_id: str
     answer: str
     sources: list[dict]
+    # Facility cards (name, amount, phone, Google Maps directions) for cost answers.
+    cards: list[dict] = []
     safety_flags: list[str]
     engine: str
     language: str

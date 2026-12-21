@@ -281,11 +281,30 @@ export type DirectoryStates = {
   note: string;
 };
 
+/** A facility line in a cost answer: amount, phone and a Google Maps directions link. */
+export type ChatFacilityCard = {
+  kind: "facility";
+  label?: string;
+  name: string;
+  city?: string | null;
+  state?: string | null;
+  locality?: string | null;
+  amount_text?: string | null;
+  amount_min?: number | null;
+  amount_max?: number | null;
+  price_nature: "verified_price" | "modelled_estimate" | "no_price_data";
+  badge?: string;
+  phone?: string | null;
+  directions_url: string;
+  source_url?: string | null;
+};
+
 export type ChatReply = {
   conversation_id: string;
   message_id: string;
   answer: string;
   sources: { title: string; source_url?: string | null; verification_status?: string; slug?: string; score?: number }[];
+  cards?: ChatFacilityCard[];
   safety_flags: string[];
   engine: string;
   language: string;

@@ -1,4 +1,5 @@
 import { api, ApiError, getTokens } from "./api";
+import type { ChatFacilityCard } from "./types";
 
 export type ChatSource = {
   title: string;
@@ -20,6 +21,7 @@ export type ChatReply = {
   engine: string;
   language: ChatLanguage;
   disclaimer: string;
+  cards?: ChatFacilityCard[];
 };
 
 export type ConversationSummary = {
@@ -37,6 +39,7 @@ export type ConversationMessage = {
   role: "user" | "assistant";
   content: string;
   sources: ChatSource[];
+  cards?: ChatFacilityCard[];
   safety_flags: string[];
   engine: string;
   created_at: string | null;
