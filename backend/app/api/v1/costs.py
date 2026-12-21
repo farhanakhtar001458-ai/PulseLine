@@ -14,7 +14,7 @@ from app.core.deps import client_ip, get_optional_user
 from app.core.errors import NotFound
 from app.models import Feedback, PricingRecord, Provider, Service, User
 from app.schemas.api import CatalogResponse, CostEstimateRequest, CostEstimateResponse, ServiceOut
-from app.services import national_benchmark_service, pricing_service
+from app.services import modelled_pricing_service, national_benchmark_service, pricing_service
 from app.services.pricing_service import estimate, price_history, service_to_dict, sources_for
 
 router = APIRouter(prefix="/costs", tags=["costs"])
@@ -40,7 +40,8 @@ BENCHMARK_STATES_NOTE = (
 def catalog(db: Session = Depends(get_db)):
     services = db.scalars(select(Service)).all()
     categories = sorted({s.category for s in services})
-    providers = db.scalars(select(Provider)).all()
+    priced_provider_ids = select(PricingRecord.provider_id).distinct()
+    providers = db.scalars(select(Provider).where(Provider.id.in_(priced_provider_ids))).all()
     locations = sorted({p.locality for p in providers if p.locality})
     return CatalogResponse(
         categories=categories,
@@ -50,6 +51,7 @@ def catalog(db: Session = Depends(get_db)):
         dataset_version="bhopal-2026-12-20",
         notes=CATALOG_NOTES,
         states=national_benchmark_service.state_counts(db),
+        specialities=national_benchmark_service.speciality_counts(db),
         benchmark_states_note=BENCHMARK_STATES_NOTE,
     )
 
@@ -93,6 +95,33 @@ def national_benchmark(
         service=service_to_dict(service) if service else None,
         state=state_clean,
         scope=scope,
+        limit=limit,
+    )
+
+
+@router.get("/modelled")
+def modelled_estimate(
+    service_key: str = Query(..., max_length=80),
+    state: str | None = Query(default=None, max_length=80),
+    city: str | None = Query(default=None, max_length=120),
+    q: str | None = Query(default=None, max_length=80),
+    limit: int = Query(default=12, ge=1, le=30),
+    db: Session = Depends(get_db),
+):
+    """Indicative per-facility cost for every city/state, derived from the government schedule.
+
+    The national directory publishes no prices, so this is explicitly a *model*:
+    CGHS/PM-JAY schedule amount × city-tier factor × facility-type factor, with a ±18% band.
+    It never writes or reads a provider price record and is labelled ``modelled_estimate``.
+    """
+    service = db.scalar(select(Service).where(Service.key == service_key))
+    if not service:
+        raise NotFound("Unknown service")
+    return modelled_pricing_service.estimate(
+        db, service,
+        state=(state or "").strip() or None,
+        city=(city or "").strip() or None,
+        q=(q or "").strip() or None,
         limit=limit,
     )
 

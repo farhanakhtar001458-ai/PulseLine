@@ -45,6 +45,51 @@ When data is thin the same endpoint returns `status: "insufficient_verified_data
 `"no_price_data"`) with `insufficient_data_reason` and **no** `estimate` object. That is a
 successful response, not an error — clients must render it as a data gap.
 
+### Modelled cost for any city or state (all 30,292 facilities)
+
+The national directory publishes **no prices**, so this endpoint never pretends otherwise.
+It calculates a per-facility indicative amount from the published schedule and labels every
+row `modelled_estimate`:
+
+```
+amount = CGHS/PM-JAY schedule amount
+       × city tier (X 1.35 / Y 1.00 / Z 0.80; the state's largest listed city when only a
+         state is given)
+       × facility type (government 0.85, trust 0.90, clinic 0.95, diagnostic 1.00,
+         generic hospital 1.10, private 1.15)
+       ± 18% band
+```
+
+```bash
+curl -s "localhost:8000/api/v1/costs/modelled?service_key=ct_chest&city=Patna&limit=5"
+curl -s "localhost:8000/api/v1/costs/modelled?service_key=mri_brain_plain&state=Maharashtra"
+curl -s "localhost:8000/api/v1/costs/modelled?service_key=ct_brain_plain&q=AIIMS&limit=10"
+```
+
+```json
+{
+  "status": "modelled",
+  "scope": "city",
+  "city": "Patna",
+  "city_tier": {"tier": "Y", "factor": 1.0, "basis": "Patna is a tier-2 city (CGHS tier Y)"},
+  "facilities_total": 248,
+  "facilities_matched": 7,
+  "label": "modelled_estimate",
+  "label_text": "Modelled estimate — not a published price",
+  "summary": {"minimum": 1830, "expected": 2070, "maximum": 2300, "facilities_used": 5,
+              "method": "cghs_pmjay_schedule × city_tier × facility_type"},
+  "facilities": [
+    {"name": "Aadya Hospital", "city": "Patna", "modelled_amount": 2070,
+     "modelled_min": 1697, "modelled_max": 2443,
+     "directions_url": "https://www.google.com/maps/dir/?api=1&destination=25.6,85.1",
+     "verification_label": "Unverified directory listing", "has_published_price": false}
+  ]
+}
+```
+
+Protocols with no comparable CGHS/PM-JAY row return `status: "no_benchmark"`, an empty
+`facilities` list and a message — the model never borrows another procedure's rate.
+
 ### State / all-India benchmark (outside Bhopal)
 
 Provider-published prices exist for Bhopal only, so this endpoint answers with a labelled

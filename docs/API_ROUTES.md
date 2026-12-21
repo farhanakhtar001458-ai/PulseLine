@@ -38,6 +38,7 @@ Total JSON API routes: **92**. Base path `/api/v1`. All responses use the error 
 | GET | `/api/v1/costs/data-quality` | `data_quality` |
 | POST | `/api/v1/costs/estimate` | `cost_estimate` |
 | GET | `/api/v1/costs/history` | `history` |
+| GET | `/api/v1/costs/modelled` | `modelled_estimate` |
 | GET | `/api/v1/costs/providers` | `providers_for_service` |
 | POST | `/api/v1/costs/quote-request` | `request_quote` |
 | GET | `/api/v1/costs/sources` | `sources` |

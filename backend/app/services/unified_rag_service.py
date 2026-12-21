@@ -498,7 +498,10 @@ def _iter_batches(db: Session, record_type: str, after: str, batch_size: int) ->
                           .order_by(MedicalRate.id).limit(batch_size)).all()
         return [(row.id, medical_rate_record(row)) for row in rows]
     if record_type == "provider":
-        rows = db.scalars(select(Provider).where(Provider.id > after).order_by(Provider.id)
+        rows = db.scalars(select(Provider)
+                          .where(Provider.id > after)
+                          .where(Provider.listing_status != "directory_listing")
+                          .order_by(Provider.id)
                           .limit(batch_size)).all()
         return [(row.id, provider_record(row)) for row in rows]
     if record_type == "knowledge_document":

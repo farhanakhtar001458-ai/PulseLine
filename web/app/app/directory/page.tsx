@@ -110,7 +110,7 @@ export default function DirectoryPage() {
   }, [q]);
 
   useEffect(() => {
-    api<DirectoryCities>("/hospitals/search/cities?limit=12", { auth: false })
+    api<DirectoryCities>("/hospitals/search/cities?limit=1000", { auth: false })
       .then(setCityData)
       .catch(() => setCityData(null));
     api<DirectoryStates>("/hospitals/search/states", { auth: false })
@@ -195,23 +195,45 @@ export default function DirectoryPage() {
           <Button type="submit" className="h-11">Search</Button>
         </form>
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
-          <label htmlFor="directory-state" className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
-            State / UT
-          </label>
-          <Select
-            id="directory-state"
-            value={stateName}
-            onChange={(event) => chooseState(event.target.value)}
-            className="h-10 sm:min-w-[260px]"
-          >
-            <option value="">All India · every state</option>
-            {(stateData?.states || []).map((item) => (
-              <option key={item.state} value={item.state}>
-                {item.state} · {item.hospitals.toLocaleString("en-IN")} listings
-              </option>
-            ))}
-          </Select>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="directory-state" className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+              State / UT
+            </label>
+            <Select
+              id="directory-state"
+              value={stateName}
+              onChange={(event) => chooseState(event.target.value)}
+              className="mt-1.5 h-10 w-full"
+            >
+              <option value="">Every state</option>
+              {(stateData?.states || []).map((item) => (
+                <option key={item.state} value={item.state}>
+                  {item.state} · {item.hospitals.toLocaleString("en-IN")} listings
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <label htmlFor="directory-city" className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+              City / district
+            </label>
+            <Select
+              id="directory-city"
+              value={city}
+              onChange={(event) => chooseCity(event.target.value)}
+              className="mt-1.5 h-10 w-full"
+            >
+              <option value="">Every city</option>
+              {(cityData?.cities || [])
+                .filter((item) => !stateName || (item.state || "").toLowerCase() === stateName.toLowerCase())
+                .map((item) => (
+                  <option key={`${item.city}-${item.state}`} value={item.city ?? ""}>
+                    {item.city} · {item.hospitals.toLocaleString("en-IN")} listings
+                  </option>
+                ))}
+            </Select>
+          </div>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
@@ -226,7 +248,7 @@ export default function DirectoryPage() {
               city ? "border-line text-muted hover:text-ink" : "border-accent/25 bg-accent-soft text-accent-deep"
             )}
           >
-            All India
+            All cities
           </button>
           {(cityData?.cities || []).map((item) => (
             <button

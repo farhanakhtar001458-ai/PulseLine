@@ -294,8 +294,13 @@ def list_sources(db: Session = Depends(get_db)):
 
 
 @router.get("/providers")
-def list_providers(db: Session = Depends(get_db)):
-    providers = db.scalars(select(Provider)).all()
+def list_providers(include_directory: bool = False,
+                   limit: int = Query(default=200, ge=1, le=1000),
+                   db: Session = Depends(get_db)):
+    stmt = select(Provider)
+    if not include_directory:
+        stmt = stmt.where(Provider.listing_status != "directory_listing")
+    providers = db.scalars(stmt.limit(limit)).all()
     price_counts: dict[str, int] = {}
     for rec in db.scalars(select(PricingRecord)).all():
         price_counts[rec.provider_id] = price_counts.get(rec.provider_id, 0) + 1

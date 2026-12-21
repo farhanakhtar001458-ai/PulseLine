@@ -29,10 +29,16 @@ Most "healthcare price" products invent a number. PulseLine refuses to:
 - Emergency messages skip the model entirely and return 108/112.
 - The national hospital directory is searchable across **703 cities/districts** by name, city,
   state or pincode; a directory listing is never presented as a priced or verified provider.
-- The estimator has a **location selector (Bhopal / any state / all India)**. Outside Bhopal it
-  never extrapolates the Bhopal price lists: it shows the closest CGHS/PM-JAY government
-  benchmark (procedure name, code, unit and source URL) plus how many directory facilities are
-  listed in that state — both labelled and kept apart.
+- The estimator has a **city / state selector over the whole directory** (711 city/district
+  labels, all 36 states/UTs — no all-India shortcut) and a protocol search across all 81
+  services. Bhopal shows verified provider price lists. Everywhere else PulseLine computes a
+  labelled **modelled estimate** per facility — CGHS/PM-JAY schedule × city tier × facility type
+  ± 18% — with a Google Maps directions link, the schedule row and source URL, and the note
+  *"Modelled estimate — not a published price"*. Protocols with no comparable schedule row return
+  `no_benchmark` instead of borrowing another rate. Nothing is written to `pricing_records`.
+- Directory listings can be promoted into the provider registry with
+  `python -m app.scripts.import_directory_providers` (30,292 rows, `listing_status =
+  "directory_listing"`, no price, excluded from every price surface).
 - The assistant labels itself `grounded_kb_fallback` when Gemini is absent instead of pretending.
 - Unified RAG indexes hospitals, CGHS/PM-JAY rates, providers, published prices and knowledge
   documents behind one hybrid retrieval layer, with government benchmarks and unverified

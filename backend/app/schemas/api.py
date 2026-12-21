@@ -113,6 +113,11 @@ class StateCount(BaseModel):
     hospitals: int
 
 
+class SpecialityCount(BaseModel):
+    speciality: str
+    facilities: int
+
+
 class CatalogResponse(BaseModel):
     categories: list[str]
     services: list[ServiceOut]
@@ -121,6 +126,7 @@ class CatalogResponse(BaseModel):
     dataset_version: str
     notes: list[str]
     states: list[StateCount] = []
+    specialities: list[SpecialityCount] = []
     benchmark_states_note: str | None = None
 
 
