@@ -109,7 +109,7 @@ export default function EmergencyPage() {
                     </div>
                   </div>
                   <a href={facility.directions_url} target="_blank" rel="noreferrer"
-                     className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-[11.5px] text-accent hover:bg-canvas">
+                     className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-line px-3 text-[11.5px] text-accent hover:bg-canvas focus-ring">
                     Directions
                   </a>
                 </li>

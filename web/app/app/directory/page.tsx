@@ -257,7 +257,7 @@ export default function DirectoryPage() {
             type="button"
             onClick={() => chooseCity("")}
             className={cx(
-              "rounded-full border px-2.5 py-1 text-[11.5px] transition-colors",
+              "inline-flex min-h-[32px] items-center rounded-full border px-3 py-1 text-[11.5px] transition-colors",
               city ? "border-line text-muted hover:text-ink" : "border-accent/25 bg-accent-soft text-accent-deep"
             )}
           >
@@ -272,7 +272,7 @@ export default function DirectoryPage() {
               type="button"
               onClick={() => chooseCity(item.city)}
               className={cx(
-                "rounded-full border px-2.5 py-1 text-[11.5px] transition-colors",
+                "inline-flex min-h-[32px] items-center rounded-full border px-3 py-1 text-[11.5px] transition-colors",
                 city.toLowerCase() === item.city.toLowerCase()
                   ? "border-accent/25 bg-accent-soft text-accent-deep"
                   : "border-line text-muted hover:text-ink"

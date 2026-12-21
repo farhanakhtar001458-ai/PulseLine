@@ -212,11 +212,11 @@ export default function FinderPage() {
 
               <div className="mt-auto flex items-center gap-3 border-t border-line/70 pt-3.5">
                 <a href={provider.directions_url} target="_blank" rel="noreferrer"
-                   className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[12px] font-semibold text-white hover:bg-accent-deep focus-ring">
+                   className="inline-flex h-11 items-center rounded-lg bg-accent px-3.5 text-[12px] font-semibold text-white hover:bg-accent-deep focus-ring">
                   Directions
                 </a>
                 <a href={`/app/compare?service=${serviceKey || "mri_brain_plain"}&provider=${provider.id}`}
-                   className="text-[12px] text-accent underline-offset-2 hover:underline">
+                   className="inline-flex min-h-[44px] items-center text-[12px] text-accent underline-offset-2 hover:underline focus-ring">
                   Compare prices
                 </a>
               </div>
