@@ -37,7 +37,32 @@ curl -s $API/api/v1/health | jq '.checks.vector_store'
 # {"status":"ok","backend":"pgvector","detail":"12/12 documents embedded · 768 dims"}
 ```
 
-### 1a. All-India hospital directory (production)
+### 1a. Unified healthcare RAG (additive, approval-gated)
+
+```bash
+cd backend
+export DATABASE_URL='postgresql+psycopg://…'
+
+# Inspect scope/cost only. No writes and no embedding requests.
+python -m app.scripts.index_rag dry-run
+
+# Additive schema only (safe twice; source tables untouched).
+python -m app.scripts.index_rag migrate
+
+# Small sample first (offline embeddings, no API cost).
+python -m app.scripts.index_rag index --execute --record-types knowledge_document --provider local --limit 12
+
+# After the dry-run/write plan is explicitly approved:
+python -m app.scripts.index_rag index --execute --provider gemini --batch-size 100
+python -m app.scripts.index_rag status
+```
+
+The assistant keeps working through the legacy knowledge path until the index exists. Do not
+run the full Gemini bulk index without approval; see [`UNIFIED_RAG.md`](./UNIFIED_RAG.md) for
+counts, cost estimate, resume and verification. Re-running is safe: unchanged rows are skipped
+by content hash and the unique source constraint prevents duplicates.
+
+### 1b. All-India hospital directory (production)
 
 Do not run the healthcare ETL directly against production. The reviewed wrapper
 `scripts/production_ingest.py` requires a Neon TLS URL, a verified branch/PITR snapshot reference,
@@ -151,6 +176,8 @@ cd backend && ../.venv/bin/python -m app.scripts.seed
 export DATABASE_URL='postgresql+psycopg://postgres:@/postgres?host=/tmp/pulseline_pgdata'
 ../.venv/bin/python -m app.scripts.seed
 ../.venv/bin/python -m app.scripts.index_vectors
+../.venv/bin/python -m app.scripts.index_rag migrate
+../.venv/bin/python -m app.scripts.index_rag index --execute --provider local --limit 20
 
 # 2. Web
 cd web && npm install && npm run dev     # http://localhost:3000

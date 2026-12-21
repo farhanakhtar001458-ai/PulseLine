@@ -10,7 +10,7 @@ from app.config import get_settings
 from app.core.database import get_db
 from app.models import ModelVersion, PricingRecord, Provider, Service
 from app.services import (gemini_service, maps_service, notification_service, ocr_service,
-                          sarvam_service, vector_store)
+                          sarvam_service, unified_rag_service, vector_store)
 from app.services.embeddings import status as embedding_status
 
 router = APIRouter(tags=["health"])
@@ -70,6 +70,16 @@ def readiness(db: Session = Depends(get_db)):
         "backend": vectors["backend"],
         "detail": f"{vectors['embedded']}/{vectors['documents']} documents embedded · {vectors['dimensions']} dims",
     }
+    unified = unified_rag_service.health(db)
+    checks["unified_rag"] = {
+        "status": unified["status"],
+        "detail": unified.get("detail"),
+        "documents": unified.get("documents", 0),
+        "embedded": unified.get("embedded", 0),
+        "missing_embeddings": unified.get("missing_embeddings", 0),
+        "record_types": unified.get("record_types", {}),
+        "last_run": unified.get("last_run"),
+    }
     checks["gemini"] = gemini_service.health()
     checks["sarvam"] = sarvam_service.health()
     checks["maps"] = maps_service.health()
@@ -86,7 +96,7 @@ def readiness(db: Session = Depends(get_db)):
     }
 
     degraded = [name for name, check in checks.items()
-                if check.get("status") in {"error", "empty", "not_trained"}]
+                if check.get("status") in {"error", "empty", "not_trained", "partial"}]
     optional = [name for name, check in checks.items() if check.get("status") == "not_configured"]
     overall = "ok" if not degraded else ("degraded" if "database" not in degraded else "error")
     return {

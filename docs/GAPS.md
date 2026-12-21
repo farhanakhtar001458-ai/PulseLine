@@ -22,6 +22,7 @@ Legend: **A** = blocked by environment/keys, **B** = not built, **C** = data gap
 | A9 | PostGIS never enabled | Bundled PostgreSQL 16 build ships only pgvector | Use Neon/Supabase/RDS, run `infra/db/postgres_init.sql` |
 | A10 | Row-level security policies never executed | They need PostgreSQL and a non-owner role | Enable RLS on staging, test with a restricted role, prove cross-user SELECT fails |
 | A11 | Vercel / Render / Expo EAS never deployed | No credentials used, no resources created | Deploy, run the post-deploy checklist in `docs/DEPLOYMENT.md` |
+| A12 | Unified RAG not migrated or bulk-indexed in production | Additive migration/indexing is approval-gated; no production `DATABASE_URL` in the build sandbox | Run the dry run, approve the write plan, migrate, index in batches, resume failures (see `docs/UNIFIED_RAG.md`) |
 
 ## B. Not built at all
 
@@ -34,13 +35,14 @@ Legend: **A** = blocked by environment/keys, **B** = not built, **C** = data gap
 | B5 | No doctor directory entries | `GET /hospitals/{id}/doctors` returns an honest empty state | Verify individual doctors from attributable sources; do **not** invent them |
 | B6 | No booking, payment, or real appointment confirmation | Planner appointments are personal reminders only | Provider integration or a phone-confirmation workflow |
 | B7 | No automated price re-verification | Freshness depends on an admin revisiting sources | Scheduled job + expiry alerts + verification SLA |
-| B8 | No Alembic migrations | `create_all` cannot evolve an existing production schema | Introduce Alembic before the first schema change |
+| B8 | No Alembic migrations | `create_all` cannot evolve an existing production schema; the unified RAG schema uses an additive, idempotent SQL migration instead | Introduce Alembic before the next non-additive schema change |
 | B9 | No CI pipeline | Nothing runs tests automatically on push | GitHub Actions: pytest, `tsc`, `next build`, migration check |
 | B10 | No admin MFA | A stolen admin password exposes the pricing dataset | TOTP for admin accounts |
 | B11 | No background worker / queue | OCR and exports run inside the request | Celery/RQ/Arq once volume grows |
 | B12 | No full Hindi UI | Only nav, assistant, report summaries and emergency copy are bilingual | Reviewed Hindi copy per screen; no runtime machine translation of medical text |
 | B13 | No offline mode in the mobile app | Poor connectivity breaks the dashboard | Cached last estimate + queued actions |
 | B14 | No Play Store assets (icon set, screenshots, listing, demo video) | Cannot publish | Design pass + EAS build + store listing |
+| B15 | No scheduled unified-index refresh | Source edits are picked up only when the CLI is run | Add a cron/worker running `index_rag index --execute` with checkpoint/health alerts |
 
 ## C. Data gaps
 
@@ -51,7 +53,7 @@ Legend: **A** = blocked by environment/keys, **B** = not built, **C** = data gap
 | C3 | No doctor consultation, surgeon, ICU/day or package prices | Not collected | Research hospital tariff sheets; never infer from test prices |
 | C4 | Diwakar ₹2,499/₹1,499/₹999, RKMCHRC ₹2,600 CT / ₹250 CBC | Unverified at source | Verify on the provider's own page before promotion |
 | C5 | Third-party figures may be stale | Medifee rows badged `third_party_unverified` | Re-check and date-stamp; keep them out of `high` confidence |
-| C6 | No government rate cards (CGHS / PM-JAY / MP state) | Not ingested | Add as a distinct source type with effective dates |
+| C6 | Government CGHS/PM-JAY rate cards | 3,478 rows ingested (2,003 CGHS + 1,401 PM-JAY + 74 provider); MP state rates absent | Keep rates labelled as benchmarks, never hospital quotes; add state rates only from attributable sources |
 | C7 | No live bed / ICU / ambulance availability | No such feed exists publicly | Partner integration only; until then the UI says so |
 | C8 | Model still `insufficient_data` | 74 < 300 samples | Reach the threshold before any ML number is served |
 

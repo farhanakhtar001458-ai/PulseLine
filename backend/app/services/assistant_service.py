@@ -23,7 +23,8 @@ from sqlalchemy.orm import Session
 from app.config import DATA_DIR
 from app.core.errors import UpstreamUnavailable
 from app.models import AIConversation, AIMessage, User
-from app.services import gemini_service, rag_service, recommendation_service
+from app.services import (gemini_service, rag_service, recommendation_service,
+                          unified_rag_service)
 from app.services.pricing_service import estimate
 
 EMERGENCY_TERMS = [
@@ -190,6 +191,20 @@ def _missing_price_answer(language: str) -> str:
     return ("PulseLine's verified Bhopal records do not contain a published price for that exact "
             "service or package, so I won't estimate one. Please share the exact service name or "
             "ask the provider for a written quotation.")
+
+
+def _missing_reference_rate_answer(language: str) -> str:
+    if language == "hi":
+        return ("PulseLine के सरकारी संदर्भ-दर संग्रह में इस सटीक प्रक्रिया की दर नहीं मिली, "
+                "इसलिए मैं कोई राशि नहीं बना रहा। कृपया प्रक्रिया का पूरा नाम या CGHS/PM-JAY "
+                "कोड बताएँ, या अस्पताल से लिखित कोटेशन माँगें।")
+    if language == "hinglish":
+        return ("PulseLine ke government reference-rate collection me is exact procedure ki "
+                "rate nahi mili, isliye main koi amount nahi bana raha. Procedure ka poora "
+                "naam ya CGHS/PM-JAY code batayein, ya hospital se written quote maangein.")
+    return ("I couldn't find that exact procedure in PulseLine's government reference-rate "
+            "collection, so I won't invent an amount. Please share the full procedure name "
+            "or CGHS/PM-JAY code, or ask the hospital for a written quotation.")
 
 
 def _appointment_answer(language: str) -> str:
@@ -495,12 +510,19 @@ def _build_prompt(message: str, language: str, context: str, history: list[dict]
     return (
         f"Reply language: {LANGUAGE_NAMES.get(language, language)}\n\n"
         f"CONVERSATION SO FAR:\n{history_block}\n\n"
-        f"VERIFIED LOCAL CONTEXT (prices, providers, curated documents):\n{context}\n\n"
+        f"ATTRIBUTED LOCAL CONTEXT (government benchmarks, published prices, directory listings, curated documents):\n{context}\n\n"
         f"CURRENT USER QUESTION: {message}\n\n"
         "HOW TO ANSWER:\n"
         "- If the question asks for a Bhopal price, hospital, doctor, phone number or availability, "
-        "use only the verified context above. If it is not there, say that PulseLine's verified "
-        "local records do not cover it; never invent it.\n"
+        "use only the attributed context above. If it is not there, say that PulseLine's records "
+        "do not cover it; never invent it.\n"
+        "- Government reference rates are official CGHS/PM-JAY benchmarks, NOT a hospital's "
+        "confirmed price or final bill. Say that explicitly and show the source/effective date.\n"
+        "- Provider-published prices are published/listed prices, not quotations. Label the "
+        "provider, verification status and last-verified date. Third-party listed prices are "
+        "not provider-confirmed.\n"
+        "- A hospital directory listing marked unverified is a directory entry, not a verified "
+        "or priced provider. Never present it as one.\n"
         "- If the question asks for general health understanding (what a condition/test is, "
         "preparation, symptoms, lifestyle, when to seek care), you MAY answer with established "
         "general medical education, clearly labelled as general guidance, not a diagnosis.\n"
@@ -636,6 +658,47 @@ def chat(
         return _finalize(db, conversation, answer, [], ["no_verified_context", "out_of_scope"],
                          "scope_guard", language)
 
+    # 3b. Government CGHS/PM-JAY questions use the unified medical-rate records and are
+    #     labelled as benchmarks, never as a hospital's confirmed price. The deterministic
+    #     path avoids letting a general model relabel a benchmark as a quotation.
+    if any(term in normalized for term in unified_rag_service.GOVERNMENT_RATE_TERMS):
+        reference_records: list[dict] = []
+        try:
+            with db.begin_nested():
+                reference_records = unified_rag_service.reference_rates(
+                    db, effective_message, limit=5
+                )
+        except Exception:
+            safety_flags.append("retrieval_unavailable")
+        if reference_records:
+            answer = unified_rag_service.format_reference_rates(reference_records, language)
+            sources = [{
+                "title": record["title"], "source_url": record.get("source_url"),
+                "verification_status": record.get("verification_status"),
+                "effective_date": record.get("effective_date"),
+                "record_id": record.get("record_id"),
+                "record_type": record.get("record_type"),
+                "retriever": record.get("retriever"),
+            } for record in reference_records]
+            return _finalize(
+                db, conversation, answer, sources,
+                [*safety_flags, "government_reference_rate", "not_a_hospital_quote",
+                 "unified_retrieval", "pricing_from_verified_records"],
+                "government_reference_rates", language,
+            )
+        # "CGHS hospital in Bhopal" is a directory question, not a missing rate. Only answer
+        # with the missing-rate message when no hospital/provider lookup is intended.
+        hospital_intent = any(term in normalized
+                              for term in unified_rag_service.HOSPITAL_TERMS)
+        price_intent = any(term in normalized for term in unified_rag_service.PRICE_TERMS)
+        if not (hospital_intent and not price_intent):
+            return _finalize(
+                db, conversation, _missing_reference_rate_answer(language), [],
+                [*safety_flags, "government_reference_rate", "no_verified_price",
+                 "unified_retrieval"],
+                "government_reference_rates", language,
+            )
+
     # 4. Pricing intent from the verified dataset. Follow-ups such as "Bhopal mein?" or
     #    "sabse sasta kaun hai?" reuse the service mentioned in earlier turns.
     asks_price = any(term in normalized for term in PRICE_TERMS)
@@ -685,19 +748,77 @@ def chat(
     if history and (len(re.findall(r"\S+", message)) <= 7 or price_followup):
         previous_user = [m["content"] for m in history if m["role"] == "user"][-2:]
         retrieval_query = " ".join([*previous_user, message])
+    # Unified retrieval is the primary path for all five datasets. The legacy knowledge
+    # retriever is still consulted for general education and as a fallback when the additive
+    # index has not been built yet, so existing behaviour is preserved during deployment.
+    try:
+        record_types = unified_rag_service.infer_record_types(retrieval_query)
+    except Exception:
+        record_types = ["knowledge_document"]
+    unified_result: dict = {"retriever": "unavailable", "documents": []}
+    unified_error = False
     try:
         with db.begin_nested():
-            retrieved = rag_service.retrieve(
-                db, retrieval_query, language=language if language == "hi" else "en", k=3
+            unified_result = unified_rag_service.retrieve(
+                db, retrieval_query, language=language,
+                record_types=record_types, limit=8,
             )
     except Exception:
-        retrieved = {"retriever": "unavailable", "documents": []}
+        unified_error = True
+
+    retrieved: dict = {"retriever": unified_result.get("retriever", "unavailable"),
+                       "documents": list(unified_result.get("documents") or [])}
+    needs_legacy = (not retrieved["documents"]) or ("knowledge_document" in record_types)
+    legacy_error = False
+    if needs_legacy:
+        try:
+            with db.begin_nested():
+                legacy = rag_service.retrieve(
+                    db, retrieval_query, language=language if language == "hi" else "en", k=3
+                )
+            def keys(doc: dict) -> set:
+                return {value for value in
+                        (doc.get("record_id"), doc.get("slug"), doc.get("title"))
+                        if value}
+
+            existing_keys = set().union(*(keys(doc) for doc in retrieved["documents"])) \
+                if retrieved["documents"] else set()
+            for doc in legacy.get("documents", []):
+                if not keys(doc) & existing_keys:
+                    retrieved["documents"].append(doc)
+                    existing_keys |= keys(doc)
+            if not unified_result.get("documents"):
+                retrieved["retriever"] = legacy.get("retriever", retrieved["retriever"])
+        except Exception:
+            legacy_error = True
+    if (unified_error and legacy_error) or (not retrieved["documents"] and legacy_error):
         safety_flags.append("retrieval_unavailable")
     docs = retrieved["documents"]
+    used_unified = any(doc.get("record_type") for doc in docs)
+    if used_unified:
+        safety_flags.append("unified_retrieval")
+    doc_types = {doc.get("record_type") for doc in docs}
+    if "medical_rate" in doc_types:
+        safety_flags.append("government_reference_rate")
+    if "provider_price" in doc_types:
+        if any((doc.get("metadata") or {}).get("provider_published")
+               for doc in docs if doc.get("record_type") == "provider_price"):
+            safety_flags.append("published_provider_price")
+        else:
+            safety_flags.append("third_party_provider_price")
+    if "hospital" in doc_types and any(
+        (doc.get("verification_status") or "").startswith("unverified") for doc in docs
+        if doc.get("record_type") == "hospital"
+    ):
+        safety_flags.append("unverified_directory_listing")
 
     # Scope gate: block clearly non-health requests, but never block a health follow-up just
-    # because the current sentence is short.
-    in_scope = has_health_hint(normalized)
+    # because the current sentence is short. A matching hospital/rate/provider record is
+    # itself in-scope even when its name contains no generic health keyword.
+    in_scope = has_health_hint(normalized) or any(
+        doc.get("record_type") in {"hospital", "medical_rate", "provider", "provider_price"}
+        for doc in docs
+    )
     if not in_scope and history:
         in_scope = any(
             has_health_hint(item["content"]) for item in history[-4:] if item["role"] == "user"
@@ -756,9 +877,19 @@ def chat(
         engine = "grounded_kb_fallback"
         safety_flags.append("llm_not_configured")
 
-    sources = [{"title": d["title"], "slug": d["slug"], "source_url": d["source_url"],
-                "source_note": d["source_note"], "retriever": retrieved["retriever"],
-                "score": d["score"]} for d in docs]
+    sources = []
+    for doc in docs:
+        source = {
+            "title": doc.get("title"), "slug": doc.get("slug"),
+            "source_url": doc.get("source_url"), "source_note": doc.get("source_note"),
+            "retriever": doc.get("retriever") or retrieved["retriever"],
+            "score": doc.get("score"),
+        }
+        for key in ("record_id", "record_type", "source_table", "verification_status",
+                    "effective_date", "last_verified_at"):
+            if doc.get(key) is not None:
+                source[key] = doc[key]
+        sources.append(source)
     if not docs:
         safety_flags.append("no_verified_context")
     return _finalize(db, conversation, answer, sources, safety_flags, engine, language)

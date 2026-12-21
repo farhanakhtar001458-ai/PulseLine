@@ -20,6 +20,11 @@ CREATE EXTENSION IF NOT EXISTS vector;
 -- UPDATE providers SET geom = ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography
 --   WHERE lat IS NOT NULL AND lon IS NOT NULL;
 
+-- Unified RAG (hospitals, medical rates, providers, published prices, knowledge):
+-- run `infra/db/migrations/2026-12-20_unified_rag.sql` after the application creates its
+-- portable tables. It adds vector(768), a generated tsvector + GIN index and an HNSW index
+-- without touching any source table.
+--
 -- Knowledge embeddings (768-dim for Gemini text-embedding-004).
 -- ALTER TABLE knowledge_documents ADD COLUMN IF NOT EXISTS embedding vector(768);
 -- CREATE INDEX IF NOT EXISTS knowledge_documents_embedding_idx

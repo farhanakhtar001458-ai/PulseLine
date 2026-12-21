@@ -134,7 +134,9 @@ def specialty(message: str, db: Session = Depends(get_db)):
 def status():
     return {
         "llm": gemini_service.health(),
-        "retrieval": "pgvector-compatible; lexical fallback active when no embedding key is configured",
+        "retrieval": ("unified hybrid retrieval over hospital, medical-rate, provider, "
+                      "provider-price and knowledge records; pgvector-compatible with lexical "
+                      "fallback when no embedding key is configured"),
         "guardrails": [
             "emergency escalation to 108/112 before any model call",
             "refusal of diagnosis and prescription requests",
