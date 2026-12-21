@@ -194,6 +194,32 @@ def search_cities(
     }
 
 
+@router.get("/search/states")
+def search_states(
+    limit: int = Query(default=60, ge=1, le=60),
+    db: Session = Depends(get_db),
+):
+    """State/UT labels and row counts for the directory state selector."""
+    rows = db.execute(
+        select(Hospital.state, func.count().label("hospitals"))
+        .where(Hospital.state.is_not(None), Hospital.state != "")
+        .group_by(Hospital.state)
+        .order_by(func.count().desc(), Hospital.state.asc())
+        .limit(limit)
+    ).all()
+    total_states = db.scalar(
+        select(func.count(func.distinct(Hospital.state))).where(Hospital.state.is_not(None))
+    ) or 0
+    total_hospitals = db.scalar(select(func.count()).select_from(Hospital)) or 0
+    return {
+        "states": [{"state": row.state, "hospitals": int(row.hospitals)} for row in rows],
+        "total_states": total_states,
+        "total_hospitals": total_hospitals,
+        "note": ("State labels are reproduced from the AIKosh/NIHFW source. Counts are directory "
+                 "rows, not verified operational facilities, and carry no price information."),
+    }
+
+
 @router.get("/nearby")
 def nearby(
     lat: float | None = Query(default=None, ge=-90, le=90),

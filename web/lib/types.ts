@@ -9,12 +9,77 @@ export type Service = {
   department: string | null;
 };
 
+export type CatalogState = {
+  state: string;
+  hospitals: number;
+};
+
 export type Catalog = {
   categories: string[];
   services: Service[];
   locations: string[];
   currency: string;
   dataset_version: string;
+  notes: string[];
+  states?: CatalogState[];
+  benchmark_states_note?: string | null;
+};
+
+export type BenchmarkRow = {
+  code: string | null;
+  procedure_name: string;
+  amount: number;
+  base_amount: number;
+  currency: string;
+  unit: string | null;
+  category: string | null;
+  specialty: string | null;
+  city_tier: string | null;
+  ward: string | null;
+  accreditation: string | null;
+  multiplier_policy: string | null;
+  source_name: string;
+  source_url: string;
+  verification_status: string;
+  is_government_reference: boolean;
+  label: string;
+};
+
+export type NationalBenchmark = {
+  available: boolean;
+  match_quality: "exact" | "related" | "none";
+  rows: BenchmarkRow[];
+  note: string;
+  message?: string;
+};
+
+export type BenchmarkDirectory = {
+  state: string | null;
+  scope: "state" | "national";
+  hospitals: number;
+  speciality_hospitals: number | null;
+  speciality_hint: string | null;
+  samples: {
+    id: string;
+    name: string;
+    city: string | null;
+    state: string | null;
+    phone: string | null;
+    accreditation: string | null;
+    source_url: string;
+    verification_status: string;
+    verification_label: string;
+  }[];
+  note: string;
+};
+
+export type CostBenchmark = {
+  scope: "state" | "national";
+  state: string | null;
+  service: Service | null;
+  national_benchmark: NationalBenchmark;
+  directory: BenchmarkDirectory;
+  verified_provider_prices: { available: boolean; cities: string[]; note: string };
   notes: string[];
 };
 
@@ -145,6 +210,13 @@ export type DirectoryCity = {
 export type DirectoryCities = {
   cities: DirectoryCity[];
   total_cities: number;
+  total_hospitals: number;
+  note: string;
+};
+
+export type DirectoryStates = {
+  states: { state: string; hospitals: number }[];
+  total_states: number;
   total_hospitals: number;
   note: string;
 };

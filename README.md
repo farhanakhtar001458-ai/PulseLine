@@ -29,6 +29,10 @@ Most "healthcare price" products invent a number. PulseLine refuses to:
 - Emergency messages skip the model entirely and return 108/112.
 - The national hospital directory is searchable across **703 cities/districts** by name, city,
   state or pincode; a directory listing is never presented as a priced or verified provider.
+- The estimator has a **location selector (Bhopal / any state / all India)**. Outside Bhopal it
+  never extrapolates the Bhopal price lists: it shows the closest CGHS/PM-JAY government
+  benchmark (procedure name, code, unit and source URL) plus how many directory facilities are
+  listed in that state — both labelled and kept apart.
 - The assistant labels itself `grounded_kb_fallback` when Gemini is absent instead of pretending.
 - Unified RAG indexes hospitals, CGHS/PM-JAY rates, providers, published prices and knowledge
   documents behind one hybrid retrieval layer, with government benchmarks and unverified
@@ -94,7 +98,9 @@ Remove them before any public deployment.
 1. **Landing** shows live dataset health — counts, coverage, official-source share.
 2. **Estimator**: MRI → Brain → *plain* or *with contrast* → ₹4,098–₹6,000 (expected ₹6,000,
    Medium confidence, 4 providers) with each provider's price, source link and verification date.
-   Try CBC: it returns an honest data gap.
+   Try CBC: it returns an honest data gap. Switch **Location → any state / all India** and the
+   same protocol returns the CGHS/PM-JAY benchmark (MRI Brain plain = ₹2,475 tier-Y NABH) plus
+   the directory facility count for that state, with no invented local range.
 3. **Finder**: locality + radius + service filter, with `listing_status` showing which facilities
    are priced, unpriced, or still research targets.
 4. **Compare**: up to four providers side by side for one service, with a legend that separates
@@ -111,7 +117,7 @@ Remove them before any public deployment.
 
 ```
 backend/app
-  api/v1/          15 routers, 90 JSON routes
+  api/v1/          15 routers, 92 JSON routes
   core/            database, security (bcrypt+JWT), deps, rate limit, audit
   models/          ORM entities incl. provenance, consents, audit logs
   services/        pricing (honesty core), embeddings, vector_store, rag,
@@ -120,7 +126,7 @@ backend/app
   ml/              features, training, prediction, artifacts/
   data/seed/       providers, services, pricing, sources, knowledge (JSON)
   scripts/         seed.py, build_research_dataset.py
-  tests/           14 modules, 167 tests
+  tests/           19 modules, 209 tests
 web/               Next.js 14 + TS + Tailwind (patient + admin)
 mobile/            Expo SDK 52 + RN (Android-first)
 infra/             render.yaml, Vercel headers, Dockerfile, compose, Postgres init, EAS
@@ -138,7 +144,7 @@ Details and gaps: [`docs/DATA_RESEARCH.md`](docs/DATA_RESEARCH.md).
 ## Testing
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest -q     # 197 passed, 2 skipped (OCR libGL here)
+cd backend && ../.venv/bin/python -m pytest -q     # 209 passed, 2 skipped (OCR libGL here)
 cd web && npm run build && npx tsc --noEmit        # clean
 cd mobile && npx tsc --noEmit                      # clean
 ```

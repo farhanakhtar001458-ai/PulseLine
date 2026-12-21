@@ -3,7 +3,7 @@
 Base URL: `http://localhost:8000/api/v1` (dev) · the web app proxies `/api/v1/*` so the browser
 only talks to its own origin.
 
-Full generated route table: [`API_ROUTES.md`](./API_ROUTES.md) (90 JSON routes, 16 groups).
+Full generated route table: [`API_ROUTES.md`](./API_ROUTES.md) (92 JSON routes, 16 groups).
 Interactive docs: `/docs` (Swagger) and `/redoc`.
 
 ## Conventions
@@ -44,6 +44,40 @@ curl -s -X POST localhost:8000/api/v1/costs/estimate \
 When data is thin the same endpoint returns `status: "insufficient_verified_data"` (or
 `"no_price_data"`) with `insufficient_data_reason` and **no** `estimate` object. That is a
 successful response, not an error — clients must render it as a data gap.
+
+### State / all-India benchmark (outside Bhopal)
+
+Provider-published prices exist for Bhopal only, so this endpoint answers with a labelled
+government benchmark plus directory counts instead of inventing a local range.
+
+```bash
+curl -s "localhost:8000/api/v1/costs/benchmark?service_key=mri_brain_plain&scope=state&state=Maharashtra"
+curl -s "localhost:8000/api/v1/costs/benchmark?service_key=mri_brain_plain&scope=national"
+```
+
+```json
+{
+  "scope": "state",
+  "state": "Maharashtra",
+  "national_benchmark": {
+    "available": true,
+    "match_quality": "exact",
+    "rows": [{"code": "RI089", "procedure_name": "MRI Head / Brain – Without Contrast",
+              "amount": 2475.0, "unit": "per test", "is_government_reference": true,
+              "label": "Government reference rate", "source_url": "https://…"}]
+  },
+  "directory": {"hospitals": 4807, "speciality_hospitals": 43,
+                "samples": [{"name": "…", "city": "…", "state": "Maharashtra",
+                             "verification_label": "Unverified directory listing"}],
+                "note": "…"},
+  "verified_provider_prices": {"available": false, "cities": ["Bhopal"],
+                               "note": "…provider price records exist for Bhopal only…"}
+}
+```
+
+`match_quality: "none"` with `rows: []` means no CGHS/PM-JAY schedule row matches that exact
+protocol — the response never substitutes a different procedure's rate. The catalogue
+(`GET /costs/catalog`) exposes the same state list in `states[]`.
 
 ### Assistant
 

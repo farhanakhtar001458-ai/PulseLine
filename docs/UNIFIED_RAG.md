@@ -188,7 +188,7 @@ an index.
 
 ## 7. Verification performed
 
-- Full backend suite: **197 passed, 2 skipped** (RapidOCR-dependent tests skip on this host).
+- Full backend suite after the state-benchmark work: **209 passed, 2 skipped** (RapidOCR-dependent tests skip on this host).
 - New `test_unified_rag.py`: 19 tests covering all five types, English/Hindi/Hinglish,
   hospital name + location, procedure + government rate, provider + published price,
   semantic/exact lookup, source attribution, structured filters, unverified labelling,

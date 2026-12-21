@@ -7,10 +7,10 @@ output. Nothing here is a projection.
 
 ```
 $ cd backend && ../.venv/bin/python -m pytest -q
-197 passed, 2 skipped, 8 warnings in 8.12s
+209 passed, 2 skipped, 8 warnings in 10.41s
 ```
 
-Coverage by module (16 test files, 199 tests; 2 OCR tests skip when the host lacks libGL):
+Coverage by module (19 test files, 211 tests; 2 OCR tests skip when the host lacks libGL):
 
 | File | Tests | What it proves |
 | --- | ---: | --- |
@@ -28,6 +28,8 @@ Coverage by module (16 test files, 199 tests; 2 OCR tests skip when the host lac
 | `test_sarvam_voice.py` | 22 | Sarvam `saaras:v4` / `bulbul:v4-flash` request and response contracts with a fake transport (not a live sign-off) |
 | `test_ingest_healthcare_data.py` | 8 | hospital CSV normalisation, bad-coordinate handling, CGHS/PM-JAY classification, multipliers, dedupe keys, idempotent upsert, credential redaction |
 | `test_hospital_directory_search.py` | 4 | all-India search by city/name/pincode, pagination, city counts, static route not shadowed by `/{provider_id}` |
+| `test_unified_rag.py` | 19 | unified index over five datasets, hybrid retrieval, idempotent/resumable runs, government-vs-provider label separation |
+| `test_national_benchmark.py` | 12 | state/all-India benchmark endpoint: CGHS/PM-JAY rows labelled with source, provider price lists excluded, plain/contrast kept apart, state directory counts, unknown service 404, no invented range |
 | `test_production_ingest_workflow.py` | 12 | production guard refuses non-Neon/non-TLS URLs, selects psycopg, never reveals host/password, detects partial raw input, requires timezone-aware backup time, rejects valued/verified API rows |
 | `test_unified_rag.py` | 19 | five-dataset index, English/Hindi/Hinglish retrieval, six named queries with IDs+sources, government vs provider labels, SQL filters, bounded results, duplicate/incremental/failed-embedding handling, assistant integration, emergency and API compatibility |
 
@@ -218,7 +220,7 @@ following are request/response contract tests with a fake HTTP transport, not a 
 $ pytest app/tests/test_sarvam_voice.py -q
 22 passed
 $ pytest -q
-197 passed, 2 skipped, 8 warnings in 8.12s   # current full suite
+209 passed, 2 skipped, 8 warnings in 10.41s   # current full suite
 ```
 
 Covered and passing:
