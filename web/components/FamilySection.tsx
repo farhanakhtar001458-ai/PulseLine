@@ -350,7 +350,7 @@ export default function FamilySection() {
     : undefined;
 
   return (
-    <section aria-labelledby="family-heading" className="space-y-4">
+    <section id="family" aria-labelledby="family-heading" className="scroll-mt-24 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="family-heading" className="font-display text-[19px] font-semibold tracking-[-0.02em] text-ink">
