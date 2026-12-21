@@ -10,6 +10,7 @@ type ComposerProps = {
   busy: boolean;
   recording: boolean;
   onToggleVoice: () => void;
+  onOpenLiveVoice: () => void;
   voiceConfigured: boolean | null;
   onOpenReports: () => void;
   placeholder?: string;
@@ -22,6 +23,7 @@ export default function Composer({
   busy,
   recording,
   onToggleVoice,
+  onOpenLiveVoice,
   voiceConfigured,
   onOpenReports,
   placeholder = "Message PulseLine…",
@@ -118,6 +120,18 @@ export default function Composer({
               <span className="hidden text-[10.5px] text-muted sm:inline">
                 {busy ? "Searching PulseLine…" : "Enter to send"}
               </span>
+              <button
+                type="button"
+                onClick={onOpenLiveVoice}
+                aria-label="Start a live voice call"
+                title="Live voice call — hands-free, answers spoken back"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/30 bg-[rgba(8,127,140,0.92)] px-3.5 text-[12.5px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.34)] transition-colors hover:bg-accent-deep focus-ring"
+              >
+                <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+                  <path d="M4 11v2M8 7v10M12 4v16M16 8v8M20 11v2" />
+                </svg>
+                Live
+              </button>
               <button
                 type="button"
                 onClick={onSend}

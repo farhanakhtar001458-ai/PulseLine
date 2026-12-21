@@ -10,6 +10,7 @@ import ChatMarkdown from "@/components/chat/Markdown";
 import type { ChatFacilityCard } from "@/lib/types";
 import Composer from "@/components/chat/Composer";
 import VoiceExperience from "@/components/voice/VoiceExperience";
+import { primeVoiceAudio } from "@/components/voice/voiceAudio";
 import {
   StreamUnsupportedError,
   assistantStatus,
@@ -787,6 +788,11 @@ export default function AssistantPage() {
           busy={busy}
           recording={recording}
           onToggleVoice={() => void toggleVoice()}
+          onOpenLiveVoice={() => {
+            // Unlock the shared <audio> element inside this tap, before the overlay mounts.
+            void primeVoiceAudio();
+            setVoiceModeOpen(true);
+          }}
           voiceConfigured={voiceConfigured}
           onOpenReports={() => router.push("/app/reports")}
           placeholder={messages.length === 0 ? "Ask anything about care, costs or reports…" : "Message PulseLine…"}
