@@ -208,6 +208,7 @@ Executed evidence and the list of what was **not** tested: [`docs/TEST_RESULTS.m
 | 23 | Hospital + CGHS/PM-JAY data ingestion | `scripts/ingest_healthcare_data.py`, [`docs/DATA_INGESTION.md`](docs/DATA_INGESTION.md) |
 | 24 | All-India hospital directory search | `api/v1/hospitals.py`, `web/app/app/directory` |
 | 25 | Production ingestion audit (blocked before write) | [`docs/PRODUCTION_DEPLOYMENT_REPORT.md`](docs/PRODUCTION_DEPLOYMENT_REPORT.md) |
+| 26 | Family login & read-only family sharing | `api/v1/family.py`, `web/components/FamilySection.tsx`, `web/app/accept-invite`, `web/app/app/family/[ownerId]`, [`docs/FAMILY_SHARING.md`](docs/FAMILY_SHARING.md) |
 
 ## Security and privacy
 

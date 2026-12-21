@@ -133,6 +133,17 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
     window.setTimeout(() => circle.remove(), 650);
   };
 
+  /**
+   * Optional post-login destination, e.g. a family invitation link that asked the visitor to sign in
+   * first. Only same-origin relative paths are honoured, so `?next=` can never become an open redirect.
+   */
+  const safeNext = (): string | null => {
+    if (typeof window === "undefined") return null;
+    const raw = new URLSearchParams(window.location.search).get("next");
+    if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return null;
+    return raw;
+  };
+
   const finish = (displayName: string, address: string, target: string) => {
     setSession({
       name: displayName,
@@ -186,7 +197,8 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
           /* ignore */
         }
         const user = await login(email.trim(), password);
-        finish(user.full_name || email.split("@")[0] || "You", user.email, user.role === "admin" ? "/admin" : "/app");
+        finish(user.full_name || email.split("@")[0] || "You", user.email,
+               safeNext() ?? (user.role === "admin" ? "/admin" : "/app"));
       } else {
         const user = await register({
           full_name: name.trim(),
@@ -195,7 +207,7 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
           preferred_language: language,
           consent_ai_processing: aiConsent,
         });
-        finish(user.full_name || name.trim(), user.email, "/app");
+        finish(user.full_name || name.trim(), user.email, safeNext() ?? "/app");
       }
     } catch (err) {
       const message =
@@ -224,7 +236,8 @@ export default function GlassAuth({ initialMode = "login" }: { initialMode?: Mod
     setBusy(true);
     try {
       const user = await login(creds.email, creds.password);
-      finish(user.full_name || creds.email, user.email, user.role === "admin" ? "/admin" : "/app");
+      finish(user.full_name || creds.email, user.email,
+             user.role === "admin" ? "/admin" : safeNext() ?? "/app");
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Demo account unavailable on this deployment.";
       setGeneralError(message);

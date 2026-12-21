@@ -16,6 +16,7 @@ from app.api.v1 import (
     cost_intelligence,
     costs,
     emergency,
+    family,
     health,
     hospitals,
     plans,
@@ -89,7 +90,7 @@ for router in (auth.router, users.router, hospitals.router, costs.router,
                cost_intelligence.router, predictions.router,
                comparison.router, assistant.router, voice.router, reports.router, plans.router,
                plans.expense_router, appointments.router, appointments.notifications_router,
-               emergency.router, admin.router):
+               emergency.router, family.router, admin.router):
     app.include_router(router, prefix=settings.api_v1_prefix)
 
 app.include_router(health.router)

@@ -321,6 +321,34 @@ Admin routes require an `admin` role and are audited. Highlights:
 - `POST /admin/models/train` runs the training pipeline and returns the honest status
 - `GET /admin/verification-statuses`, `/admin/sources`, `/admin/audit-logs`, `/admin/ai-monitor`
 
+### Family sharing (read-only)
+
+An owner invites a relative; the relative gets their own account and can only **view** the three data
+classes the owner ticks. Full contract, error table and security notes:
+[`docs/FAMILY_SHARING.md`](FAMILY_SHARING.md).
+
+```bash
+# owner: send an invitation — the token is returned exactly once
+curl -X POST .../api/v1/family/invites -H "Authorization: Bearer $OWNER" \
+  -H 'content-type: application/json' -d '{"email":"relative@example.in"}'
+# → 201 {"invite_id":"…","token":"…","invite_path":"/accept-invite?token=…","expires_at":"…"}
+
+# the invited person: create the account and receive a normal session
+curl -X POST .../api/v1/family/invites/accept \
+  -H 'content-type: application/json' \
+  -d '{"token":"…","full_name":"Asha Verma","password":"Asha12345"}'
+# → 200 {"status":"created","tokens":{…},"owner":{…},"permissions":{…}}
+
+# the member reads what was shared
+curl .../api/v1/family/shared/$OWNER_ID/reports -H "Authorization: Bearer $MEMBER"
+# → 200 {"owner":{…},"read_only":true,"shared":true,"reports":[…]}
+```
+
+`GET /family/shared/{owner_id}/{reports|plans|appointments}` answers `403` with the specific message
+("The account owner has not granted access to care plans.") when that class is switched off, so a
+client can render that tab as unavailable instead of failing the whole page. There is no write
+endpoint: shared records cannot be edited, deleted or downloaded from the member's account.
+
 ## Status codes we deliberately use
 
 | Code | Meaning here |
