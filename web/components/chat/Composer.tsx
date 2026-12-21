@@ -45,9 +45,9 @@ export default function Composer({
   }
 
   return (
-    <div className="shrink-0 border-t border-line/70 bg-gradient-to-t from-white via-white to-white/70 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:px-6">
+    <div className="shrink-0 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5 md:px-6">
       <div className="mx-auto w-full max-w-[780px]">
-        <div className="rounded-[24px] border border-line bg-surface p-1.5 shadow-[0_18px_40px_-30px_rgba(30,41,99,0.45)] transition-colors focus-within:border-accent/40 focus-within:ring-4 focus-within:ring-accent/5">
+        <div className="glass-panel rounded-[26px] p-1.5 transition-shadow focus-within:border-accent/35 focus-within:shadow-[0_20px_46px_-30px_rgba(8,127,140,0.55)] focus-within:ring-4 focus-within:ring-accent/10">
           <label htmlFor="chat-composer" className="sr-only">
             Message PulseLine
           </label>
@@ -126,7 +126,7 @@ export default function Composer({
                 className={cx(
                   "inline-flex h-11 w-11 items-center justify-center rounded-xl transition-all focus-ring",
                   canSend
-                    ? "bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-[0_10px_22px_-12px_rgba(79,70,229,0.9)] hover:from-indigo-500 hover:to-violet-500 active:scale-[0.97]"
+                    ? "bg-accent text-white hover:bg-accent-deep active:scale-[0.97]"
                     : "bg-line/70 text-muted"
                 )}
               >
@@ -142,7 +142,7 @@ export default function Composer({
           </div>
         </div>
 
-        <p className="mt-2 text-center text-[10.5px] leading-relaxed text-muted">
+        <p className="mt-2 text-center text-[10.5px] leading-relaxed text-muted/90">
           Prices come from verified records, never from the model · Not diagnosis or prescriptions ·
           Emergency <span className="font-semibold text-ink">108</span> / <span className="font-semibold text-ink">112</span>
         </p>

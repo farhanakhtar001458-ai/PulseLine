@@ -8,6 +8,10 @@ export type ChatSource = {
   source_note?: string | null;
   retriever?: string;
   score?: number;
+  /** Price evidence: the amount this record supports, when the source is a price record. */
+  amount?: number | null;
+  verification_status?: string;
+  last_verified_at?: string | null;
 };
 
 export type ChatLanguage = "en" | "hi" | "hinglish";

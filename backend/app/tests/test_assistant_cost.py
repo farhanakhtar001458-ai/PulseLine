@@ -6,6 +6,7 @@ Two shapes are covered:
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 
 import pytest
@@ -174,3 +175,44 @@ def test_state_only_question_uses_state_wide_estimate(client, cost_dir):
 def test_education_question_is_not_hijacked_by_the_cost_layer(client, cost_dir):
     data = chat(client, "MRI scan ke liye kaise prepare karein?")
     assert data["engine"] not in {"cost_engine", "pricing_engine"}
+
+
+def test_verified_answer_lists_every_bhopal_provider_and_names_the_lowest(client, cost_dir):
+    """The sources list is the evidence: every published price, each with its amount."""
+    data = chat(client, "What is the price of MRI brain plain in Bhopal?")
+    priced = [c for c in data["cards"] if c["price_nature"] == "verified_price"]
+    unpriced = [c for c in data["cards"] if c["price_nature"] == "no_price_data"]
+    assert len(priced) >= 2
+    assert unpriced, "directory providers without a rate must still be listed with directions"
+    assert all(c["directions_url"].startswith("https://www.google.com/maps/") for c in data["cards"])
+
+    assert len(data["sources"]) == len(priced), "one source per published price"
+    assert all(source.get("amount") for source in data["sources"])
+    assert {source["amount"] for source in data["sources"]} == {card["amount_min"] for card in priced}
+
+    lowest = [card for card in priced if card.get("is_lowest")]
+    assert len(lowest) == 1
+    assert lowest[0]["amount_min"] == min(card["amount_min"] for card in priced)
+    answer = data["answer"].lower()
+    assert re.search(r"(lowest|sabse sasta) published price", answer)
+    assert lowest[0]["name"].lower() in answer
+
+
+def test_modelled_answer_always_names_its_lowest_option(client, cost_dir):
+    data = chat(client, f"What does MRI brain plain cost in {CITY}?")
+    assert data["language"] == "en"
+    assert data["engine"] == "cost_engine"
+    modelled = [c for c in data["cards"] if c["price_nature"] == "modelled_estimate"]
+    assert modelled
+    lowest = [card for card in modelled if card.get("is_lowest")]
+    assert len(lowest) == 1
+    assert lowest[0]["amount_point"] == min(card["amount_point"] for card in modelled)
+    assert re.search(r"(lowest|sabse kam) modelled? estimate", data["answer"].lower())
+
+
+def test_named_city_with_no_records_is_never_answered_with_bhopal_prices(client, cost_dir):
+    """"Indore me MRI" must not inherit the Bhopal default — that would be a wrong location."""
+    data = chat(client, "MRI brain plain ka price Indore me kitna hai?")
+    assert "Indore" in data["answer"]
+    assert not any(card["price_nature"] == "verified_price" for card in data["cards"])
+    assert all((card.get("city") or "").lower() != "bhopal" for card in data["cards"])

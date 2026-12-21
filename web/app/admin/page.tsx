@@ -10,7 +10,7 @@ import {
   ErrorNote,
   Field,
   Input,
-  SectionHeading,
+  PageHeader,
   Select,
   Skeleton,
   Stat,
@@ -227,29 +227,50 @@ export default function AdminPage() {
 
   if (!authLoading && user?.role !== "admin") {
     return (
-      <Card className="p-8">
-        <EmptyState title="Administrator access required"
-                    body="This area manages pricing records and verification. Sign in with an administrator account." />
-      </Card>
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Admin" }]}
+          eyebrow="Administration"
+          title="Administrator access required"
+          description="This area manages pricing records, verification and model governance. It is restricted to accounts with the administrator role."
+        />
+        <Card className="p-4 sm:p-6">
+          <EmptyState
+            title={`Signed in as ${user?.role ?? "a patient"}`}
+            body="You do not have permission to open the governance console. Everything else in PulseLine stays available — estimates, the directory, the assistant and your own care plan."
+            action={
+              <a
+                href="/app"
+                className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-[13px] font-semibold text-white hover:bg-accent-deep focus-ring"
+              >
+                Back to PulseLine
+              </a>
+            }
+          />
+        </Card>
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <SectionHeading
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Admin" }, { label: "Governance" }]}
         eyebrow="Administration"
         title="Data, verification and model governance"
         description="Every change here is audited. A price only becomes usable in estimates once its verification status supports it."
       />
 
-      <div className="flex flex-wrap gap-1.5 border-b border-line pb-2">
+      <div role="tablist" aria-label="Admin sections" className="scroll-soft mb-4 flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
         {TABS.map((entry) => (
           <button
             key={entry.key}
+            role="tab"
+            aria-selected={tab === entry.key}
             onClick={() => setTab(entry.key)}
             className={cx(
-              "rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors",
-              tab === entry.key ? "bg-ink text-white" : "text-muted hover:bg-canvas hover:text-ink"
+              "shrink-0 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors focus-ring",
+              tab === entry.key ? "bg-accent-soft text-accent-deep" : "text-muted hover:bg-canvas hover:text-ink"
             )}
           >
             {entry.label}
@@ -276,15 +297,15 @@ export default function AdminPage() {
                 <Stat label="Price records" value={analytics.pricing_records.total}
                       sub={`${Math.round(analytics.pricing_records.official_share * 100)}% from official sources`} tone="accent" />
                 <Stat label="Catalogue coverage" value={`${analytics.catalog_coverage.coverage_percent}%`}
-                      sub={`${analytics.catalog_coverage.services_without_price} services without a price yet`} />
+                      sub={`${analytics.catalog_coverage.services_without_price} service${analytics.catalog_coverage.services_without_price === 1 ? "" : "s"} without a price yet`} />
                 <Stat label="Registered users" value={analytics.users.total}
-                      sub={`${analytics.users.patients} patients · ${analytics.users.admins} admins`} />
+                      sub={`${analytics.users.patients} patient${analytics.users.patients === 1 ? "" : "s"} · ${analytics.users.admins} admin${analytics.users.admins === 1 ? "" : "s"}`} />
               </div>
 
               <div className="grid gap-5 lg:grid-cols-2">
                 <Card className="overflow-hidden">
                   <div className="border-b border-line px-5 py-3">
-                    <h3 className="text-[13px] font-medium">Prices by category</h3>
+                    <h3 className="text-[13.5px] font-semibold text-ink">Prices by category</h3>
                   </div>
                   <table className="w-full text-left text-[12.5px]">
                     <thead className="bg-canvas text-[10.5px] uppercase tracking-[0.07em] text-muted">
@@ -310,8 +331,8 @@ export default function AdminPage() {
                   </table>
                 </Card>
 
-                <Card className="p-5">
-                  <h3 className="text-[13px] font-medium">Verification mix</h3>
+                <Card className="p-4 sm:p-5">
+                  <h3 className="text-[13.5px] font-semibold text-ink">Verification mix</h3>
                   <ul className="mt-3 space-y-2">
                     {Object.entries(analytics.pricing_records.by_verification_status).map(([status, count]) => (
                       <li key={status} className="flex items-center justify-between text-[12px]">
@@ -331,7 +352,7 @@ export default function AdminPage() {
           {tab === "queue" && (
             <Card className="overflow-hidden">
               <div className="flex items-center justify-between border-b border-line px-5 py-3">
-                <h3 className="text-[13px] font-medium">Records awaiting verification</h3>
+                <h3 className="text-[13.5px] font-semibold text-ink">Records awaiting verification</h3>
                 <Badge tone="gold">{queue.length}</Badge>
               </div>
               <ul className="divide-y divide-line">
@@ -362,8 +383,8 @@ export default function AdminPage() {
 
           {tab === "pricing" && (
             <div className="space-y-4">
-            <Card className="p-5">
-              <h3 className="text-[13px] font-medium">Add a researched price</h3>
+            <Card className="p-4 sm:p-5">
+              <h3 className="text-[13.5px] font-semibold text-ink">Add a researched price</h3>
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
                 A source URL is mandatory. New rows start unverified and are excluded from estimates until
                 someone verifies them — no single person can publish a number straight to patients.
@@ -418,7 +439,7 @@ export default function AdminPage() {
 
             <Card className="overflow-hidden">
               <div className="border-b border-line px-5 py-3">
-                <h3 className="text-[13px] font-medium">Pricing records (most recent {pricing.length})</h3>
+                <h3 className="text-[13.5px] font-semibold text-ink">Pricing records (most recent {pricing.length})</h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-[12.5px]">
@@ -500,10 +521,10 @@ export default function AdminPage() {
 
           {tab === "models" && models && (
             <div className="space-y-4">
-              <Card className="p-5">
+              <Card className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-[13px] font-medium">Cost model status</h3>
+                    <h3 className="text-[13.5px] font-semibold text-ink">Cost model status</h3>
                     <p className="mt-1 text-[12px] leading-relaxed text-muted">{models.current.note}</p>
                   </div>
                   <Button onClick={trainModel}>Retrain now</Button>
@@ -582,8 +603,8 @@ export default function AdminPage() {
               </div>
             )}
             <div className="grid gap-4 md:grid-cols-2">
-              <Card className="p-5">
-                <h3 className="text-[13px] font-medium">Assistant engines</h3>
+              <Card className="p-4 sm:p-5">
+                <h3 className="text-[13.5px] font-semibold text-ink">Assistant engines</h3>
                 <ul className="mt-3 space-y-2 text-[12px]">
                   {Object.entries((ai.by_engine as Record<string, number>) || {}).map(([engine, count]) => (
                     <li key={engine} className="flex justify-between">
@@ -593,8 +614,8 @@ export default function AdminPage() {
                   ))}
                 </ul>
               </Card>
-              <Card className="p-5">
-                <h3 className="text-[13px] font-medium">Safety flags</h3>
+              <Card className="p-4 sm:p-5">
+                <h3 className="text-[13.5px] font-semibold text-ink">Safety flags</h3>
                 <ul className="mt-3 space-y-2 text-[12px]">
                   {Object.entries((ai.safety_flags as Record<string, number>) || {}).map(([flag, count]) => (
                     <li key={flag} className="flex justify-between">

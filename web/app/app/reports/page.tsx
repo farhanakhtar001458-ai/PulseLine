@@ -9,7 +9,7 @@ import {
   EmptyState,
   ErrorNote,
   Field,
-  SectionHeading,
+  PageHeader,
   Select,
   Skeleton,
   Textarea,
@@ -192,16 +192,17 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
-        eyebrow="Reports"
-        title="Read a lab report without the panic"
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "My health" }, { label: "Medical reports" }]}
+        eyebrow="My health"
+        title="Medical reports"
         description="Values are extracted with their printed units and reference ranges. Nothing here is a diagnosis, and OCR can misread digits — always check against the original."
       />
 
       <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
         <div className="space-y-4">
-          <Card className="p-5">
-            <h2 className="text-[13px] font-medium text-ink">Upload a report</h2>
+          <Card className="p-4 sm:p-5">
+            <h2 className="text-[13.5px] font-semibold text-ink">Upload a report</h2>
             <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
               PDF with a text layer works best. JPG/PNG need an OCR engine on the server; if one is not
               configured you can type the printed values instead.
@@ -235,8 +236,8 @@ export default function ReportsPage() {
             {notice && <p className="mt-3 rounded-lg border border-accent/20 bg-accent-soft px-3 py-2 text-[11.5px] leading-relaxed text-accent-deep">{notice}</p>}
           </Card>
 
-          <Card className="p-5">
-            <h2 className="text-[13px] font-medium text-ink">Your reports</h2>
+          <Card className="p-4 sm:p-5">
+            <h2 className="text-[13.5px] font-semibold text-ink">Your reports</h2>
             {listError && (
               <div className="mt-3 space-y-2">
                 <ErrorNote message={listError} />
@@ -286,10 +287,10 @@ export default function ReportsPage() {
         <div className="space-y-4">
           {detail ? (
             <>
-              <Card className="p-5">
+              <Card className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-display text-lg tracking-[-0.01em]">{detail.report.filename}</h2>
+                    <h2 className="font-display text-[17px] font-semibold tracking-[-0.01em] text-ink">{detail.report.filename}</h2>
                     <p className="mt-0.5 text-[11.5px] text-muted">
                       {detail.report.status.replaceAll("_", " ")} · engine {detail.extraction?.engine || "—"}
                     </p>
@@ -299,7 +300,7 @@ export default function ReportsPage() {
                       {(["en", "hi"] as const).map((code) => (
                         <button key={code} onClick={() => setSummaryLang(code)}
                                 className={cx("rounded px-2 py-1 text-[11px]",
-                                  summaryLang === code ? "bg-ink text-white" : "text-muted")}>
+                                  summaryLang === code ? "bg-accent text-white" : "text-muted")}>
                           {code === "en" ? "EN" : "हिं"}
                         </button>
                       ))}
@@ -352,7 +353,7 @@ export default function ReportsPage() {
 
               <Card className="overflow-hidden">
                 <div className="flex items-center justify-between border-b border-line px-5 py-3">
-                  <h3 className="13px font-medium text-ink">Extracted values</h3>
+                  <h3 className="text-[13.5px] font-semibold text-ink">Extracted values</h3>
                   <Badge tone="neutral">{values.length} values</Badge>
                 </div>
                 {values.length === 0 ? (
@@ -401,12 +402,34 @@ export default function ReportsPage() {
               </Card>
             </>
           ) : (
-            <Card className="p-6">
+            <>
+            <Card className="p-4 sm:p-6">
               <EmptyState
                 title="Select or upload a report"
                 body="PulseLine will extract test names, values, units and printed reference ranges, then explain them in simple language."
               />
             </Card>
+            <Card className="p-4 sm:p-5">
+              <h2 className="text-[13.5px] font-semibold text-ink">What happens to a report</h2>
+              <ul className="mt-2.5 space-y-2 text-[12px] leading-relaxed text-muted">
+                <li className="flex gap-2">
+                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" />
+                  The file is stored against your account — never shared with a provider, directory or research partner
+                  unless you grant that consent in your profile.
+                </li>
+                <li className="flex gap-2">
+                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" />
+                  Text is extracted with OCR and compared to the reference range printed on the same document. If OCR is
+                  unavailable you can type the printed values.
+                </li>
+                <li className="flex gap-2">
+                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" />
+                  Flags (low / normal / high) describe the printed range only. They are not a diagnosis, a severity
+                  score or a treatment decision — check the original and ask a clinician.
+                </li>
+              </ul>
+            </Card>
+            </>
           )}
         </div>
       </div>

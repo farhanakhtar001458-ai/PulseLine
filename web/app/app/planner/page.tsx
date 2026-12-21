@@ -9,7 +9,7 @@ import {
   ErrorNote,
   Field,
   Input,
-  SectionHeading,
+  PageHeader,
   Select,
   Skeleton,
   cx,
@@ -49,6 +49,15 @@ export default function PlannerPage() {
   const [item, setItem] = useState({ title: "", kind: "test", estimated_cost: "", due_date: "" });
   const [expense, setExpense] = useState({ label: "", amount: "", category: "diagnostics" });
   const [appointment, setAppointment] = useState({ title: "", when: "", cost: "" });
+
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab !== "appointments") return;
+    const timer = window.setTimeout(() => {
+      document.getElementById("appointments")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
 
   async function load() {
     try {
@@ -172,11 +181,12 @@ export default function PlannerPage() {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
-        eyebrow="Care plan"
-        title="Plan the spend, then track what actually happened"
-        description="Estimated amounts are indicative; actual amounts are what you paid. Reminders are delivered in-app (FCM push only if configured)."
-        action={
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "My health" }, { label: "Care planner" }]}
+        eyebrow="Care planner"
+        title="Plan the spend, track what actually happened"
+        description="Estimated amounts are indicative; actual amounts are what you paid. Appointments you add here are personal reminders — PulseLine does not book with any provider."
+        actions={
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" disabled={!active}
                     onClick={() => active && downloadFile(`/plans/${active.id}/export.csv`, "pulseline-plan.csv")}>
@@ -194,7 +204,7 @@ export default function PlannerPage() {
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-4">
-          <Card className="p-5">
+          <Card className="p-4 sm:p-5">
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[180px] flex-1">
                 <Field label="Plan" htmlFor="plan">
@@ -227,7 +237,7 @@ export default function PlannerPage() {
               <div className="grid grid-cols-3 gap-3">
                 <Card className="p-4">
                   <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted">Estimated</p>
-                  <p className="tabular mt-1 text-xl font-semibold">{money(active.totals.estimated)}</p>
+                  <p className="tabular mt-1 text-[19px] font-semibold text-ink">{money(active.totals.estimated)}</p>
                 </Card>
                 <Card className="p-4">
                   <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted">Actual spend</p>
@@ -235,13 +245,13 @@ export default function PlannerPage() {
                 </Card>
                 <Card className="p-4">
                   <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted">Remaining</p>
-                  <p className="tabular mt-1 text-xl font-semibold">{money(active.totals.remaining)}</p>
+                  <p className="tabular mt-1 text-[19px] font-semibold text-ink">{money(active.totals.remaining)}</p>
                 </Card>
               </div>
 
               <Card className="overflow-hidden">
                 <div className="flex items-center justify-between border-b border-line px-5 py-3">
-                  <h3 className="text-[13px] font-medium">Plan items</h3>
+                  <h3 className="text-[13.5px] font-semibold text-ink">Plan items</h3>
                   <Badge tone="neutral">{active.items.length}</Badge>
                 </div>
                 {active.items.length === 0 ? (
@@ -317,7 +327,7 @@ export default function PlannerPage() {
         </div>
 
         <div className="space-y-4">
-          <Card className="p-5">
+          <Card className="p-4 sm:p-5">
             <h3 className="text-[13px] font-medium">Record an expense</h3>
             <div className="mt-3 space-y-2.5">
               <Input placeholder="What did you pay for?" value={expense.label}
@@ -349,8 +359,12 @@ export default function PlannerPage() {
             )}
           </Card>
 
-          <Card className="p-5">
-            <h3 className="text-[13px] font-medium">Appointments</h3>
+          <Card id="appointments" className="scroll-mt-24 p-4 sm:p-5">
+            <h3 className="text-[13.5px] font-semibold text-ink">Appointments &amp; reminders</h3>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+              A reminder is a personal note for you. It does not reserve a slot, and PulseLine never tells a
+              provider you are coming.
+            </p>
             <div className="mt-3 space-y-2.5">
               <Input placeholder="MRI at Choice Pathlab" value={appointment.title}
                      onChange={(event) => setAppointment((prev) => ({ ...prev, title: event.target.value }))} />
@@ -362,18 +376,18 @@ export default function PlannerPage() {
               </div>
               <Button size="sm" onClick={addAppointment}
                       disabled={appointment.title.trim().length < 2 || !appointment.when}>
-                Add appointment
+                Add reminder
               </Button>
             </div>
             {appointments.length > 0 && (
               <ul className="mt-3 divide-y divide-line">
                 {appointments.map((entry) => (
                   <li key={entry.id} className="py-2">
-                    <p className="text-[12px] font-medium">{entry.title}</p>
+                    <p className="text-[12.5px] font-medium text-ink">{entry.title}</p>
                     <p className="text-[11px] text-muted">
                       {new Date(entry.scheduled_for).toLocaleString("en-IN", {
                         day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
-                      })} · {entry.status}
+                      })} · {entry.status === "scheduled" ? "reminder set" : entry.status}
                     </p>
                   </li>
                 ))}

@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Badge, Button, Card, ErrorNote, Input, SectionHeading, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, ErrorNote, Input, LinkButton, PageHeader, Skeleton } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
 type Rate = {
@@ -91,28 +91,34 @@ export default function ReferenceRatesPage() {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
-        eyebrow="Imported medical-rate data"
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Cost intelligence" }, { label: "Medical reference rates" }]}
+        eyebrow="Government schedule"
         title="CGHS & PM-JAY reference rates"
-        description="Browse the complete imported medical-rate catalogue. These are reference/package rates, not hospital-specific quotations."
+        description="The complete imported medical-rate catalogue. These are reference and package rates from a government schedule — not hospital quotations, and not what a private centre will bill you."
+        actions={
+          <LinkButton href="/app/provider-prices" variant="secondary" size="sm" className="h-9">
+            Provider prices instead
+          </LinkButton>
+        }
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted">Imported rate records</p>
-          <p className="mt-1 font-display text-2xl text-ink">{(data?.total_records ?? 3478).toLocaleString("en-IN")}</p>
+        <Card className="p-3.5 sm:p-4">
+          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Imported rate records</p>
+          <p className="tabular mt-1 font-display text-[22px] font-semibold text-ink">{data ? data.total_records.toLocaleString("en-IN") : "—"}</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted">Rate categories</p>
-          <p className="mt-1 font-display text-2xl text-ink">{data?.categories.length ?? "—"}</p>
+        <Card className="p-3.5 sm:p-4">
+          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Rate categories</p>
+          <p className="tabular mt-1 font-display text-[22px] font-semibold text-ink">{data?.categories.length ?? "—"}</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted">Current page</p>
-          <p className="mt-1 font-display text-2xl text-ink">{data ? `${start.toLocaleString("en-IN")}–${end.toLocaleString("en-IN")}` : "—"}</p>
+        <Card className="p-3.5 sm:p-4">
+          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Current page</p>
+          <p className="tabular mt-1 font-display text-[22px] font-semibold text-ink">{data ? `${start.toLocaleString("en-IN")}–${end.toLocaleString("en-IN")}` : "—"}</p>
         </Card>
       </div>
 
-      <Card className="p-4">
+      <Card className="p-3.5 sm:p-4">
         <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
           <Input
             value={query}
@@ -172,14 +178,14 @@ export default function ReferenceRatesPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-[13.5px] font-medium text-ink">{rate.procedure_name}</h3>
+                    <h3 className="text-[13.5px] font-semibold text-ink">{rate.procedure_name}</h3>
                     {rate.code && <Badge tone="neutral">{rate.code}</Badge>}
-                    <Badge tone="gold">{rate.category}</Badge>
+                    <Badge tone="info">{rate.category}</Badge>
                   </div>
                   <p className="mt-1 text-[11.5px] text-muted">{[rate.specialty, rate.unit, rate.ward && `Ward: ${rate.ward}`, rate.city_tier && `Tier: ${rate.city_tier}`].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="text-right">
-                  <p className="font-display text-xl text-ink">{money(rate.amount)}</p>
+                  <p className="tabular font-display text-[19px] font-semibold text-ink">{money(rate.amount)}</p>
                   <p className="text-[10.5px] text-muted">Reference amount</p>
                 </div>
               </div>

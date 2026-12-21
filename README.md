@@ -6,7 +6,7 @@ attributed prices, Hindi/English/Hinglish guidance, and an explicit "I don't hav
 when the data isn't there.
 
 > **Status honesty.** This repository runs end-to-end today, including on real PostgreSQL 16 +
-> pgvector and with local PaddleOCR models — no external AI keys required. **197 backend tests
+> pgvector and with local PaddleOCR models — no external AI keys required. **230 backend tests
 > pass**, the web app builds, and the stack was exercised through the browser's own API path.
 > Gemini, Sarvam, Google Maps, S3, FCM and Android builds are implemented and configuration-ready
 > but not exercised without keys. PostGIS is provided as SQL but unavailable in the local
@@ -48,6 +48,23 @@ Most "healthcare price" products invent a number. PulseLine refuses to:
 - Unified RAG indexes hospitals, CGHS/PM-JAY rates, providers, published prices and knowledge
   documents behind one hybrid retrieval layer, with government benchmarks and unverified
   directory listings explicitly labelled. See [`docs/UNIFIED_RAG.md`](docs/UNIFIED_RAG.md).
+
+## Interface
+
+The 2.0 interface is organised by task, not by data type:
+
+| Area | Surfaces |
+| --- | --- |
+| Home | `/app` — real plans + appointments, honest empty states, provenance legend |
+| Find care | `/app/finder` · `/app/directory` · `/app/specialities` · `/app/compare` |
+| Cost intelligence | `/app/estimator` · `/app/rates` · `/app/provider-prices` |
+| My health | `/app/assistant` · `/app/reports` · `/app/planner` |
+| Support | `/app/emergency` · `/app/profile` |
+| Admin | `/admin` (8 tabs, administrator only) |
+
+Design tokens, navigation rules, evidence labels and accessibility notes are documented in
+[`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md). The rebuild was presentation-only; the audit of every
+route, binding and known defect is in [`docs/UI_REBUILD_AUDIT.md`](docs/UI_REBUILD_AUDIT.md).
 
 ## Tech stack (as executed)
 
@@ -142,7 +159,7 @@ web/               Next.js 14 + TS + Tailwind (patient + admin)
 mobile/            Expo SDK 52 + RN (Android-first)
 infra/             render.yaml, Vercel headers, Dockerfile, compose, Postgres init, EAS
 docs/              architecture, API, routes, data research, security, deployment,
-                   test results, limitations
+                   test results, limitations, design system, UI rebuild audit
 ```
 
 ## Data

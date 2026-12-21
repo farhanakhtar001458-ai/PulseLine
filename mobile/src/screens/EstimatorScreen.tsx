@@ -90,9 +90,9 @@ export default function EstimatorScreen({ onBack }: { onBack: () => void }) {
       {result && service && !busy && (
         <View style={{ marginTop: 18 }}>
           {insufficient || !result.estimate ? (
-            <Card style={{ backgroundColor: theme.color.goldSoft, borderColor: "#E3D3A8" }}>
-              <Text style={{ fontSize: 14, fontWeight: "600", color: "#6b5312" }}>Insufficient verified data</Text>
-              <Text style={{ fontSize: 12, color: "#6b5312", marginTop: 4, lineHeight: 18 }}>
+            <Card style={{ backgroundColor: theme.color.goldSoft, borderColor: "#EBD9B4" }}>
+              <Text style={{ fontSize: 14, fontWeight: "600", color: "#7C4C07" }}>Insufficient verified data</Text>
+              <Text style={{ fontSize: 12, color: "#7C4C07", marginTop: 4, lineHeight: 18 }}>
                 {result.message || result.insufficient_data_reason || "No attributable price was found for this service."}
               </Text>
             </Card>

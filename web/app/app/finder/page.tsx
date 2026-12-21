@@ -3,17 +3,17 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Badge,
-  Button,
   Card,
   DataNote,
+  EmptyState,
   ErrorNote,
   Field,
-  LinkButton,
-  SectionHeading,
+  PageHeader,
   Select,
   Skeleton,
   cx,
 } from "@/components/ui";
+import { FindCareTabs } from "@/components/FindCareTabs";
 import { api, ApiError } from "@/lib/api";
 import type { Catalog, Provider } from "@/lib/types";
 
@@ -83,12 +83,22 @@ export default function FinderPage() {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Find care" }, { label: "Nearby facilities" }]}
         eyebrow="Find care"
-        title="Diagnostic centres and hospitals in Bhopal"
+        title="Facilities near a Bhopal locality"
         description="Distances use approximate locality centroids until each facility is surveyed. Listing status tells you whether we hold published prices, a directory entry, or nothing yet."
-        action={<LinkButton href="/app/directory" variant="secondary">Search all India</LinkButton>}
+        actions={
+          <a
+            href="tel:108"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-alert/25 bg-alert-soft px-3 text-[12.5px] font-semibold text-alert focus-ring"
+          >
+            Emergency · 108
+          </a>
+        }
       />
+
+      <FindCareTabs />
 
       <Card className="p-5">
         <div className="grid gap-4 md:grid-cols-4">
@@ -133,6 +143,17 @@ export default function FinderPage() {
         </div>
       </Card>
 
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[12.5px] text-muted" role="status">
+          {loading
+            ? "Finding facilities…"
+            : data
+            ? `${data.results.length} ${data.results.length === 1 ? "facility" : "facilities"} within ${data.radius_km} km of ${locality}`
+            : "No results"}
+        </p>
+        <p className="text-[11.5px] text-muted">Sorted by distance · directory status shown on every card</p>
+      </div>
+
       {loading ? (
         <div className="grid gap-4 md:grid-cols-2">
           {[0, 1, 2, 3].map((index) => (
@@ -146,10 +167,10 @@ export default function FinderPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {(data?.results || []).map((provider) => (
-            <Card key={provider.id} className="flex flex-col p-5">
+            <Card key={provider.id} className="flex flex-col p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-[14px] font-medium text-ink">{provider.name}</h3>
+                  <h3 className="text-[14.5px] font-semibold leading-snug text-ink">{provider.name}</h3>
                   <p className="mt-0.5 text-[11.5px] text-muted">
                     {provider.provider_type.replaceAll("_", " ")} · {provider.locality || "Bhopal"}
                     {provider.branch ? ` · ${provider.branch}` : ""}
@@ -189,9 +210,9 @@ export default function FinderPage() {
                 )}
               </div>
 
-              <div className="mt-auto flex items-center gap-3 pt-4">
+              <div className="mt-auto flex items-center gap-3 border-t border-line/70 pt-3.5">
                 <a href={provider.directions_url} target="_blank" rel="noreferrer"
-                   className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[12px] font-medium text-white hover:bg-accent-deep">
+                   className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[12px] font-semibold text-white hover:bg-accent-deep focus-ring">
                   Directions
                 </a>
                 <a href={`/app/compare?service=${serviceKey || "mri_brain_plain"}&provider=${provider.id}`}
@@ -202,15 +223,18 @@ export default function FinderPage() {
             </Card>
           ))}
           {!loading && data?.results.length === 0 && (
-            <Card className="p-6 md:col-span-2">
-              <p className="text-sm text-muted">No facilities matched these filters. Try a wider radius.</p>
-            </Card>
+            <div className="md:col-span-2">
+              <EmptyState
+                title="No facilities matched these filters"
+                body="Try a wider radius, a different locality, or clear the service filter. PulseLine does not pad an empty result with unverified entries."
+              />
+            </div>
           )}
         </div>
       )}
 
-      <Card className="p-5">
-        <h3 className="text-[13px] font-medium text-ink">Why some entries look sparse</h3>
+      <Card className="p-4 sm:p-5">
+        <h3 className="text-[13.5px] font-semibold text-ink">Why some entries look sparse</h3>
         <p className="mt-2 max-w-3xl text-[12px] leading-relaxed text-muted">
           PulseLine only shows a price when the provider (or a directory listing it) actually published one.
           Facilities without a verified price or address appear as directory entries with their status shown,

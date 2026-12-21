@@ -628,31 +628,31 @@ export default function VoiceMode({
   const showStart = !sessionActive;
 
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-[#070B1A] text-white">
-      <div className="pointer-events-none absolute inset-0 aurora-mesh opacity-70" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(129,140,248,0.20),transparent_38%),radial-gradient(circle_at_15%_85%,rgba(56,189,248,0.10),transparent_45%)]" />
+    <div className="clinical-wash fixed inset-0 z-[70] flex flex-col overflow-hidden text-ink">
+      <div className="pointer-events-none absolute -left-24 top-[-10%] h-[420px] w-[420px] rounded-full bg-mint-soft/70 blur-3xl" />
+      <div className="pointer-events-none absolute -right-28 top-1/3 h-[380px] w-[380px] rounded-full bg-accent-soft/80 blur-3xl" />
 
-      <header className="relative z-10 flex items-center justify-between px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
+      <header className="glass-bar relative z-10 flex items-center justify-between border-b px-4 pb-2.5 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white shadow-[0_10px_24px_-16px_rgba(8,127,140,0.9)]">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M3 12h3l2-5 3 10 2-5h8" />
             </svg>
           </span>
           <div>
             <p className="text-[13.5px] font-medium leading-tight">PulseLine Voice</p>
-            <p className="text-[10.5px] text-white/55">Hands-free voice · Sarvam</p>
+            <p className="text-[10.5px] text-muted">Hands-free voice · Sarvam</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10.5px] text-white/70 sm:inline-flex">
-            <span className={`h-1.5 w-1.5 rounded-full ${online ? "bg-emerald-300" : "bg-amber-300"}`} />
+          <span className="hidden items-center gap-1.5 rounded-full border border-mint/25 bg-mint-soft px-2.5 py-1 text-[10.5px] font-semibold text-mint sm:inline-flex">
+            <span className={`h-1.5 w-1.5 rounded-full ${online ? "bg-mint" : "bg-gold"}`} />
             {online ? "Online" : "Offline"}
           </span>
           <button
             type="button"
             onClick={endSession}
-            className="rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-white/80 transition-colors hover:bg-white/10 focus-ring"
+            className="rounded-xl border border-line bg-white/70 px-3.5 py-2 text-[12px] font-semibold text-ink/80 transition-colors hover:bg-white focus-ring"
           >
             End
           </button>
@@ -686,7 +686,7 @@ export default function VoiceMode({
                   {[0, 1, 2, 3, 4].map((index) => (
                     <span
                       key={index}
-                      className={`voice-bar w-1.5 rounded-full bg-white/85 ${
+                      className={`voice-bar w-1.5 rounded-full bg-white ${
                         phase === "speaking" || phase === "recording" || phase === "listening"
                           ? ""
                           : "opacity-45"
@@ -706,10 +706,10 @@ export default function VoiceMode({
             </button>
           </div>
 
-          <p className="mt-5 min-h-6 text-center text-[15px] font-medium text-white/90" aria-live="polite">
+          <p className="mt-5 min-h-6 text-center text-[15px] font-semibold tracking-[-0.01em] text-ink" aria-live="polite">
             {PHASE_LABEL[phase]}
           </p>
-          <p className="mt-1 max-w-[340px] text-center text-[11.5px] leading-relaxed text-white/50">
+          <p className="mt-1 max-w-[340px] text-center text-[11.5px] leading-relaxed text-muted">
             {sessionActive
               ? "Bas bolna shuru karein. Aap AI ki awaaz ke beech mein bhi bol sakte hain."
               : "Start dabayein, microphone allow karein, phir bina button dobara dabaye baat karein."}
@@ -720,7 +720,7 @@ export default function VoiceMode({
               {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((index) => (
                 <span
                   key={index}
-                  className="w-1.5 rounded-full bg-indigo-300/80 transition-all duration-100"
+                  className="w-1.5 rounded-full bg-accent/80 transition-all duration-100"
                   style={{
                     height: `${6 + Math.min(18, micLevel * 22) * (0.45 + (index % 4) * 0.18)}px`,
                     opacity: 0.35 + micLevel * 0.65,
@@ -731,7 +731,7 @@ export default function VoiceMode({
           )}
 
           {note && (
-            <div className="mt-4 w-full max-w-[390px] rounded-xl border border-amber-200/20 bg-amber-100/[0.08] px-3.5 py-2.5 text-center text-[11.5px] leading-relaxed text-amber-100/90">
+            <div className="mt-4 w-full max-w-[390px] rounded-2xl border border-gold/25 bg-gold-soft/80 px-3.5 py-2.5 text-center text-[11.5px] leading-relaxed text-[#8a4b05]">
               {note}
             </div>
           )}
@@ -741,7 +741,7 @@ export default function VoiceMode({
               type="button"
               onClick={() => void startSession()}
               disabled={voiceConfigured === false}
-              className="mt-5 inline-flex h-12 items-center justify-center rounded-2xl bg-white px-8 text-[14px] font-bold text-night shadow-[0_16px_40px_-18px_rgba(255,255,255,0.55)] transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+              className="mt-5 inline-flex h-12 items-center justify-center rounded-2xl bg-accent px-8 text-[14px] font-bold text-white shadow-[0_18px_40px_-22px_rgba(8,127,140,0.85)] transition-transform hover:bg-accent-deep active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Start conversation
             </button>
@@ -751,9 +751,9 @@ export default function VoiceMode({
                 <button
                   type="button"
                   onClick={onOrbClick}
-                  className="inline-flex h-12 items-center gap-2 rounded-2xl bg-white px-6 text-[13.5px] font-bold text-night shadow-[0_14px_34px_-18px_rgba(255,255,255,0.55)] transition-transform active:scale-[0.98]"
+                  className="inline-flex h-12 items-center gap-2 rounded-2xl bg-accent px-6 text-[13.5px] font-bold text-white shadow-[0_16px_34px_-20px_rgba(8,127,140,0.9)] transition-transform hover:bg-accent-deep active:scale-[0.98]"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-white">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-white">
                     <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
                       <rect x="9" y="3" width="6" height="11" rx="3" />
                       <path d="M5.5 11a6.5 6.5 0 0 0 13 0" strokeLinecap="round" />
@@ -765,7 +765,7 @@ export default function VoiceMode({
               <button
                 type="button"
                 onClick={toggleMute}
-                className="inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 text-[12.5px] text-white/85 transition-colors hover:bg-white/10 focus-ring"
+                className="glass-tile inline-flex h-11 items-center gap-2 rounded-full px-4 text-[12.5px] font-medium text-ink/80 transition-colors hover:text-ink focus-ring"
               >
                 {phase === "muted" ? "Unmute" : "Mute"}
               </button>
@@ -773,7 +773,7 @@ export default function VoiceMode({
                 <button
                   type="button"
                   onClick={() => void playPausedAnswer()}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-[12.5px] font-bold text-night"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[12.5px] font-bold text-white hover:bg-accent-deep"
                 >
                   Play answer
                 </button>
@@ -781,14 +781,14 @@ export default function VoiceMode({
               <button
                 type="button"
                 onClick={endSession}
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-[12.5px] font-semibold text-white/80 transition-colors hover:bg-white/10 focus-ring"
+                className="glass-tile inline-flex h-11 items-center gap-2 rounded-xl px-4 text-[12.5px] font-semibold text-ink/80 transition-colors hover:text-ink focus-ring"
               >
                 Type instead
               </button>
               <button
                 type="button"
                 onClick={endSession}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-rose-500/90 px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-rose-500 focus-ring"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-alert px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#9c1e2b] focus-ring"
               >
                 End
               </button>
@@ -796,23 +796,23 @@ export default function VoiceMode({
           )}
 
           {voiceConfigured === false && (
-            <p className="mt-3 max-w-[340px] text-center text-[11px] text-amber-200/80">
+            <p className="mt-3 max-w-[340px] text-center text-[11px] text-[#8a4b05]">
               Server par Sarvam key configured nahi hai. Text assistant phir bhi kaam karta hai.
             </p>
           )}
         </section>
 
-        <section className="mx-3 mb-3 flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.045] backdrop-blur-sm sm:mx-5 sm:mb-5 lg:my-5 lg:ml-0">
-          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/45">
+        <section className="glass-panel mx-3 mb-3 flex min-h-0 flex-col rounded-3xl sm:mx-5 sm:mb-5 lg:my-5 lg:ml-0">
+          <div className="flex items-center justify-between border-b border-line/70 px-4 py-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
               Live transcript
             </p>
-            <span className="text-[10px] text-white/35">{turns.length} turns</span>
+            <span className="text-[10px] text-muted/80">{turns.length} turns</span>
           </div>
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-4 sm:px-4">
             {turns.length === 0 ? (
               <div className="flex h-full min-h-[120px] flex-col items-center justify-center px-6 text-center">
-                <p className="text-[12px] leading-relaxed text-white/45">
+                <p className="text-[12px] leading-relaxed text-muted">
                   Aapki baat aur PulseLine ka jawab yahan dikhega. Boliye — PulseLine aapki awaaz
                   sunkar jawab dega. Har jawab verified records se aata hai.
                 </p>
@@ -826,8 +826,8 @@ export default function VoiceMode({
                   <div
                     className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed ${
                       turn.role === "user"
-                        ? "bg-gradient-to-br from-indigo-500 to-violet-500 text-white"
-                        : "border border-white/10 bg-white/[0.06] text-white/85"
+                        ? "bg-accent text-white"
+                        : "glass-tile text-ink/90"
                     }`}
                   >
                     <p className="whitespace-pre-wrap">{turn.text}</p>
@@ -837,9 +837,9 @@ export default function VoiceMode({
             )}
             {(phase === "processing" || phase === "thinking") && (
               <div className="flex justify-start">
-                <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5">
-                  <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-emerald-200" />
-                  <span className="text-[10.5px] text-white/55">
+                <div className="glass-tile flex items-center gap-1.5 rounded-full px-3 py-1.5">
+                  <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-accent" />
+                  <span className="text-[10.5px] text-muted">
                     {phase === "processing" ? "Sarvam sun raha hai…" : "PulseLine soch raha hai…"}
                   </span>
                 </div>
@@ -847,7 +847,7 @@ export default function VoiceMode({
             )}
             <div ref={transcriptEndRef} />
           </div>
-          <div className="border-t border-white/10 px-4 py-2.5 text-[9.5px] leading-relaxed text-white/35">
+          <div className="border-t border-line/70 px-4 py-2.5 text-[9.5px] leading-relaxed text-muted/90">
             Continuous hands-free conversation · it starts when you speak and sends shortly after you
             pause. Answers are spoken with Sarvam. Tap “Type instead” if the microphone is unavailable.
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge, Card, DataNote, Field, SectionHeading, Select, Skeleton } from "@/components/ui";
+import { Badge, Card, DataNote, Field, PageHeader, Select, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Provider } from "@/lib/types";
 
@@ -31,8 +31,9 @@ export default function EmergencyPage() {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
-        eyebrow="Emergency"
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Support" }, { label: "Emergency" }]}
+        eyebrow="Support"
         title="If this is an emergency, call first"
         description="PulseLine has no live bed, ICU or ambulance feed. It will never tell you a hospital has a free bed."
       />
@@ -44,21 +45,21 @@ export default function EmergencyPage() {
           { label: "Tele-MANAS", number: "14416", note: "Government mental health support" },
         ]).map((item) => (
           <a key={item.number} href={`tel:${item.number}`}
-             className="rounded-xl border border-alert/25 bg-alert-soft p-4 transition-colors hover:bg-alert-soft/70">
+             className="rounded-xl border border-alert/30 bg-alert-soft p-4 transition-colors hover:bg-[#f9dfe2] focus-ring">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-alert">{item.label}</p>
-            <p className="tabular mt-1 font-display text-3xl text-alert">{item.number}</p>
+            <p className="tabular mt-1 font-display text-[30px] font-semibold leading-none text-alert">{item.number}</p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#881337]">{item.note}</p>
           </a>
         ))}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
-        <Card className="p-5">
-          <h2 className="text-[13px] font-medium">What to do</h2>
+        <Card className="p-4 sm:p-5">
+          <h2 className="text-[13.5px] font-semibold text-ink">What to do right now</h2>
           <ol className="mt-3 space-y-2.5">
             {(guidance?.steps || []).map((step, index) => (
               <li key={step} className="flex gap-2.5 text-[12.5px] leading-relaxed text-muted">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-[10px] font-medium text-white">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[10px] font-semibold text-white">
                   {index + 1}
                 </span>
                 {step}
@@ -73,9 +74,9 @@ export default function EmergencyPage() {
           </div>
         </Card>
 
-        <Card className="p-5">
+        <Card className="p-4 sm:p-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-[13px] font-medium">Facilities with emergency capability on record</h2>
+            <h2 className="text-[13.5px] font-semibold text-ink">Emergency-capable facilities on record</h2>
             <div className="w-[170px]">
               <Field label="From" htmlFor="locality">
                 <Select id="locality" value={locality} onChange={(event) => setLocality(event.target.value)}>
@@ -97,13 +98,13 @@ export default function EmergencyPage() {
               {facilities.map((facility) => (
                 <li key={facility.id} className="flex items-start justify-between gap-3 py-3">
                   <div>
-                    <p className="text-[13px] font-medium">{facility.name}</p>
+                    <p className="text-[13px] font-semibold text-ink">{facility.name}</p>
                     <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
                       {facility.address || `${facility.locality || "Bhopal"} · address not verified`}
                       {facility.distance_km !== null ? ` · ≈ ${facility.distance_km} km` : ""}
                     </p>
                     <div className="mt-1.5 flex gap-1.5">
-                      <Badge tone="gold">Emergency entry unverified</Badge>
+                      <Badge tone="neutral" dot>Unverified directory entry</Badge>
                       {facility.phone && <Badge tone="neutral">{facility.phone}</Badge>}
                     </div>
                   </div>

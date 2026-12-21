@@ -68,7 +68,7 @@ export function Badge({ label, tone = "neutral" }: { label: string; tone?: "neut
   const map = {
     neutral: { bg: theme.color.canvas, fg: theme.color.muted },
     accent: { bg: theme.color.accentSoft, fg: theme.color.accent },
-    gold: { bg: theme.color.goldSoft, fg: "#6b5312" },
+    gold: { bg: theme.color.goldSoft, fg: "#7C4C07" },
     alert: { bg: theme.color.alertSoft, fg: theme.color.alert },
   } as const;
   const colors = map[tone];

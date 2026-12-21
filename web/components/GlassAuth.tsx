@@ -17,7 +17,7 @@ const REMEMBER_KEY = "pulseline_auth_remember_email";
 
 const ACCENTS: { id: Accent; label: string; className: string }[] = [
   { id: "ocean", label: "Ocean Blue theme", className: styles.swatchOcean },
-  { id: "aurora", label: "Aurora Violet theme", className: styles.swatchAurora },
+  { id: "aurora", label: "Mint teal theme", className: styles.swatchAurora },
   { id: "emerald", label: "Emerald Glow theme", className: styles.swatchEmerald },
 ];
 

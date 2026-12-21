@@ -8,7 +8,8 @@ import {
   DataNote,
   ErrorNote,
   Field,
-  SectionHeading,
+  LinkButton,
+  PageHeader,
   Select,
   Skeleton,
   cx,
@@ -115,13 +116,19 @@ export default function ComparePage() {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
-        eyebrow="Comparison"
-        title="Compare up to four providers — labelled by evidence type"
-        description="Official price, discounted list, provider estimate, third-party listing and unavailable are never mixed together. PulseLine will not recommend a provider just because it is cheapest."
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Find care" }, { label: "Compare providers" }]}
+        eyebrow="Find care"
+        title="Compare up to four providers"
+        description="Official price, discounted list, provider estimate and third-party listing are shown separately. PulseLine does not rank providers by price — cheaper never means better care."
+        actions={
+          <LinkButton href="/app/finder" variant="secondary" size="sm" className="h-9">
+            Find facilities
+          </LinkButton>
+        }
       />
 
-      <Card className="p-5">
+      <Card className="p-4 sm:p-5">
         <div className="grid gap-4 md:grid-cols-[1.5fr_1fr_auto] md:items-end">
           <Field label="Service" htmlFor="service">
             <Select id="service" value={serviceKey} onChange={(event) => setServiceKey(event.target.value)}>
@@ -180,7 +187,7 @@ export default function ComparePage() {
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
               <div>
-                <h2 className="font-display text-lg tracking-[-0.01em]">{result.service.name}</h2>
+                <h2 className="font-display text-[17px] font-semibold tracking-[-0.01em] text-ink">{result.service.name}</h2>
                 <p className="text-[11.5px] text-muted">
                   protocol {result.service.protocol.replaceAll("_", " ")} · contrast {result.service.contrast ? "yes" : "no"}
                 </p>
@@ -242,8 +249,8 @@ export default function ComparePage() {
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <Card className="p-5">
-              <h3 className="text-[13px] font-medium text-ink">Legend</h3>
+            <Card className="p-4 sm:p-5">
+              <h3 className="text-[13.5px] font-semibold text-ink">What each label means</h3>
               <ul className="mt-2 space-y-1.5 text-[12px] text-muted">
                 {Object.entries(result.legend).map(([key, value]) => (
                   <li key={key} className="flex gap-2">
@@ -253,8 +260,8 @@ export default function ComparePage() {
                 ))}
               </ul>
             </Card>
-            <Card className="p-5">
-              <h3 className="text-[13px] font-medium text-ink">How to decide</h3>
+            <Card className="p-4 sm:p-5">
+              <h3 className="text-[13.5px] font-semibold text-ink">How to decide</h3>
               <p className="mt-2 text-[12px] leading-relaxed text-muted">{result.guidance}</p>
               <div className="mt-3">
                 <DataNote tone="warn">

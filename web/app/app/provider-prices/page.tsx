@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge, Button, Card, ErrorNote, Input, SectionHeading, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, ErrorNote, Input, LinkButton, PageHeader, Skeleton } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
 type ProviderRate = {
@@ -78,26 +78,32 @@ export default function ProviderPricesPage() {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
-        eyebrow="Provider-published and directory-listed prices"
-        title="All provider price records"
-        description="Browse every imported provider-attributed price. Each entry keeps its source and verification label visible."
+      <PageHeader
+        breadcrumbs={[{ label: "PulseLine", href: "/app" }, { label: "Cost intelligence" }, { label: "Provider prices" }]}
+        eyebrow="Published evidence"
+        title="Provider price records"
+        description="Every imported provider-attributed price, with its source and verification label kept visible. Directory-listed prices are unverified — they are labelled as such, never presented as a quote."
+        actions={
+          <LinkButton href="/app/rates" variant="secondary" size="sm" className="h-9">
+            Reference rates
+          </LinkButton>
+        }
       />
       <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted">Price records</p>
-          <p className="mt-1 font-display text-2xl text-ink">{(data?.total_records ?? 74).toLocaleString("en-IN")}</p>
+        <Card className="p-3.5 sm:p-4">
+          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Price records</p>
+          <p className="tabular mt-1 font-display text-[22px] font-semibold text-ink">{data ? data.total_records.toLocaleString("en-IN") : "—"}</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted">Categories</p>
-          <p className="mt-1 font-display text-2xl text-ink">{data?.categories.length ?? "—"}</p>
+        <Card className="p-3.5 sm:p-4">
+          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Categories</p>
+          <p className="tabular mt-1 font-display text-[22px] font-semibold text-ink">{data?.categories.length ?? "—"}</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted">Visible now</p>
-          <p className="mt-1 font-display text-2xl text-ink">{data ? `${start}–${end}` : "—"}</p>
+        <Card className="p-3.5 sm:p-4">
+          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Visible now</p>
+          <p className="tabular mt-1 font-display text-[22px] font-semibold text-ink">{data ? `${start}–${end}` : "—"}</p>
         </Card>
       </div>
-      <Card className="p-4">
+      <Card className="p-3.5 sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row">
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search provider or medical service" className="h-11 flex-1" />
           <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(0); }} className="h-11 rounded-lg border border-line bg-surface px-3 text-sm text-ink" aria-label="Filter price category">
@@ -130,12 +136,12 @@ export default function ProviderPricesPage() {
             <Card key={item.id} className="p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-[13.5px] font-medium text-ink">{item.canonical_service_name || item.service_name_raw}</h3>
+                  <h3 className="text-[13.5px] font-semibold text-ink">{item.canonical_service_name || item.service_name_raw}</h3>
                   <p className="mt-1 text-[11.5px] text-muted">{item.provider_name} · {[item.locality, item.city].filter(Boolean).join(", ")}</p>
                   <p className="mt-1 text-[11px] text-muted">{item.address || "Address not listed"}{item.phone ? ` · ${item.phone}` : ""}</p>
                 </div>
                 <div className="text-right">
-                  <p className="font-display text-xl text-ink">{money(item.discounted_price ?? item.standard_price)}</p>
+                  <p className="tabular font-display text-[19px] font-semibold text-ink">{money(item.discounted_price ?? item.standard_price)}</p>
                   {item.discounted_price !== null && <p className="text-[10.5px] text-muted line-through">{money(item.standard_price)}</p>}
                 </div>
               </div>
