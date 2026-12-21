@@ -603,7 +603,7 @@ export default function EstimatorPage() {
         </div>
 
         <div className="mt-4 grid gap-4 md:grid-cols-[1.6fr_1fr_auto] md:items-end">
-          <Field label="Protocol / exact test" htmlFor="service">
+          <Field label="Protocol / exact test" htmlFor="service-select">
             <Input
               value={serviceQuery}
               onChange={(event) => setServiceQuery(event.target.value)}
@@ -611,7 +611,7 @@ export default function EstimatorPage() {
               className="mb-2 h-9 text-[12.5px]"
               aria-label="Search all protocols"
             />
-            <Select id="service" value={serviceKey} onChange={(event) => pickService(event.target.value)}>
+            <Select id="service-select" value={serviceKey} onChange={(event) => pickService(event.target.value)}>
               {protocolOptions.length === 0 && <option value="">No protocol matches “{serviceQuery}”</option>}
               {protocolOptions.map((service) => (
                 <option key={service.key} value={service.key}>

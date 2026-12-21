@@ -189,6 +189,28 @@ not been run against that database yet. `init_db()` creates the empty `hospitals
 startup, but it does not import data; run `scripts/ingest_healthcare_data.py` with the production
 `DATABASE_URL`.
 
+## 7a. Loading the committed backups (no download needed)
+
+`scripts/ingest_healthcare_data.py` parses the government sources from `data/raw` and then writes both the
+cleaned backups (`data/processed/*.jsonl.gz`) **and** the database rows. The backups are committed, the sources
+are not, so any environment that cannot reach `aikosh.indiaai.gov.in` (CI, a Vercel build, a sandbox) ends up
+with the 30,292 directory rows on disk and an empty `hospitals` table — the "National directory" surface then
+renders as empty while the data looks present.
+
+Use the loader for those environments:
+
+```bash
+python scripts/load_processed_directory.py --dry-run      # expect 30,292 hospitals / 3,478 rates
+python scripts/load_processed_directory.py                # upsert into hospitals + medical_rates
+python scripts/load_processed_directory.py --limit 500    # debug
+python scripts/load_processed_directory.py --skip-rates   # hospitals only
+```
+
+It reads only the committed backups, upserts on the same keys as the ETL (`external_id`; then
+`source_name` + `code` + `procedure_name`), never deletes a row, never touches `providers` /
+`pricing_records` and **creates no price**. Running it twice changes nothing. It prints the processed-file
+hashes, the parsed/dropped counts, Bhopal and state coverage, and the resulting table totals.
+
 ## 7b. Promoting the directory into the provider registry
 
 `providers` is the table every product surface reads (discovery, compare, quote requests,

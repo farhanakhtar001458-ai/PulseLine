@@ -335,7 +335,7 @@ export default function PlannerPage() {
               <div className="grid grid-cols-2 gap-2">
                 <Input placeholder="Amount ₹" inputMode="numeric" value={expense.amount}
                        onChange={(event) => setExpense((prev) => ({ ...prev, amount: event.target.value }))} />
-                <Select value={expense.category}
+                <Select aria-label="Expense category" value={expense.category}
                         onChange={(event) => setExpense((prev) => ({ ...prev, category: event.target.value }))}>
                   <option value="diagnostics">Diagnostics</option>
                   <option value="consultation">Consultation</option>
@@ -369,7 +369,7 @@ export default function PlannerPage() {
               <Input placeholder="MRI at Choice Pathlab" value={appointment.title}
                      onChange={(event) => setAppointment((prev) => ({ ...prev, title: event.target.value }))} />
               <div className="grid grid-cols-2 gap-2">
-                <Input type="datetime-local" value={appointment.when}
+                <Input type="datetime-local" aria-label="Reminder date and time" value={appointment.when}
                        onChange={(event) => setAppointment((prev) => ({ ...prev, when: event.target.value }))} />
                 <Input placeholder="Est. ₹" inputMode="numeric" value={appointment.cost}
                        onChange={(event) => setAppointment((prev) => ({ ...prev, cost: event.target.value }))} />

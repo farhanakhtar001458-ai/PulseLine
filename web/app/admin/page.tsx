@@ -261,7 +261,7 @@ export default function AdminPage() {
         description="Every change here is audited. A price only becomes usable in estimates once its verification status supports it."
       />
 
-      <div role="tablist" aria-label="Admin sections" className="scroll-soft mb-4 flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
+      <div role="tablist" aria-label="Admin sections" className="mb-4 flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1">
         {TABS.map((entry) => (
           <button
             key={entry.key}
@@ -307,7 +307,8 @@ export default function AdminPage() {
                   <div className="border-b border-line px-5 py-3">
                     <h3 className="text-[13.5px] font-semibold text-ink">Prices by category</h3>
                   </div>
-                  <table className="w-full text-left text-[12.5px]">
+                  <div className="overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-left text-[12.5px]">
                     <thead className="bg-canvas text-[10.5px] uppercase tracking-[0.07em] text-muted">
                       <tr>
                         <th className="px-5 py-2 font-medium">Category</th>
@@ -329,6 +330,7 @@ export default function AdminPage() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </Card>
 
                 <Card className="p-4 sm:p-5">

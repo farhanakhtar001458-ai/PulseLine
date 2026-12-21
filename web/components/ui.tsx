@@ -470,7 +470,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1 scroll-soft"
+      className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1"
     >
       {tabs.map((tab) => (
         <button
@@ -479,7 +479,7 @@ export function Tabs<T extends string>({
           aria-selected={value === tab.id}
           onClick={() => onChange(tab.id)}
           className={cx(
-            "shrink-0 rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors focus-ring",
+            "min-h-[40px] shrink-0 rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors focus-ring",
             value === tab.id ? "bg-accent-soft text-accent-deep" : "text-muted hover:bg-canvas hover:text-ink"
           )}
         >

@@ -15,7 +15,7 @@ const MODES = [
 export function FindCareTabs() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Find care views" className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1 scroll-soft">
+    <nav aria-label="Find care views" className="mb-5 flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1">
       {MODES.map((mode) => {
         const active = pathname === mode.href;
         return (
@@ -24,7 +24,7 @@ export function FindCareTabs() {
             href={mode.href}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "flex shrink-0 flex-col rounded-lg px-3 py-1.5 transition-colors focus-ring",
+              "flex min-h-[44px] shrink-0 flex-col justify-center rounded-lg px-3 py-1.5 transition-colors focus-ring",
               active ? "bg-accent-soft text-accent-deep" : "text-muted hover:bg-canvas hover:text-ink"
             )}
           >

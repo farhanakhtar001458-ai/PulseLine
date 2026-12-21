@@ -66,7 +66,7 @@ function Icon({ name, className }: { name: string; className?: string }) {
 export function Brand({ compact = false, tone = "ink" }: { compact?: boolean; tone?: "ink" | "light" }) {
   return (
     <Link href="/" className="group inline-flex items-center gap-2.5 rounded-xl focus-ring" aria-label="PulseLine home">
-      <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent text-white shadow-[0_6px_16px_-10px_rgba(8,127,140,0.9)]">
+      <span className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-accent text-white md:h-9 md:w-9">
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={2.2}
              strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M3 12h4l2-5 3 10 2-5h7" />
@@ -371,7 +371,7 @@ export default function Shell({ children, bare = false }: { children: React.Reac
             <div className="ml-auto flex items-center gap-1.5 md:ml-0">
               <Link
                 href="/app/emergency"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-alert/25 bg-alert-soft px-2.5 text-[11.5px] font-semibold text-alert focus-ring hover:bg-[#f9dfe2]"
+                className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-alert/25 bg-alert-soft px-3 text-[11.5px] font-semibold text-alert focus-ring hover:bg-[#f9dfe2] md:h-9 md:px-2.5"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-alert" aria-hidden />
                 <span className="hidden sm:inline">{t("emergencyCall")} </span>108
@@ -382,7 +382,7 @@ export default function Shell({ children, bare = false }: { children: React.Reac
                   onClick={() => setProfileOpen((value) => !value)}
                   aria-expanded={profileOpen}
                   aria-haspopup="menu"
-                  className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface pl-1 pr-2 text-[12.5px] font-medium text-ink focus-ring hover:border-accent/35"
+                  className="flex h-11 items-center gap-1.5 rounded-lg border border-line bg-surface pl-1 pr-2 text-[12.5px] font-medium text-ink focus-ring hover:border-accent/35 md:h-9"
                 >
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-soft text-[11px] font-bold text-accent-deep">
                     {(user.full_name || "P").slice(0, 1).toUpperCase()}
@@ -445,7 +445,7 @@ export default function Shell({ children, bare = false }: { children: React.Reac
 
               <button
                 onClick={() => setDrawer(true)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink focus-ring lg:hidden"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-surface text-ink focus-ring lg:hidden"
                 aria-label={t("menu")}
                 aria-expanded={drawer}
               >

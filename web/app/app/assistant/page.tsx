@@ -610,7 +610,7 @@ export default function AssistantPage() {
               type="button"
               onClick={() => setDrawerOpen(false)}
               aria-label="Close chat history"
-              className="absolute right-2 top-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-canvas hover:text-ink"
+              className="absolute right-2 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-canvas hover:text-ink"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
@@ -640,7 +640,7 @@ export default function AssistantPage() {
           <Link
             href="/app"
             aria-label="Back to PulseLine home"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-canvas hover:text-ink focus-ring md:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-canvas hover:text-ink focus-ring md:hidden"
           >
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
               <path d="M4 11 12 4l8 7v9H4v-9Zm5 9v-5h6v5" strokeLinecap="round" strokeLinejoin="round" />
@@ -650,7 +650,7 @@ export default function AssistantPage() {
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open chat history"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-ink focus-ring md:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-ink focus-ring md:hidden"
           >
             <svg viewBox="0 0 24 24" className="h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="1.7">
               <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
@@ -658,7 +658,7 @@ export default function AssistantPage() {
           </button>
 
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-white md:hidden">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-white md:hidden">
               <PulseIcon className="h-4 w-4" />
             </span>
             <div className="min-w-0">
