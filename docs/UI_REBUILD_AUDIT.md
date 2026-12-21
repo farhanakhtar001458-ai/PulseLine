@@ -195,7 +195,42 @@ before. Concretely:
 
 ![Flat liquid glass on the in-app estimator at 390px](ui-2.0/13-app-estimator-glass.jpg)
 
-## 7. Deliberately unchanged
+## 7. Full-screen voice call (assistant)
+
+The assistant's voice mode is now a phone-call screen instead of a split caption panel: black stage, one glowing
+orb, three glass circles and a "Ask PulseLine" pill — the same shape as a call UI, built with PulseLine's own teal
+rather than copying another product's colour. It replaces the presentation only; the turn loop, the safety copy
+and the API calls are the ones already audited in section 5.
+
+How a turn works:
+
+1. **Listening** — the browser's own speech recognition runs continuously with interim results, so words appear
+   under the orb while you talk. A second, decorative `getUserMedia` analyser converts the live microphone RMS into
+   `--voice-level`, which is all the orb's scale and halo opacity read; if the browser refuses that second stream the
+   call carries on unchanged.
+2. **Turn end** — when the recogniser finalises a sentence the transcript goes to `POST /assistant/chat` with
+   `voice_mode: true`, exactly like the chat composer.
+3. **Answer** — the answer is spoken through `POST /voice/synthesize` (Sarvam `bulbul`) **and** written under the orb
+   at the same time. The caption keeps the answer's line structure, so a price list or provider list stays readable
+   without sound.
+4. **Controls** — mute stops the recogniser and greys the orb without dropping the call; unmute resumes. Tapping the
+   orb interrupts a spoken answer. The `+` button opens the transcript, the sliders open an honest settings sheet
+   (engine state, reply language, microphone state), and the white `×` ends the call and returns to the chat with
+   the exchange already in it. The pill types a turn when the microphone is unavailable, refused or muted.
+
+Honest limits, stated in the UI rather than hidden:
+
+- With no `SARVAM_API_KEY` on the server, `/voice/synthesize` returns 503: the settings sheet says
+  "Sarvam speech not configured — captions and text only" and the call shows the answer as text instead of pretending
+  to speak it. Nothing is synthesised locally to fake a voice.
+- In this mode captions come from the browser's speech service, so audio is not uploaded to PulseLine for
+  transcription. `Use PulseLine server voice` in the call menu switches to the existing Sarvam hands-free loop
+  (separate screen) when a server key exists.
+- Speech recognition still needs a live connection; typing always works.
+
+![PulseLine voice call at 390px](ui-2.0/14-voice-call.jpg)
+
+## 8. Deliberately unchanged
 
 - Login and registration keep the glass treatment the user approved; only the accent ramp moved from
   violet/indigo to teal/mint.
@@ -204,7 +239,7 @@ before. Concretely:
 - The one backend change is the assistant cost answer described in section 5; no route, schema,
   migration, seed or pricing rule was touched.
 
-## 8. Verification
+## 9. Verification
 
 | Check | Result |
 | --- | --- |
@@ -213,6 +248,7 @@ before. Concretely:
 | `pytest -q` (backend) | 233 passed, 2 skipped (3 new tests for sources, lowest price, unknown city) |
 | Route smoke test (`next start`) | `/`, `/login`, `/register`, `/app`, all 12 app routes, `/admin` → 200 |
 | App entry points | drawer, bottom bar, landing CTAs and dashboard action still open `/app/estimator` (unchanged); `/estimator` keeps its own "← Dashboard" link |
+| Voice call (390px and 360px) | call screen renders, mic starts, typed turn returns ₹4,098 answer on the orb, mute/unmute, transcript and settings sheets open, zero console errors, no page overflow, smallest control 46px |
 | Estimator skin | Bhopal scope → ₹4,098 / ₹6,000 / ₹6,000, 4 provider rows, directions intact; city scope (`Indore`) still renders the modelled estimate; no horizontal overflow at 390px; zero console errors |
 | API bindings | health, catalog, reference-rates, provider-records, hospitals/nearby, hospitals/search(+cities/states), emergency/guidance, costs/modelled → 200 |
 | Banned patterns | no `indigo|violet|fuchsia` classes in app/components; no full-page navy; no gradient text |
