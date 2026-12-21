@@ -186,8 +186,8 @@ cd web && npm install && npm run dev     # http://localhost:3000
 cd mobile && npm install && npx expo start
 ```
 
-Demo accounts (created by the seed): `patient@pulseline.in / Patient@12345`,
-`admin@pulseline.in / Admin@12345`. Change or remove them before any public deployment.
+The seed does not create demo accounts by default (`SEED_DEMO_ACCOUNTS`
+defaults to `false`). Set it to `true` only for local testing.
 
 ## 6. Post-deploy checklist
 
@@ -197,5 +197,5 @@ Demo accounts (created by the seed): `patient@pulseline.in / Patient@12345`,
 - [ ] Report upload with a scanned image returns `needs_manual_text` and the manual path works
 - [ ] Admin verify action writes an audit row
 - [ ] `curl -I` shows HSTS and the security headers on the Vercel domain
-- [ ] Remove demo credentials, rotate `SECRET_KEY`, enable Neon backups
+- [ ] Delete any previously seeded demo users, rotate `SECRET_KEY`, enable Neon backups
 - [ ] Complete the DPIA and legal review before real patient data
