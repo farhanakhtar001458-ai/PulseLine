@@ -5,6 +5,8 @@ from app.models.entities import (  # noqa: F401
     AuditLog,
     ConsentRecord,
     CostPrediction,
+    FamilyInvite,
+    FamilyLink,
     Feedback,
     HealthcarePlan,
     HealthcarePlanItem,
@@ -31,7 +33,7 @@ from app.models.entities import (  # noqa: F401
 
 __all__ = [
     "AIConversation", "AIMessage", "Appointment", "AuditLog", "ConsentRecord",
-    "CostPrediction", "Feedback", "HealthcarePlan", "HealthcarePlanItem", "HealthProfile",
+    "CostPrediction", "FamilyInvite", "FamilyLink", "Feedback", "HealthcarePlan", "HealthcarePlanItem", "HealthProfile",
     "KnowledgeDocument", "MedicalReport", "ModelVersion", "Notification", "PriceQuote",
     "PriceVerification", "PricingRecord", "PricingSource", "Provider", "RAGIndexRun",
     "RAGRecord", "ReportExtraction", "ReportFile", "Service", "User", "UserExpense",

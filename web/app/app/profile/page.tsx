@@ -13,6 +13,7 @@ import {
   Select,
   Textarea,
 } from "@/components/ui";
+import FamilySection from "@/components/FamilySection";
 import { api, ApiError, setTokens } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -227,6 +228,8 @@ export default function ProfilePage() {
           </Card>
         </div>
       </div>
+
+      <FamilySection />
     </div>
   );
 }

@@ -398,3 +398,86 @@ class ReportSummaryRequest(BaseModel):
 class ManualExtractionRequest(BaseModel):
     text: str = Field(min_length=3, max_length=20000)
     language: Literal["en", "hi"] = "en"
+
+
+# --------------------------------------------------------------------------- family
+class FamilyPermissions(BaseModel):
+    can_view_reports: bool
+    can_view_plans: bool
+    can_view_appointments: bool
+
+
+class FamilyMemberOut(ORMModel):
+    """A family member as the *owner* sees them, or an owner as a *member* sees them."""
+
+    link_id: str
+    user_id: str
+    full_name: str
+    email: EmailStr
+    can_view_reports: bool
+    can_view_plans: bool
+    can_view_appointments: bool
+    since: datetime
+
+
+class FamilyOverviewOut(BaseModel):
+    members: list[FamilyMemberOut]
+    shared_with_me: list[FamilyMemberOut]
+
+
+class PendingInviteOut(BaseModel):
+    id: str
+    email: EmailStr
+    created_at: datetime
+    expires_at: datetime
+    expired: bool
+    accepted: bool
+
+
+class FamilyInviteIn(BaseModel):
+    email: EmailStr
+
+
+class FamilyInviteCreated(BaseModel):
+    invite_id: str
+    email: EmailStr
+    # Returned exactly once, in this response. Only a SHA-256 digest is stored server-side.
+    token: str
+    invite_path: str
+    expires_at: datetime
+    note: str = (
+        "This link is shown once. It expires in 7 days and can be used a single time. "
+        "PulseLine cannot show it again."
+    )
+
+
+class FamilyInviteAccept(BaseModel):
+    token: str = Field(min_length=16, max_length=200)
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    password: str | None = Field(default=None, min_length=8, max_length=72)
+
+    @field_validator("password")
+    @classmethod
+    def strong_enough(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        if value.isdigit() or value.isalpha():
+            raise ValueError("Use at least one letter and one number")
+        return value
+
+
+class FamilyAcceptOut(BaseModel):
+    """``tokens`` is present only when the acceptance created a new account."""
+
+    status: Literal["linked", "created"]
+    user: UserOut
+    owner: UserOut
+    permissions: FamilyPermissions
+    tokens: TokenPair | None = None
+
+
+class SharedOwnerOut(BaseModel):
+    user_id: str
+    full_name: str
+    permissions: FamilyPermissions
+    since: datetime

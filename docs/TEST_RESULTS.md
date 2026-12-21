@@ -341,3 +341,30 @@ Approved promotion, done in this order: catalogue services → city-scoped engin
 | Full suite | `cd backend && ../.venv/bin/python -m pytest -q` | **311 passed, 2 skipped** |
 | Types / lint / build | `cd web && npx tsc --noEmit`, `npm run lint`, `npm run build` | clean · no warnings · compiled, 20 routes |
 | Proxy smoke | `localhost:3000/api/v1/costs/estimate` | same payloads as direct API (Next rewrite, no localhost in the browser path) |
+
+## Family login & family sharing — 2026-12-21 (`arena/f2d9385e-pulseline`)
+
+Implementing the `PulseLine फैमिली लॉगिन वेब कोड.pdf` spec. `family_login.zip` was not part of this
+drop, so the backend endpoints were written here against the repo's own models/auth/audit/error
+conventions. Details: `docs/FAMILY_SHARING.md`.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Schema | `init_db()` on start | two new tables (`family_links`, `family_invites`); no column changed, nothing dropped |
+| Family tests | `pytest app/tests/test_family.py -q` | **19 passed** |
+| Token storage | test asserts against the DB row | `token_hash` is 64 hex chars, differs from the token, and does not contain it |
+| Invite lifecycle | tests | 201 with token + path; 7-day window; duplicate/self/existing-member invites 409; unknown token 404; revoked/expired/reused 409 |
+| Accept paths | tests | anonymous → `created` + working tokens; signed-in → `linked` with `tokens: null`; wrong signed-in email 403; existing email anonymous 409 |
+| Read-only guarantee | test | member `PUT /plans/{id}` → 404, `DELETE /appointments/{id}` → 404 |
+| Permission scoping | test | plans off → `/shared/{id}/plans` 403 with "has not granted access to care plans", reports still 200; removal closes all three |
+| Outsiders | test | non-member 403, anonymous 401 on every shared route and on `/family` |
+| Full suite | `cd backend && ../.venv/bin/python -m pytest -q` | **330 passed, 2 skipped** |
+| Types | `cd web && npm run typecheck` | clean |
+| Lint | `cd web && npm run lint` | No ESLint warnings or errors |
+| Build | `cd web && npm run build` | compiled; `/accept-invite` (3.92 kB) and `/app/family/[ownerId]` (4.23 kB) among 21 routes |
+| Live end-to-end (Next proxy) | login → invite → accept → read shared → revoke | 201 / 200 / `created` with tokens / plans 1 · appointments 1 · reports 0 / permission off → 403 / removal → 403 / anonymous 401 |
+| Route smoke | `curl localhost:3000/...` | `/app/profile` 200, `/accept-invite?token=…` 200, `/app/family/<id>` 200, `/accept-invite` (no token) shows the invalid-link card |
+
+**Not verified:** a rendered screenshot of the new sections. The signed-in family UI renders behind
+the auth gate on the client, and this sandbox has no browser (no Chromium, Playwright CDN
+unreachable), so it is covered by typecheck/lint/build plus the live API contract — not by pixels.

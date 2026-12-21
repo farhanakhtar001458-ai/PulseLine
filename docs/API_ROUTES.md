@@ -153,6 +153,21 @@ Total JSON API routes: **92**. Base path `/api/v1`. All responses use the error 
 | GET | `/api/v1/notifications` | `list_notifications` |
 | POST | `/api/v1/notifications/{notification_id}/read` | `mark_read` |
 
+## family
+
+| Method | Path | Handler |
+| --- | --- | --- |
+| GET | `/api/v1/family` | `family_overview` |
+| GET | `/api/v1/family/invites` | `list_invites` |
+| POST | `/api/v1/family/invites` | `create_invite` |
+| DELETE | `/api/v1/family/invites/{invite_id}` | `revoke_invite` |
+| PATCH | `/api/v1/family/members/{link_id}` | `set_permissions` |
+| DELETE | `/api/v1/family/members/{link_id}` | `remove_member` |
+| POST | `/api/v1/family/invites/accept` | `accept_invite` |
+| GET | `/api/v1/family/shared/{owner_id}/reports` | `shared_reports` |
+| GET | `/api/v1/family/shared/{owner_id}/plans` | `shared_plans` |
+| GET | `/api/v1/family/shared/{owner_id}/appointments` | `shared_appointments` |
+
 ## admin
 
 | Method | Path | Handler |

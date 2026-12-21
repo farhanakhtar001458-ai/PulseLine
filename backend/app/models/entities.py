@@ -408,6 +408,51 @@ class UserExpense(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class FamilyLink(Base):
+    """A one-directional, permissioned read link between two patient accounts.
+
+    The owner (``owner_id``) grants the member (``member_id``) read access to their reports,
+    plans and/or appointments. The member never gains write access: shared views are resolved
+    through this table and every write endpoint keeps scoping to ``user_id == current user``.
+    """
+
+    __tablename__ = "family_links"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "member_id", name="uq_family_link_pair"),
+        Index("ix_family_link_owner", "owner_id"),
+        Index("ix_family_link_member", "member_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    member_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    can_view_reports: Mapped[bool] = mapped_column(Boolean, default=True)
+    can_view_plans: Mapped[bool] = mapped_column(Boolean, default=True)
+    can_view_appointments: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class FamilyInvite(Base):
+    """A single-use, 7-day invitation.
+
+    Only a SHA-256 digest of the invitation token is stored, so a database read cannot replay an
+    invitation. The plaintext token exists once, in the response that created it.
+    """
+
+    __tablename__ = "family_invites"
+    __table_args__ = (Index("ix_family_invite_owner_email", "owner_id", "email"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    accepted_by: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 
