@@ -62,7 +62,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert  # noqa: E402
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
-from app.core.database import SessionLocal, engine, init_db  # noqa: E402
+from app.core.database import SessionLocal, engine  # noqa: E402
 from app.models import Hospital, MedicalRate  # noqa: E402
 
 TODAY = date.today().isoformat()
@@ -243,6 +243,11 @@ def parse_coordinates(value: Any) -> tuple[float | None, float | None, str]:
         return None, None, "out_of_range"
     if lat == 0 and lon == 0:
         return None, None, "null_island"
+    # This source is an India-only directory. Keep the hospital row for text search,
+    # but never publish a coordinate outside India's mainland/island bounding envelope.
+    # Includes Lakshadweep and Andaman & Nicobar Islands.
+    if not (6.0 <= lat <= 38.5 and 68.0 <= lon <= 98.5):
+        return None, None, "outside_india"
     return round(lat, 7), round(lon, 7), "source_coordinates"
 
 
@@ -461,7 +466,9 @@ def build_rate(*, source_name: str, source_url: str, code: str, procedure_name: 
 # ----------------------------------------------------------------------------- parsers
 def parse_hospital_csv(path: Path, source: Source, retrieved_at: str = TODAY) -> tuple[list[dict], dict]:
     rows: list[dict] = []
-    invalid = {"missing_name": 0, "bad_coordinates_kept": 0, "duplicate_external_id": 0,
+    invalid = {"missing_name": 0, "coordinates_missing": 0, "coordinates_unparseable": 0,
+               "coordinates_out_of_range": 0, "coordinates_null_island": 0,
+               "coordinates_outside_india": 0, "duplicate_external_id": 0,
                "implausible_beds": 0, "implausible_established_year": 0}
     seen: set[str] = set()
     with path.open("r", encoding="utf-8-sig", errors="replace", newline="") as handle:
@@ -479,7 +486,7 @@ def parse_hospital_csv(path: Path, source: Source, retrieved_at: str = TODAY) ->
             seen.add(external_id)
             lat, lon, geo_precision = parse_coordinates(raw.get("Location_Coordinates"))
             if lat is None:
-                invalid["bad_coordinates_kept"] += 1
+                invalid[f"coordinates_{geo_precision}"] += 1
             state = clean_text(raw.get("State"), 120)
             district = clean_text(raw.get("District"), 120)
             subdistrict = clean_text(raw.get("Subdistrict"), 120)
@@ -713,10 +720,13 @@ def parse_pmjay_csv(path: Path, source: Source) -> tuple[list[dict], dict]:
             rows.append(build_rate(
                 source_name=source.name, source_url=source.url, code=code, procedure_name=name,
                 category=category, base_amount=amount, specialty=specialty,
-                policy="cghs_2025_reference",
+                policy="none_pmjay_national_package",
                 source_amounts={"pmjay_national_package_amount": amount},
                 inclusions=inclusions,
-                notes="PM-JAY HBP 2022 national package amount; tier/accreditation/ward factors are an indicative CGHS-style reference, not an NHA-published tier rate.",
+                city_tier="N",  # Schema enum: N = national PM-JAY package; no city multiplier applies.
+                accreditation="not_applicable",
+                ward="not_applicable",
+                notes="PM-JAY HBP 2022 package amount retained exactly as published in the source extraction; no CGHS tier, accreditation, or ward multiplier is applied. Source mirror extraction; verify against the current official NHA HBP schedule before clinical or billing use.",
             ))
     return rows, invalid
 
@@ -851,7 +861,6 @@ def upsert(db, model, rows: list[dict], key_fields: tuple[str, ...], batch_size:
         )
         db.execute(statement)
         total += len(chunk)
-    db.commit()
     return total
 
 
@@ -1032,22 +1041,36 @@ def main(argv: list[str] | None = None) -> int:
     hospital_sha = write_backup(hospital_path, hospital_rows)
     rate_sha = write_backup(rate_path, rate_rows)
 
+    # Production ingestion must never bootstrap or mutate the database schema.
+    # The required tables must already exist; schema changes are handled separately.
+    existing_tables = sorted(inspect(engine).get_table_names()) if not args.dry_run else []
+    required_tables = {"hospitals", "medical_rates"}
+    missing_tables = sorted(required_tables - set(existing_tables))
+    if not args.dry_run and missing_tables:
+        raise RuntimeError(
+            "Required ingestion table(s) are missing; refusing schema creation: "
+            + ", ".join(missing_tables)
+        )
+
     db_totals = {"hospitals": 0, "medical_rates": 0}
     if not args.dry_run:
-        init_db()
         db = SessionLocal()
         try:
             db_totals["hospitals"] = upsert(db, Hospital, hospital_rows, ("external_id",))
             db_totals["medical_rates"] = upsert(db, MedicalRate, rate_rows,
                                                 ("source_name", "code", "procedure_name"))
+            # Commit both datasets together: either both imports succeed or neither does.
+            db.commit()
         except Exception:
             db.rollback()
             raise
         finally:
             db.close()
 
-    existing_tables = sorted(inspect(engine).get_table_names())
-    cache_summary = populate_cache(rate_rows, hospital_rows, {})
+    cache_summary = (
+        {"status": "skipped", "reason": "Dry-run mode; no external cache writes performed."}
+        if args.dry_run else populate_cache(rate_rows, hospital_rows, {})
+    )
 
     bhopal = sum(1 for row in hospital_rows
                  if "bhopal" in f"{row.get('city') or ''} {row.get('district') or ''}".lower())
