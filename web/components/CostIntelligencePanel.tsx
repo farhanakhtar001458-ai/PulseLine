@@ -125,7 +125,11 @@ export default function CostIntelligencePanel({
         </div>
       </div>
 
-      {data.message && <DataNote tone="warn">{data.message}</DataNote>}
+      {data.message && (
+        <div className="mt-3">
+          <DataNote tone="warn">{data.message}</DataNote>
+        </div>
+      )}
 
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px] sm:grid-cols-3">
         {[
@@ -207,17 +211,26 @@ export default function CostIntelligencePanel({
 
       {data.provenance.sources.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {data.provenance.sources.slice(0, 4).map((source) => (
-            <a
-              key={source.url || source.publisher || "source"}
-              href={source.url || "#"}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-full border border-line px-2.5 py-1 text-[11px] text-accent hover:underline"
-            >
-              {source.publisher || "source"} ↗
-            </a>
-          ))}
+          {data.provenance.sources.slice(0, 4).map((source, idx) =>
+            source.url ? (
+              <a
+                key={`${source.url}-${idx}`}
+                href={source.url}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-full border border-line px-2.5 py-1 text-[11px] text-accent hover:underline"
+              >
+                {source.publisher || "source"} ↗
+              </a>
+            ) : (
+              <span
+                key={`${source.publisher || "source"}-${idx}`}
+                className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted"
+              >
+                {source.publisher || "source"}
+              </span>
+            )
+          )}
         </div>
       )}
 

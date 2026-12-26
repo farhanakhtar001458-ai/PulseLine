@@ -274,6 +274,7 @@ export default function AssistantPage() {
           role: message.role,
           content: normalizeAnswer(message.content),
           sources: message.sources,
+          cards: message.cards,
           safety_flags: message.safety_flags,
           engine: message.engine,
           language: (detail.language as ChatLanguage) || "en",
@@ -537,8 +538,12 @@ export default function AssistantPage() {
           : "webm";
         const form = new FormData();
         form.append("file", blob, `voice.${extension}`);
+        const sttUrl =
+          language && language !== "auto"
+            ? `/voice/transcribe?language=${encodeURIComponent(language)}`
+            : "/voice/transcribe";
         try {
-          const result = await api<{ transcript: string }>("/voice/transcribe", { method: "POST", body: form });
+          const result = await api<{ transcript: string }>(sttUrl, { method: "POST", body: form });
           if (result.transcript) {
             setVoiceNote(null);
             setInput(result.transcript);
@@ -691,7 +696,10 @@ export default function AssistantPage() {
 
             <button
               type="button"
-              onClick={() => setVoiceModeOpen(true)}
+              onClick={() => {
+                primeVoiceAudio();
+                setVoiceModeOpen(true);
+              }}
               disabled={busy}
               aria-label="Open full-screen voice conversation"
               title="Voice mode — live captions and spoken answers"
@@ -961,7 +969,7 @@ function SidebarContent({
                         type="button"
                         onClick={() => onAskDelete(conversation.id)}
                         aria-label={`Delete conversation ${conversation.title}`}
-                        className="absolute right-1 top-2 inline-flex h-6 w-6 items-center justify-center rounded-md text-muted opacity-100 transition-opacity hover:bg-alert-soft hover:text-alert focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                        className="absolute right-1 top-1 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted opacity-100 transition-opacity hover:bg-alert-soft hover:text-alert focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                       >
                         <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden>
                           <path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6" strokeLinecap="round" />

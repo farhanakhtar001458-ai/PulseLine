@@ -4,6 +4,7 @@ import { Brand } from "@/components/Shell";
 export const dynamic = "force-dynamic";
 
 type Quality = {
+  dataset_version?: string;
   price_records: number;
   services_with_any_price: number;
   catalog_services: number;
@@ -12,69 +13,115 @@ type Quality = {
   known_gaps: string[];
 };
 
-async function loadQuality(): Promise<Quality | null> {
+type DirectoryCities = {
+  total_hospitals?: number;
+  total_cities?: number;
+};
+
+async function loadLandingData(): Promise<{ quality: Quality | null; directory: DirectoryCities | null }> {
   const base = process.env.BACKEND_URL || "http://127.0.0.1:8000";
-  try {
-    const response = await fetch(`${base}/api/v1/costs/data-quality`, { cache: "no-store" });
-    if (!response.ok) return null;
-    return (await response.json()) as Quality;
-  } catch {
-    return null;
-  }
+  const [quality, directory] = await Promise.all([
+    fetch(`${base}/api/v1/costs/data-quality`, { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<Quality>) : null))
+      .catch(() => null),
+    fetch(`${base}/api/v1/hospitals/search/cities?limit=1`, { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<DirectoryCities>) : null))
+      .catch(() => null),
+  ]);
+  return { quality, directory };
 }
 
-const tools = [
+const PILLARS = [
   {
-    title: "Know the price first",
-    body: "Pick MRI, CT, ultrasound, a blood test or a procedure. Get a range built from published provider prices — never an invented number.",
+    eyebrow: "Cost intelligence",
+    title: "Know the price before you go",
+    body: "See published provider price lists where available, CGHS / PM-JAY government schedules nationwide, and labelled modelled estimates across 700+ cities.",
     href: "/app/estimator",
-    cta: "Open estimator",
+    cta: "Open cost estimator",
     icon: <path d="M4 19V9m5 10V5m5 14v-7m5 7V8" strokeLinecap="round" />,
   },
   {
-    title: "Compare the source",
-    body: "Official website, discounted list, third-party directory — each price is labelled, dated and linked so you can check it yourself.",
-    href: "/app/compare",
-    cta: "Compare providers",
+    eyebrow: "Discovery & comparison",
+    title: "Search 30,000+ facilities and compare sources",
+    body: "Filter by city, state, pincode or speciality, then compare centres side by side with source links, verification dates and directions.",
+    href: "/app/directory",
+    cta: "Browse hospital directory",
     icon: <path d="M4 6h7v12H4zM13 6h7v12h-7z" />,
   },
   {
-    title: "Ask in your language",
-    body: "The assistant answers in Hindi, English or Hinglish from PulseLine records. It refuses to diagnose, prescribe or guess a price.",
+    eyebrow: "Bilingual AI assistant",
+    title: "Ask in English, Hindi or Hinglish",
+    body: "Answers pull directly from PulseLine pricing and directory records — with zero diagnosis, zero prescription, and instant 108/112 escalation for emergencies.",
     href: "/app/assistant",
-    cta: "Talk to the assistant",
+    cta: "Open assistant",
     icon: <path d="M4 5h16v11H9l-5 4V5Z" />,
   },
   {
-    title: "Read the report calmly",
-    body: "Upload a lab PDF, see extracted values beside their printed reference ranges, and get a plain-language explanation.",
+    eyebrow: "Reports, plans & family",
+    title: "Read lab reports and share care plans safely",
+    body: "Offline PaddleOCR extracts values beside printed reference ranges. Track budgets, export CSV/PDF, and grant read-only family access.",
     href: "/app/reports",
     cta: "Open report reader",
     icon: <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h4" strokeLinecap="round" />,
   },
 ];
 
-const samples = [
-  ["Choice Pathlab", "₹4,098", "own website · discounted list"],
-  ["Mediscan Centre", "₹6,000", "directory listing"],
-  ["Sanket MRI Centre", "₹6,000", "directory listing"],
+const EVIDENCE_TIERS = [
+  {
+    label: "Published provider price",
+    badge: "bg-mint-soft text-mint border-mint/25",
+    desc: "Direct from a provider's website, rate list or verified quote — URL, protocol and date attached.",
+  },
+  {
+    label: "Government reference rate",
+    badge: "bg-info-soft text-info border-info/25",
+    desc: "CGHS / PM-JAY schedule rate. A national public benchmark, never treated as a private quote.",
+  },
+  {
+    label: "Modelled estimate",
+    badge: "bg-gold-soft text-gold border-gold/25",
+    desc: "Schedule × city tier × facility type ±18% when no direct provider quote exists in your city.",
+  },
+  {
+    label: "No price on record",
+    badge: "bg-canvas text-muted border-line",
+    desc: "Shown openly whenever data is missing — PulseLine never fills a gap with a guess.",
+  },
 ];
 
+const fmt = (n: number) => new Intl.NumberFormat("en-IN").format(n);
+
 export default async function Landing() {
-  const quality = await loadQuality();
+  const { quality, directory } = await loadLandingData();
+
+  const metrics = [
+    ["Hospitals listed", directory?.total_hospitals ? fmt(directory.total_hospitals) : "30,292"],
+    ["Cities & districts", directory?.total_cities ? fmt(directory.total_cities) : "703"],
+    ["Services tracked", quality ? fmt(quality.catalog_services) : "87"],
+    ["Published prices", quality ? fmt(quality.price_records) : "—"],
+  ];
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/80 backdrop-blur-xl">
+    <div className="min-h-screen bg-canvas">
+      <header className="sticky top-0 z-40 border-b border-line/80 bg-surface/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] w-full max-w-[1200px] items-center justify-between px-5">
           <Brand />
-          <nav className="flex items-center gap-2">
-            <Link href="/login" className="hidden rounded-lg px-3.5 py-2 text-[13.5px] font-medium text-muted hover:bg-surface hover:text-ink sm:block">
+          <nav aria-label="Primary" className="flex items-center gap-2">
+            <Link
+              href="/estimator"
+              className="hidden rounded-lg px-3 py-2 text-[13.5px] font-medium text-muted transition-colors hover:bg-canvas hover:text-ink md:block focus-ring"
+            >
+              Quick estimator
+            </Link>
+            <Link
+              href="/login"
+              className="rounded-lg px-3.5 py-2 text-[13.5px] font-medium text-muted transition-colors hover:bg-canvas hover:text-ink focus-ring"
+            >
               Sign in
             </Link>
             <Link
               href="/register"
-              className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-accent-deep"
+              className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-accent-deep focus-ring"
             >
               Create account
             </Link>
@@ -83,126 +130,133 @@ export default async function Landing() {
       </header>
 
       <main className="mx-auto w-full max-w-[1200px] px-5">
-        <section className="grid gap-10 py-10 md:grid-cols-[1.1fr_0.9fr] md:items-center md:py-16">
+        {/* ---------------------------------------------------------------- Hero */}
+        <section className="grid gap-10 py-10 md:grid-cols-[1.12fr_0.88fr] md:items-center md:py-16">
           <div className="animate-fade-up">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[11px] font-semibold text-muted shadow-card">
-              <span className="h-1.5 w-1.5 rounded-full bg-mint" />
-              Bhopal · launch city
-              <span className="text-line">|</span>
-              Verified price records
+            <div className="mb-5 inline-flex flex-wrap items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[11.5px] font-medium text-muted shadow-card">
+              <span className="h-1.5 w-1.5 rounded-full bg-mint" aria-hidden />
+              <span className="font-semibold text-ink">All-India directory &amp; benchmarks</span>
+              <span className="text-line" aria-hidden>|</span>
+              <span>Published prices: Bhopal &amp; Nagpur</span>
             </div>
-            <h1 className="font-display text-[38px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[54px]">
-              Healthcare costs,
-              <span className="block text-accent">
-                without the surprise.
-              </span>
+
+            <h1 className="font-display text-[36px] font-semibold leading-[1.06] tracking-[-0.03em] text-ink sm:text-[52px]">
+              India&apos;s evidence-first
+              <span className="block text-accent">healthcare cost guide.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-              PulseLine turns publicly published hospital and diagnostic price lists into a range you can
-              check — with the provider, protocol, date and source attached. No invented prices, no fake
-              ratings, no diagnostic claims.
+
+            <p className="mt-5 max-w-xl text-[15.5px] leading-relaxed text-muted">
+              Know what a scan, blood test or procedure could cost, compare facilities with real source
+              links, and read lab reports calmly — in English, Hindi or Hinglish. No invented prices, no
+              ranking by cost, no diagnosis.
             </p>
+
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
-                href="/app/estimator"
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-5 text-[14px] font-semibold text-white transition-colors hover:bg-accent-deep"
+                href="/estimator"
+                className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent px-5 text-[14.5px] font-semibold text-white transition-colors hover:bg-accent-deep focus-ring"
               >
-                Estimate a cost in Bhopal
+                Try the cost estimator
                 <span aria-hidden>→</span>
               </Link>
               <Link
-                href="/register"
-                className="inline-flex h-11 items-center rounded-lg border border-line bg-surface px-5 text-[14px] font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-mint-soft/60"
+                href="/app/directory"
+                className="inline-flex h-12 items-center rounded-xl border border-line bg-surface px-5 text-[14.5px] font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-mint-soft/50 focus-ring"
               >
-                Create a free account
+                Search hospitals
               </Link>
             </div>
 
-            <dl className="mt-9 grid max-w-lg grid-cols-3 gap-4 border-t border-line pt-5">
-              {[
-                ["Price records", quality ? String(quality.price_records) : "—"],
-                ["Tests & procedures", quality ? String(quality.catalog_services) : "—"],
-                ["From official sites", quality ? String(quality.official_records) : "—"],
-              ].map(([label, value]) => (
+            <dl className="mt-9 grid max-w-xl grid-cols-2 gap-4 border-t border-line pt-5 sm:grid-cols-4">
+              {metrics.map(([label, value]) => (
                 <div key={label}>
-                  <dt className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</dt>
-                  <dd className="tabular mt-1 font-display text-[24px] font-semibold tracking-[-0.02em] text-ink">{value}</dd>
+                  <dt className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-muted">{label}</dt>
+                  <dd className="tabular mt-1 font-display text-[22px] font-semibold tracking-[-0.02em] text-ink">
+                    {value}
+                  </dd>
                 </div>
               ))}
             </dl>
           </div>
 
-          <div className="relative animate-fade-up">
-            <div className="relative rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          {/* Right proof card */}
+          <div className="animate-fade-up">
+            <div className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-accent-deep">
-                    <span className="h-1.5 w-1.5 rounded-full bg-mint" />
-                    Verified sample
+                  <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-accent-deep">
+                    <span className="h-1.5 w-1.5 rounded-full bg-mint" aria-hidden />
+                    Four evidence tiers
                   </p>
-                  <p className="mt-2 text-[13px] font-semibold text-ink">MRI Brain Plain · Bhopal</p>
-                  <p className="tabular mt-1 font-display text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink">
-                    ₹4,098<span className="text-[18px] font-semibold text-muted"> – ₹6,000</span>
+                  <h2 className="mt-2.5 font-display text-[19px] font-semibold tracking-[-0.02em] text-ink">
+                    Every figure shows its working
+                  </h2>
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+                    PulseLine never blends published quotes, government rates and modelled estimates into one
+                    unlabelled number.
                   </p>
                 </div>
-                <span className="rounded-full border border-gold/25 bg-gold-soft px-2.5 py-1 text-[10px] font-bold text-[#8a4b05]">
-                  Medium
-                </span>
               </div>
 
-              <div className="mt-5 space-y-2">
-                {samples.map(([name, price, source]) => (
-                  <div key={name} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-canvas/60 px-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="truncate text-[12.5px] font-semibold text-ink">{name}</p>
-                      <p className="truncate text-[10.5px] text-muted">{source}</p>
-                    </div>
-                    <p className="tabular shrink-0 text-[13px] font-bold text-ink">{price}</p>
-                  </div>
+              <ul className="mt-5 space-y-2.5">
+                {EVIDENCE_TIERS.map((tier) => (
+                  <li key={tier.label} className="rounded-xl border border-line bg-canvas/70 px-3.5 py-3">
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold ${tier.badge}`}
+                    >
+                      {tier.label}
+                    </span>
+                    <p className="mt-1.5 text-[12px] leading-relaxed text-muted">{tier.desc}</p>
+                  </li>
                 ))}
-              </div>
+              </ul>
 
-              <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
-                <p className="text-[10.5px] text-muted">3 providers · 1 official · 2 directory</p>
-                <span className="text-[10.5px] font-semibold text-accent">Source attached →</span>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[11.5px]">
+                <span className="text-muted">
+                  Dataset: <span className="font-medium text-ink">{quality?.dataset_version || "india-live"}</span>
+                </span>
+                <Link href="/app/rates" className="font-semibold text-accent hover:text-accent-deep focus-ring">
+                  Explore CGHS / PM-JAY rates →
+                </Link>
               </div>
             </div>
-            <p className="mt-3 text-center text-[10.5px] text-muted">
-              Illustrative row from the PulseLine dataset · collected 20 Dec 2026
-            </p>
           </div>
         </section>
 
+        {/* ---------------------------------------------------------------- Four Pillars */}
         <section className="pb-12">
-          <div className="mb-4 flex items-end justify-between gap-3">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent">One workspace</p>
               <h2 className="mt-1 font-display text-[24px] font-semibold tracking-[-0.025em] text-ink sm:text-[28px]">
-                Four ways to take control
+                Built around the questions patients actually ask
               </h2>
             </div>
-            <p className="hidden max-w-xs text-right text-[11.5px] leading-relaxed text-muted sm:block">
-              Same verified dataset behind every tool.
-            </p>
+            <Link href="/register" className="text-[13px] font-semibold text-accent hover:text-accent-deep focus-ring">
+              Free account for plans &amp; reports →
+            </Link>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            {tools.map((tool) => (
+          <div className="grid gap-3.5 md:grid-cols-2">
+            {PILLARS.map((tool) => (
               <Link
                 key={tool.title}
                 href={tool.href}
-                className="group rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-accent/35 hover:bg-mint-soft/20"
+                className="group rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-accent/40 hover:bg-mint-soft/20 focus-ring"
               >
                 <div className="flex items-start gap-3.5">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-mint-soft text-accent-deep">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mint-soft text-accent-deep">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7">
                       {tool.icon}
                     </svg>
                   </span>
-                  <div>
-                    <h3 className="font-display text-[16.5px] font-semibold tracking-[-0.015em] text-ink">{tool.title}</h3>
-                    <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{tool.body}</p>
-                    <span className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-accent">
+                  <div className="min-w-0">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted">{tool.eyebrow}</p>
+                    <h3 className="mt-0.5 font-display text-[17px] font-semibold tracking-[-0.015em] text-ink">
+                      {tool.title}
+                    </h3>
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{tool.body}</p>
+                    <span className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
                       {tool.cta}
                       <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
                     </span>
@@ -213,26 +267,23 @@ export default async function Landing() {
           </div>
         </section>
 
-        <section className="mb-10 overflow-hidden rounded-2xl border border-line bg-surface">
-          <div className="grid gap-7 px-5 py-7 sm:px-7 md:grid-cols-[1fr_1fr] md:items-center">
-            <div>
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-accent">The rules we build by</p>
-              <h2 className="mt-2 max-w-md font-display text-[24px] font-semibold leading-tight tracking-[-0.025em] text-ink">
-                A healthcare cost layer that shows its working.
-              </h2>
-              <p className="mt-2.5 max-w-md text-[13px] leading-relaxed text-muted">
-                If the evidence is thin, PulseLine says so instead of filling the gap with a guess.
-              </p>
-            </div>
-            <ul className="grid gap-2 text-[12.5px] leading-relaxed text-[#3f5459]">
+        {/* ---------------------------------------------------------------- Safety & honesty */}
+        <section className="mb-12 grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-accent">Safety &amp; integrity</p>
+            <h2 className="mt-1.5 font-display text-[21px] font-semibold tracking-[-0.02em] text-ink">
+              Rules we refuse to break
+            </h2>
+            <ul className="mt-4 space-y-2 text-[13px] leading-relaxed text-ink/85">
               {[
-                "No diagnosis, prescription or invented rating.",
-                "No price without a source URL and retrieval date.",
-                "No city average built from one clinic’s rate.",
-                "No claim of live bed availability.",
+                "No diagnosis, prescription or clinical risk score.",
+                "No price without a source URL, retrieval date or benchmark label.",
+                "No city average built from fewer than 3 distinct providers.",
+                "No claim of live bed, ICU or ambulance availability.",
+                "Emergencies bypass AI and route straight to 108 / 112.",
               ].map((item) => (
-                <li key={item} className="flex gap-2.5 rounded-lg border border-line bg-canvas px-3.5 py-2.5">
-                  <svg viewBox="0 0 16 16" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <li key={item} className="flex gap-2.5 rounded-xl border border-line bg-canvas px-3.5 py-2.5">
+                  <svg viewBox="0 0 16 16" className="mt-0.5 h-4 w-4 shrink-0 text-mint" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
                     <path d="m3 8.5 3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                   {item}
@@ -240,41 +291,54 @@ export default async function Landing() {
               ))}
             </ul>
           </div>
-        </section>
 
-        <section className="mb-12 rounded-2xl border border-line bg-surface px-5 py-7 sm:px-7">
-          <div className="grid gap-7 md:grid-cols-[1fr_1fr] md:items-center">
+          <div className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 sm:p-6">
             <div>
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-muted">Where we are today</p>
-              <h2 className="mt-1.5 font-display text-[21px] font-semibold tracking-[-0.02em] text-ink">Built for Bhopal first</h2>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">Known limits today</p>
+              <h2 className="mt-1.5 font-display text-[21px] font-semibold tracking-[-0.02em] text-ink">
+                Honest about what is still growing
+              </h2>
               <p className="mt-2 text-[13px] leading-relaxed text-muted">
-                Add a city by adding attributable price records. The estimator, comparison and assistant all
-                read from the same verified dataset.
+                The national directory and CGHS/PM-JAY benchmarks cover India. Verified provider price lists
+                expand city by city — currently Bhopal and Nagpur — and our ML cost model stays gated until
+                300+ verified records exist.
               </p>
-            </div>
-            <div className="rounded-2xl border border-line bg-canvas/60 p-4">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted">Known gaps in this release</p>
-              <ul className="mt-2.5 space-y-2 text-[11.5px] leading-relaxed text-muted">
+              <ul className="mt-4 space-y-2 text-[12px] leading-relaxed text-muted">
                 {(quality?.known_gaps || [
-                  "Procedure package prices are not published by the providers researched.",
-                  "Pathology coverage is one provider’s list, so city ranges are marked insufficient.",
-                  "Provider coordinates are approximate locality centroids.",
+                  "Procedure package prices are not published by most providers researched.",
+                  "Pathology coverage is limited to verified provider rate lists.",
+                  "Directory coordinates are approximate locality centroids until surveyed.",
                 ]).map((gap) => (
                   <li key={gap} className="flex gap-2">
-                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gold" />
+                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" aria-hidden />
                     {gap}
                   </li>
                 ))}
               </ul>
             </div>
+            <div className="mt-5 rounded-xl border border-alert/25 bg-alert-soft px-4 py-3 text-[12.5px] text-alert">
+              <strong>Medical emergency?</strong> Do not compare prices — call{" "}
+              <a href="tel:108" className="underline font-semibold">108</a> or{" "}
+              <a href="tel:112" className="underline font-semibold">112</a> immediately.
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-line bg-surface/50 py-7">
-        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 text-[11.5px] text-muted">
-          <span>© 2026 PulseLine · Bhopal, Madhya Pradesh</span>
-          <span>Emergency: 108 · 112 · Tele-MANAS 14416</span>
+      <footer className="border-t border-line bg-surface py-8">
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-4 px-5 text-[12px] text-muted">
+          <div>
+            <p className="font-semibold text-ink">PulseLine</p>
+            <p className="mt-0.5">© 2026 PulseLine · Navigation &amp; cost transparency only, not medical advice.</p>
+          </div>
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-4">
+            <Link href="/estimator" className="hover:text-ink focus-ring">Estimator</Link>
+            <Link href="/app/directory" className="hover:text-ink focus-ring">Directory</Link>
+            <Link href="/app/rates" className="hover:text-ink focus-ring">CGHS / PM-JAY</Link>
+            <Link href="/privacy" className="hover:text-ink focus-ring">Privacy</Link>
+            <Link href="/terms" className="hover:text-ink focus-ring">Terms</Link>
+            <span className="font-medium text-alert">Emergency: 108 · 112 · Tele-MANAS 14416</span>
+          </nav>
         </div>
       </footer>
     </div>

@@ -21,19 +21,23 @@ router = APIRouter(prefix="/costs", tags=["costs"])
 settings = get_settings()
 
 CATALOG_NOTES = [
-    "Prices are attributable public records collected for Bhopal. Nothing in this catalogue is estimated.",
+    "Published provider prices are attributable public records (currently Bhopal and Nagpur). Nothing in this catalogue is invented.",
     "Protocols are kept separate: screening, plain, contrast and specialised scans are different services.",
     "Where a provider does not publish a price, the service is still listed but shows no price record.",
     "Third-party directory prices are labelled and never presented as provider quotations.",
-    "Outside Bhopal, the estimator shows CGHS/PM-JAY government benchmarks and directory "
-    "counts for the selected state; it never extrapolates Bhopal provider prices.",
+    "Outside cities with published provider prices, the estimator shows CGHS/PM-JAY government benchmarks and "
+    "labelled modelled estimates across India's 703 cities/districts.",
 ]
 
 BENCHMARK_STATES_NOTE = (
-    "Provider-published prices are Bhopal-only. For any other state PulseLine shows the closest "
-    "CGHS/PM-JAY government reference rate plus the number of directory facilities, always "
+    "Provider-published prices cover Bhopal and Nagpur today. For other cities/states PulseLine shows "
+    "the closest CGHS/PM-JAY government reference rate plus directory facility counts — always "
     "labelled and never merged into a provider-price range."
 )
+
+
+def _escape_like(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 @router.get("/catalog", response_model=CatalogResponse)
@@ -48,7 +52,7 @@ def catalog(db: Session = Depends(get_db)):
         services=[ServiceOut.model_validate(s) for s in services],
         locations=locations,
         currency="INR",
-        dataset_version="bhopal-2026-12-20",
+        dataset_version="india-2026-12-26",
         notes=CATALOG_NOTES,
         states=national_benchmark_service.state_counts(db),
         specialities=national_benchmark_service.speciality_counts(db),
@@ -78,7 +82,7 @@ def national_benchmark(
 ):
     """Government benchmark + directory counts for a state or for all of India.
 
-    Outside Bhopal PulseLine has no attributable provider prices, so this endpoint answers
+    Where PulseLine has no attributable provider prices, this endpoint answers
     with the closest CGHS/PM-JAY schedule rate (labelled, with source) and the number of
     directory facilities in the requested state. It never computes a market range.
     """
@@ -155,17 +159,19 @@ def reference_rates(
     filter_params: dict = {}
     if q and q.strip():
         conditions.append(
-            "(procedure_name ILIKE :pattern OR code ILIKE :pattern OR specialty ILIKE :pattern "
-            "OR source_name ILIKE :pattern)"
+            "(LOWER(procedure_name) LIKE LOWER(:pattern) ESCAPE '\\' "
+            "OR LOWER(code) LIKE LOWER(:pattern) ESCAPE '\\' "
+            "OR LOWER(specialty) LIKE LOWER(:pattern) ESCAPE '\\' "
+            "OR LOWER(source_name) LIKE LOWER(:pattern) ESCAPE '\\')"
         )
-        filter_params["pattern"] = f"%{q.strip()}%"
+        filter_params["pattern"] = f"%{_escape_like(q.strip())}%"
     if category and category.strip():
         conditions.append("LOWER(category) = LOWER(:category)")
         filter_params["category"] = category.strip()
     where_sql = (" WHERE " + " AND ".join(conditions)) if conditions else ""
-    total = db.execute(
+    total = int(db.execute(
         sql_text("SELECT COUNT(*) FROM medical_rates" + where_sql), filter_params
-    ).scalar_one()
+    ).scalar_one())
     rows = db.execute(
         sql_text(
             "SELECT id, source_name, source_url, code, procedure_name, category, specialty, "
@@ -181,14 +187,15 @@ def reference_rates(
         sql_text("SELECT category, COUNT(*) AS records FROM medical_rates "
                  "GROUP BY category ORDER BY category")
     ).mappings().all()
+    total_records = total if not conditions else int(sum(int(r["records"]) for r in categories))
     return {
         "results": [dict(row) for row in rows],
         "count": len(rows),
-        "total": int(total),
+        "total": total,
         "limit": limit,
         "offset": offset,
         "has_more": offset + len(rows) < total,
-        "total_records": int(db.execute(sql_text("SELECT COUNT(*) FROM medical_rates")).scalar_one()),
+        "total_records": total_records,
         "categories": [{"category": row["category"], "records": int(row["records"])} for row in categories],
         "note": (
             "CGHS/PM-JAY amounts are government reference/package rates, not a confirmed quote from "
@@ -210,10 +217,11 @@ def all_provider_records(
     filter_params: dict = {}
     if q and q.strip():
         conditions.append(
-            "(p.name ILIKE :pattern OR s.name ILIKE :pattern OR pr.service_name_raw ILIKE :pattern "
-            ")"
+            "(LOWER(p.name) LIKE LOWER(:pattern) ESCAPE '\\' "
+            "OR LOWER(s.name) LIKE LOWER(:pattern) ESCAPE '\\' "
+            "OR LOWER(pr.service_name_raw) LIKE LOWER(:pattern) ESCAPE '\\')"
         )
-        filter_params["pattern"] = f"%{q.strip()}%"
+        filter_params["pattern"] = f"%{_escape_like(q.strip())}%"
     if category and category.strip():
         conditions.append("LOWER(pr.service_category) = LOWER(:category)")
         filter_params["category"] = category.strip()
@@ -222,9 +230,9 @@ def all_provider_records(
         " FROM pricing_records pr JOIN providers p ON p.id = pr.provider_id "
         "JOIN services s ON s.id = pr.service_id"
     )
-    total = db.execute(
+    total = int(db.execute(
         sql_text("SELECT COUNT(*)" + from_sql + where_sql), filter_params
-    ).scalar_one()
+    ).scalar_one())
     rows = db.execute(
         sql_text(
             "SELECT pr.id, pr.service_name_raw, pr.service_category, pr.standard_price, "
@@ -241,14 +249,15 @@ def all_provider_records(
         sql_text("SELECT service_category AS category, COUNT(*) AS records FROM pricing_records "
                  "GROUP BY service_category ORDER BY service_category")
     ).mappings().all()
+    total_records = total if not conditions else int(sum(int(r["records"]) for r in categories))
     return {
         "results": [dict(row) for row in rows],
         "count": len(rows),
-        "total": int(total),
+        "total": total,
         "limit": limit,
         "offset": offset,
         "has_more": offset + len(rows) < total,
-        "total_records": int(db.execute(sql_text("SELECT COUNT(*) FROM pricing_records")).scalar_one()),
+        "total_records": total_records,
         "categories": [{"category": row["category"], "records": int(row["records"])} for row in categories],
         "note": (
             "These are provider-attributed published/listed prices. Verification status and source type "

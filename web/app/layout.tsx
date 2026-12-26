@@ -10,9 +10,9 @@ import { AuthProvider } from "@/lib/auth";
 import { LangProvider } from "@/lib/i18n";
 
 export const metadata: Metadata = {
-  title: "PulseLine — clinical cost intelligence for Bhopal",
+  title: "PulseLine — Evidence-First Healthcare Cost & Care Navigator",
   description:
-    "Estimate medical costs from attributable provider price lists, compare centres, ask a guarded healthcare assistant and plan care. Bhopal, Madhya Pradesh.",
+    "Check attributable hospital and diagnostic prices, CGHS/PM-JAY benchmarks, 30,292+ facilities across 703 Indian cities, lab report reading aids, and Hindi/English/Hinglish care guidance.",
   robots: { index: true, follow: true },
 };
 

@@ -78,7 +78,37 @@ function friendlyUnexpectedMessage(status: number): string {
   return `The server returned an unexpected response (${status}).`;
 }
 
-export async function api<T>(path: string, options: Options = {}): Promise<T> {
+let refreshInFlight: Promise<Tokens | null> | null = null;
+
+async function refreshTokensOnce(): Promise<Tokens | null> {
+  if (refreshInFlight) return refreshInFlight;
+  const existing = getTokens();
+  if (!existing?.refresh_token) return null;
+  refreshInFlight = (async () => {
+    try {
+      const response = await fetch("/api/v1/auth/refresh", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: existing.refresh_token }),
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setTokens(null);
+        return null;
+      }
+      const next = (await response.json()) as Tokens;
+      setTokens(next);
+      return next;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}
+
+export async function api<T>(path: string, options: Options = {}, _retried = false): Promise<T> {
   const { body, auth = true, headers, ...rest } = options;
   const finalHeaders: Record<string, string> = {
     Accept: "application/json",
@@ -112,6 +142,11 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     });
   }
 
+  if (response.status === 401 && auth && !_retried && !path.startsWith("/auth/")) {
+    const refreshed = await refreshTokensOnce();
+    if (refreshed) return api<T>(path, options, true);
+  }
+
   if (response.status === 204) return undefined as T;
 
   const contentType = response.headers.get("content-type") || "";
@@ -135,17 +170,32 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   return data as T;
 }
 
-export async function downloadFile(path: string, filename: string) {
+export async function downloadFile(path: string, filename: string, _retried = false): Promise<void> {
   const tokens = getTokens();
   const response = await fetch(`/api/v1${path}`, {
     headers: tokens?.access_token ? { Authorization: `Bearer ${tokens.access_token}` } : {},
   });
-  if (!response.ok) throw new ApiError(response.status, { code: "download_failed", message: "Download failed" });
+  if (response.status === 401 && !_retried) {
+    const refreshed = await refreshTokensOnce();
+    if (refreshed) return downloadFile(path, filename, true);
+  }
+  if (!response.ok) {
+    let message = `Download failed (${response.status}).`;
+    try {
+      const data = await response.json();
+      if (data?.error?.message) message = String(data.error.message);
+    } catch {
+      /* non-JSON body */
+    }
+    throw new ApiError(response.status, { code: "download_failed", message });
+  }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

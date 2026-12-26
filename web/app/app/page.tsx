@@ -27,7 +27,7 @@ const TASKS = [
   {
     href: "/app/finder",
     label: "Find care nearby",
-    body: "Diagnostic centres and hospitals around a Bhopal locality, with directions.",
+    body: "Search 30,292+ hospitals across 703 cities and districts, with phone numbers and directions.",
     cta: "Find a facility",
     icon: "M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
   },
@@ -90,7 +90,7 @@ export default function DashboardPage() {
       {/* ------------------------------------------------------------------ header */}
       <section aria-labelledby="home-title">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="accent" dot>Bhopal · launch city</Badge>
+          <Badge tone="accent" dot>All-India · 703 cities</Badge>
           <span className="text-[12px] text-muted">
             {today.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
           </span>
@@ -243,7 +243,13 @@ export default function DashboardPage() {
                          aria-label={`${Math.round(activePlan.totals.progress_percent)} percent of budget used`}>
                       <div
                         className={activePlan.totals.progress_percent > 100 ? "h-full bg-alert" : "h-full bg-accent"}
-                        style={{ width: `${Math.min(100, Math.max(2, activePlan.totals.progress_percent))}%` }}
+                        style={{
+                          width: `${
+                            activePlan.totals.progress_percent > 0
+                              ? Math.min(100, Math.max(2, activePlan.totals.progress_percent))
+                              : 0
+                          }%`,
+                        }}
                       />
                     </div>
                     {activePlan.totals.remaining != null && (

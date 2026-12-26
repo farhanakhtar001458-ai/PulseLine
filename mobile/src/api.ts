@@ -39,8 +39,32 @@ export class MobileApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}) {
-  const { method = "GET", body, auth = true } = options;
+async function refreshTokensOnce(): Promise<Tokens | null> {
+  const existing = await loadTokens();
+  if (!existing?.refresh_token) return null;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: existing.refresh_token }),
+    });
+    if (!res.ok) {
+      await saveTokens(null);
+      return null;
+    }
+    const next = (await res.json()) as Tokens;
+    await saveTokens(next);
+    return next;
+  } catch {
+    return null;
+  }
+}
+
+async function request<T>(
+  path: string,
+  options: { method?: string; body?: unknown; auth?: boolean; _retried?: boolean } = {}
+): Promise<T> {
+  const { method = "GET", body, auth = true, _retried = false } = options;
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined && !(body instanceof FormData)) headers["Content-Type"] = "application/json";
   if (auth) {
@@ -52,7 +76,21 @@ async function request<T>(path: string, options: { method?: string; body?: unkno
     headers,
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
   });
+  if (response.status === 401 && auth && !_retried) {
+    const refreshed = await refreshTokensOnce();
+    if (refreshed) return request<T>(path, { ...options, _retried: true });
+  }
   if (response.status === 204) return undefined as T;
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new MobileApiError(
+      response.status,
+      "unexpected_response",
+      response.status >= 500
+        ? "PulseLine server is temporarily unavailable. Please try again."
+        : `Unexpected response (${response.status}).`
+    );
+  }
   const data = await response.json();
   if (!response.ok) {
     const error = data?.error ?? { code: "request_failed", message: "Request failed" };

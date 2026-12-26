@@ -3,7 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -72,6 +72,19 @@ class Settings(BaseSettings):
     min_providers_for_range: int = 3
     price_freshness_days: int = 180
     max_report_upload_mb: int = 10
+
+    @model_validator(mode="after")
+    def validate_production_settings(self) -> "Settings":
+        if self.environment.lower() == "production":
+            if self.jwt_secret == "dev-only-insecure-secret-change-me" or len(self.jwt_secret) < 32:
+                raise ValueError(
+                    "JWT_SECRET must be explicitly set to a strong random secret (>=32 chars) in production."
+                )
+            if self.database_url.startswith("sqlite"):
+                raise ValueError(
+                    "DATABASE_URL must point to PostgreSQL in production (SQLite is for local development)."
+                )
+        return self
 
     @property
     def is_sqlite(self) -> bool:

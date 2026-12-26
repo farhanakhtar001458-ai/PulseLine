@@ -19,7 +19,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.api.v1.plans import _plan_payload
@@ -306,19 +306,41 @@ def accept_invite(payload: FamilyInviteAccept, request: Request,
         db.add(ConsentRecord(user_id=user.id, consent_type="ai_processing", granted=False))
         db.add(ConsentRecord(user_id=user.id, consent_type="report_analysis", granted=False))
         created = True
+        from app.config import get_settings
         tokens = TokenPair(
             access_token=create_access_token(user.id, user.role),
             refresh_token=create_refresh_token(user.id, user.role),
-            expires_in=60 * 60,
+            expires_in=get_settings().access_token_minutes * 60,
         )
 
-    link = _link_for(db, owner.id, user.id) or FamilyLink(owner_id=owner.id, member_id=user.id)
-    if link.id is None:
+    existing_link = _link_for(db, owner.id, user.id)
+    if existing_link is None:
+        current_count = int(
+            db.scalar(
+                select(func.count()).select_from(FamilyLink).where(FamilyLink.owner_id == owner.id)
+            )
+            or 0
+        )
+        if current_count >= MAX_MEMBERS:
+            raise Conflict(f"This account already has the maximum of {MAX_MEMBERS} family members")
+        link = FamilyLink(owner_id=owner.id, member_id=user.id)
         db.add(link)
         db.flush()
+    else:
+        link = existing_link
 
-    invite.accepted_at = _now()
-    invite.accepted_by = user.id
+    claimed = db.execute(
+        update(FamilyInvite)
+        .where(
+            FamilyInvite.id == invite.id,
+            FamilyInvite.accepted_at.is_(None),
+            FamilyInvite.revoked_at.is_(None),
+        )
+        .values(accepted_at=_now(), accepted_by=user.id)
+    )
+    if claimed.rowcount != 1:
+        db.rollback()
+        raise Conflict("This invitation has already been used or revoked")
     write_audit(db, actor_id=user.id, action="family.accept", entity="family_invite",
                 entity_id=invite.id, meta={"owner_id": owner.id, "created_account": created},
                 ip=client_ip(request))

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -38,13 +40,48 @@ logger = logging.getLogger("pulseline")
 
 settings = get_settings()
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    from app.models import Provider
+
+    with SessionLocal() as db:
+        if not db.scalar(select(func.count()).select_from(Provider)):
+            if settings.environment != "production":
+                from app.scripts.seed import seed_all
+
+                result = seed_all(verbose=False)
+                logger.info("seeded development dataset: %s", result)
+            else:
+                logger.warning("Production database has no providers. Run the seed/import job manually.")
+    from app.services import sarvam_service
+
+    voice_health = sarvam_service.health()
+    if voice_health["configured"]:
+        logger.info(
+            "Sarvam voice ready (stt=%s, tts=%s, speaker=%s)",
+            voice_health["stt_model"], voice_health["tts_model"], voice_health["tts_speaker"],
+        )
+    else:
+        logger.warning(
+            "Sarvam voice disabled: missing environment variable(s) %s. "
+            "Voice endpoints return 503 with provider_unavailable until SARVAM_API_KEY is set.",
+            ", ".join(voice_health["missing_env"]),
+        )
+    logger.info("PulseLine API ready (environment=%s, ai=%s)", settings.environment, settings.ai_status())
+    yield
+    sarvam_service.close()
+
+
 app = FastAPI(
     title=settings.app_name,
-    version="1.0.0",
+    version="2.0.0",
+    lifespan=lifespan,
     description=(
-        "Healthcare navigation, attributable medical cost estimation and provider discovery for "
-        "Bhopal, Madhya Pradesh. Prices are never invented: every figure is traceable to a source URL "
-        "with a verification status. Medical content is navigation guidance, not diagnosis."
+        "India's evidence-first healthcare cost estimation, provider discovery and navigation API. "
+        "Every published price traces to a source URL and verification status; government CGHS/PM-JAY "
+        "benchmarks and modelled estimates are explicitly separated. Navigation guidance only, not diagnosis."
     ),
     docs_url="/docs",
     redoc_url="/redoc",
@@ -96,51 +133,13 @@ for router in (auth.router, users.router, hospitals.router, costs.router,
 app.include_router(health.router)
 
 
-@app.on_event("startup")
-def startup() -> None:
-    init_db()
-    from app.models import Provider
-
-    with SessionLocal() as db:
-        if not db.scalar(select(func.count()).select_from(Provider)):
-            if settings.environment != "production":
-                from app.scripts.seed import seed_all
-
-                result = seed_all(verbose=False)
-                logger.info("seeded development dataset: %s", result)
-            else:
-                logger.warning("Production database has no providers. Run the seed/import job manually.")
-    from app.services import sarvam_service
-
-    voice = sarvam_service.health()
-    if voice["configured"]:
-        logger.info(
-            "Sarvam voice ready (stt=%s, tts=%s, speaker=%s)",
-            voice["stt_model"], voice["tts_model"], voice["tts_speaker"],
-        )
-    else:
-        logger.warning(
-            "Sarvam voice disabled: missing environment variable(s) %s. "
-            "Voice endpoints return 503 with provider_unavailable until SARVAM_API_KEY is set.",
-            ", ".join(voice["missing_env"]),
-        )
-    logger.info("PulseLine API ready (environment=%s, ai=%s)", settings.environment, settings.ai_status())
-
-
-@app.on_event("shutdown")
-def shutdown() -> None:
-    from app.services import sarvam_service
-
-    sarvam_service.close()
-
-
 @app.get("/", include_in_schema=False)
 def root():
     return {
         "service": "PulseLine API",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "docs": "/docs",
         "health": "/api/v1/health",
-        "city": "Bhopal, Madhya Pradesh",
+        "coverage": "All-India directory & CGHS/PM-JAY benchmarks; published provider prices in Bhopal & Nagpur",
         "note": "Every price is attributed to a published source. Medical content is navigation guidance only.",
     }
