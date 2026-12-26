@@ -27,7 +27,7 @@ const strings = {
     family: "Family sharing",
     admin: "Admin",
     signOut: "Sign out",
-    city: "Bhopal",
+    city: "All India",
     tagline: "Healthcare navigation with prices you can trace",
     estimate: "Estimate a cost",
     find: "Find a centre",
@@ -72,7 +72,7 @@ const strings = {
     family: "परिवार शेयरिंग",
     admin: "एडमिन",
     signOut: "साइन आउट",
-    city: "भोपाल",
+    city: "संपूर्ण भारत",
     tagline: "स्वास्थ्य मार्गदर्शन, कीमतों के स्रोत के साथ",
     estimate: "खर्च का अनुमान लगाएँ",
     find: "सेंटर खोजें",
@@ -114,7 +114,10 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const stored = window.localStorage.getItem("pulseline.lang") as Lang | null;
-    if (stored === "hi" || stored === "en") setLangState(stored);
+    if (stored === "hi" || stored === "en") {
+      setLangState(stored);
+      document.documentElement.lang = stored;
+    }
   }, []);
 
   const setLang = (next: Lang) => {

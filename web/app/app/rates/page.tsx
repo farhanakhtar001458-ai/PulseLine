@@ -121,6 +121,7 @@ export default function ReferenceRatesPage() {
       <Card className="p-3.5 sm:p-4">
         <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
           <Input
+            aria-label="Search reference rates"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search procedure, code, specialty or source"

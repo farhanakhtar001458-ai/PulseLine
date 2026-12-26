@@ -88,13 +88,13 @@ const TREATMENTS: { id: string; label: string }[] = [
 ];
 
 /**
- * The priced dataset is Bhopal-only today (see the notes on /costs/catalog), and the national
- * directory that carries state labels is imported separately. Until a city appears in that
- * directory we still know which state it belongs to, so the selector is not empty on a fresh
- * install. These are geography labels only — no price is inferred from them.
+ * Published provider price lists cover Bhopal and Nagpur today; the national directory carrying
+ * state labels is imported separately. Keep minimal geography labels so selectors remain usable
+ * even on a fresh database before directory import. No price is inferred from these labels.
  */
 const CITY_STATE_FALLBACK: Record<string, string> = {
   Bhopal: "Madhya Pradesh",
+  Nagpur: "Maharashtra",
 };
 
 const MAX_SOURCES = 6;

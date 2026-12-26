@@ -93,7 +93,7 @@ def test_catalog_exposes_all_categories_and_notes(client):
     data = client.get("/api/v1/costs/catalog").json()
     assert {"MRI", "CT", "USG", "PATHOLOGY", "PROCEDURE", "CARDIAC"} <= set(data["categories"])
     assert len(data["services"]) >= 70
-    assert data["dataset_version"].startswith("bhopal-")
+    assert data["dataset_version"].startswith("india-")
 
 
 def test_sources_endpoint_is_traceable(client):

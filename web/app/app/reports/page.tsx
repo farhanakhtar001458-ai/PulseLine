@@ -182,7 +182,7 @@ export default function ReportsPage() {
       );
       // The row is committed before OCR starts, so a lost response can still leave a saved file.
       // Refreshing is the honest way to show it instead of asking for the same file twice.
-      if (unavailable) await loadReports();
+      if (unavailable) await loadReports(false);
       return;
     } finally {
       setUploading(false);
@@ -200,7 +200,7 @@ export default function ReportsPage() {
       });
       setManualText("");
       await openReport(detail.report.id);
-      await loadReports();
+      await loadReports(false);
       setNotice("Values captured from your typed report. Always compare with the original.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not read those values");
@@ -267,10 +267,14 @@ export default function ReportsPage() {
     if (!detail) return;
     try {
       const token = await api<{ token: string }>(`/reports/${detail.report.id}/download-token`);
-      window.open(`/api/v1/reports/${detail.report.id}/download?token=${token.token}`, "_blank");
+      window.open(
+        `/api/v1/reports/${detail.report.id}/download?token=${token.token}`,
+        "_blank",
+        "noopener,noreferrer"
+      );
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Download link failed";
-      if (/stored file is missing/i.test(message)) missingFileDetail(message);
+      if (/stored file is missing|no longer available/i.test(message)) missingFileDetail(message);
       else setError(message);
     }
   }

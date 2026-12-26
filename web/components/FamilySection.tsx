@@ -608,27 +608,29 @@ export default function FamilySection() {
                         <div className="flex flex-wrap items-center gap-2">
                           {invite.expired && !invite.accepted && <Badge tone="warning">Expired</Badge>}
                           {invite.accepted && <Badge tone="success">Accepted</Badge>}
-                          {confirmRevoke === invite.id ? (
-                            <>
-                              <Button variant="danger" size="sm" disabled={busy} onClick={() => void onRevoke(invite)}>
-                                {busy ? "Revoking…" : "Confirm revoke"}
+                          {!invite.accepted && !invite.expired && (
+                            confirmRevoke === invite.id ? (
+                              <>
+                                <Button variant="danger" size="sm" disabled={busy} onClick={() => void onRevoke(invite)}>
+                                  {busy ? "Revoking…" : "Confirm revoke"}
+                                </Button>
+                                <Button variant="ghost" size="sm" onClick={() => setConfirmRevoke(null)}>
+                                  Cancel
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-alert hover:bg-alert-soft hover:text-alert"
+                                onClick={() => {
+                                  setRowError(null);
+                                  setConfirmRevoke(invite.id);
+                                }}
+                              >
+                                Revoke
                               </Button>
-                              <Button variant="ghost" size="sm" onClick={() => setConfirmRevoke(null)}>
-                                Cancel
-                              </Button>
-                            </>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-alert hover:bg-alert-soft hover:text-alert"
-                              onClick={() => {
-                                setRowError(null);
-                                setConfirmRevoke(invite.id);
-                              }}
-                            >
-                              Revoke
-                            </Button>
+                            )
                           )}
                         </div>
                       </li>

@@ -897,7 +897,13 @@ export default function LiveVoiceMode({
                 <div className={s.sheetRow}>
                   <span>Reply language</span>
                   <span className={s.sheetHint}>
-                    {language === "auto" ? "Auto (match my words)" : language === "hi" ? "हिंदी" : "English"}
+                    {language === "auto"
+                      ? "Auto (match my words)"
+                      : language === "hi"
+                      ? "हिंदी"
+                      : language === "hinglish"
+                      ? "Hinglish"
+                      : "English"}
                   </span>
                 </div>
                 <div className={s.sheetRow}>

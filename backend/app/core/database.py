@@ -16,7 +16,7 @@ connect_args = {"check_same_thread": False} if settings.is_sqlite else {}
 database_url = settings.database_url
 if not settings.is_sqlite:
     parsed_url = make_url(database_url)
-    if parsed_url.drivername == "postgresql":
+    if parsed_url.drivername in ("postgresql", "postgres"):
         database_url = parsed_url.set(drivername="postgresql+psycopg").render_as_string(hide_password=False)
 
 engine = create_engine(

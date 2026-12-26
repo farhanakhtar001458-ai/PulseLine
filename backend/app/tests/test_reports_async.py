@@ -143,7 +143,7 @@ def test_a_row_abandoned_mid_ocr_is_reported_honestly(client):
             content_type="application/pdf", size_bytes=len(payload), storage_key="db/photo.pdf",
             status=report_service.STATUS_PROCESSING,
             # naive on purpose: SQLite hands timestamps back without a tzinfo
-            created_at=datetime.utcnow() - timedelta(minutes=30),
+            created_at=datetime.now(timezone.utc) - timedelta(minutes=30),
         ))
         session.add(ReportFile(report_id=report_id, data=payload,
                                content_type="application/pdf", size_bytes=len(payload)))

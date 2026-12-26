@@ -32,6 +32,6 @@
     "typescript": "5.7.2"
   },
   "engines": {
-    "node": "26.x"
+    "node": ">=20.0.0"
   }
 }

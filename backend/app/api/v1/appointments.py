@@ -64,7 +64,28 @@ def update_appointment(appointment_id: str, payload: AppointmentUpdate,
     appointment = db.get(Appointment, appointment_id)
     if not appointment or appointment.user_id != user.id:
         raise NotFound("Appointment not found")
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    next_time = changes.get("scheduled_for", appointment.scheduled_for)
+    next_status = changes.get("status", appointment.status)
+    if next_status != "cancelled":
+        active = db.scalars(
+            select(Appointment).where(
+                Appointment.user_id == user.id,
+                Appointment.id != appointment.id,
+                Appointment.status != "cancelled",
+            )
+        ).all()
+        for row in active:
+            if not _same_instant(row.scheduled_for, next_time):
+                continue
+            same_provider = appointment.provider_id is not None and row.provider_id == appointment.provider_id
+            same_title = (
+                appointment.provider_id is None
+                and row.title.strip().lower() == appointment.title.strip().lower()
+            )
+            if same_provider or same_title:
+                raise Conflict("You already have an active appointment at that date and time")
+    for field, value in changes.items():
         setattr(appointment, field, value)
     db.commit()
     db.refresh(appointment)
@@ -89,14 +110,27 @@ notifications_router = APIRouter(prefix="/notifications", tags=["appointments"])
 def list_notifications(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(Notification).where(Notification.user_id == user.id)
                       .order_by(Notification.created_at.desc()).limit(50)).all()
+    unread = sum(1 for n in rows if not n.is_read)
     return {
         "notifications": [
             {"id": n.id, "title": n.title, "body": n.body, "kind": n.kind,
              "is_read": n.is_read, "created_at": n.created_at.isoformat()}
             for n in rows
         ],
+        "unread_count": unread,
         "push": notification_service.push_status(),
     }
+
+
+@notifications_router.post("/read-all", status_code=204)
+def mark_all_read(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(Notification).where(Notification.user_id == user.id, Notification.is_read.is_(False))
+    ).all()
+    for n in rows:
+        n.is_read = True
+    db.commit()
+    return None
 
 
 @notifications_router.post("/{notification_id}/read", status_code=204)
@@ -105,5 +139,16 @@ def mark_read(notification_id: str, user: User = Depends(get_current_user), db: 
     if not notification or notification.user_id != user.id:
         raise NotFound("Notification not found")
     notification.is_read = True
+    db.commit()
+    return None
+
+
+@notifications_router.delete("/{notification_id}", status_code=204)
+def delete_notification(notification_id: str, user: User = Depends(get_current_user),
+                        db: Session = Depends(get_db)):
+    notification = db.get(Notification, notification_id)
+    if not notification or notification.user_id != user.id:
+        raise NotFound("Notification not found")
+    db.delete(notification)
     db.commit()
     return None

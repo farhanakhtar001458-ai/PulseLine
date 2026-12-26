@@ -296,20 +296,23 @@ def provider_services(provider_id: str, db: Session = Depends(get_db)):
 
 @router.get("/{provider_id}/doctors")
 def provider_doctors(provider_id: str, db: Session = Depends(get_db)):
-    provider = db.get(Provider, Provider.id == provider_id) if False else db.get(Provider, provider_id)
+    provider = db.get(Provider, provider_id) or db.scalar(select(Provider).where(Provider.slug == provider_id))
     if not provider:
         raise NotFound("Provider not found")
     return {
-        "provider_id": provider_id,
+        "provider_id": provider.id,
         "doctors": [],
         "status": "no_verified_doctor_directory",
         "message": ("PulseLine has not verified any individual doctor profiles for this facility. Rather than "
                     "invent names, qualifications or availability, the doctor directory stays empty until "
-                    "providers or the MP Medical Council data are onboarded."),
+                    "attributable sources are onboarded."),
     }
 
 
 @router.get("/{provider_id}/recommendation")
 def provider_recommendation(provider_id: str, service_key: str, locality: str | None = None,
                             db: Session = Depends(get_db)):
+    provider = db.get(Provider, provider_id) or db.scalar(select(Provider).where(Provider.slug == provider_id))
+    if not provider:
+        raise NotFound("Provider not found")
     return recommendation_service.rank_providers(db, service_key=service_key, locality=locality, limit=10)

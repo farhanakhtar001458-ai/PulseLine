@@ -611,7 +611,7 @@ export default function EstimatorPage() {
             <Input
               value={serviceQuery}
               onChange={(event) => setServiceQuery(event.target.value)}
-              placeholder="Search all 81 tests — MRI, CT, delivery, dialysis…"
+              placeholder={`Search all ${catalog?.services?.length || ""} tests — MRI, CT, delivery, dialysis…`.replace("  ", " ")}
               className="mb-2 h-9 text-[12.5px]"
               aria-label="Search all protocols"
             />
@@ -935,7 +935,7 @@ export default function EstimatorPage() {
                 ))}
               </div>
               <p className="mt-3 text-[11px] leading-relaxed text-muted">
-                Dataset {result.requested && typeof result.requested === "object" ? "bhopal-2026-12-20" : ""} ·
+                Dataset {catalog?.dataset_version || "live"} ·
                 refreshed {dateShort(result.last_updated)} · every price retains its source.
               </p>
             </Card>
@@ -1081,11 +1081,11 @@ export default function EstimatorPage() {
         </Card>
       )}
 
-      {!catalog && !loading && (
+      {!catalog && !loading && error && (
         <EmptyState
           title="Catalogue could not load"
           body="The pricing service did not respond. Check that the API is running and retry."
-          action={<Button onClick={() => window.location.reload()}>Retry</Button>}
+          action={<Button type="button" onClick={() => window.location.reload()}>Retry</Button>}
         />
       )}
 

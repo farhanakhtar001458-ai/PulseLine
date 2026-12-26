@@ -89,7 +89,7 @@ export default function LoginScreen({ onAuthenticated }: { onAuthenticated: (use
         <TextInput
           value={password}
           onChangeText={setPassword}
-          placeholder="At least 10 characters"
+          placeholder="At least 8 chars, letter & number"
           secureTextEntry
           style={inputStyle}
         />
