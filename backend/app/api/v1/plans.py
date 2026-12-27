@@ -17,19 +17,32 @@ router = APIRouter(prefix="/plans", tags=["plans"])
 def _totals(db: Session, plan: HealthcarePlan) -> dict:
     items = plan.items or []
     estimated = sum((i.estimated_cost or 0) for i in items)
-    item_actual = sum((i.actual_cost or 0) for i in items)
-    expenses = db.scalars(select(UserExpense).where(UserExpense.user_id == plan.user_id,
-                                                    UserExpense.plan_item_id.in_(
-                                                        [i.id for i in items] or [""]))).all()
-    expense_actual = sum(e.amount for e in expenses if e.kind == "actual")
+    item_ids = [i.id for i in items]
+    expenses = (
+        db.scalars(
+            select(UserExpense).where(
+                UserExpense.user_id == plan.user_id,
+                UserExpense.plan_item_id.in_(item_ids),
+                UserExpense.kind == "actual",
+            )
+        ).all()
+        if item_ids
+        else []
+    )
+    items_with_linked_expenses = {e.plan_item_id for e in expenses if e.plan_item_id}
+    item_actual = sum(
+        (i.actual_cost or 0) for i in items if i.id not in items_with_linked_expenses
+    )
+    expense_actual = sum(e.amount for e in expenses)
     actual = item_actual + expense_actual
+    has_budget = plan.budget is not None
     return {
         "items": len(items),
         "estimated": round(estimated, 2),
         "actual": round(actual, 2),
         "budget": plan.budget,
-        "remaining": round(plan.budget - actual, 2) if plan.budget else None,
-        "progress_percent": round(100 * actual / plan.budget, 1) if plan.budget else None,
+        "remaining": round(plan.budget - actual, 2) if has_budget else None,
+        "progress_percent": round(100 * actual / plan.budget, 1) if (plan.budget and plan.budget > 0) else None,
         "currency": "INR",
     }
 
@@ -153,8 +166,9 @@ def export_csv(plan_id: str, user: User = Depends(get_current_user), db: Session
         raise NotFound("Plan not found")
     rows = [
         {"incurred_on": i.due_date, "label": i.title, "category": i.kind,
-         "kind": "estimated" if i.estimated_cost else "actual",
-         "amount": i.actual_cost or i.estimated_cost or 0, "notes": i.notes}
+         "kind": "estimated" if i.estimated_cost and not i.actual_cost else "actual",
+         "amount": i.actual_cost if i.actual_cost is not None else (i.estimated_cost or 0),
+         "notes": i.notes}
         for i in plan.items
     ]
     return Response(content=export_service.expenses_csv(rows), media_type="text/csv",
@@ -169,7 +183,7 @@ def export_pdf(plan_id: str, user: User = Depends(get_current_user), db: Session
     rows = [
         {"incurred_on": i.due_date, "label": i.title, "category": i.kind,
          "kind": "estimated" if i.estimated_cost and not i.actual_cost else "actual",
-         "amount": i.actual_cost or i.estimated_cost or 0}
+         "amount": i.actual_cost if i.actual_cost is not None else (i.estimated_cost or 0)}
         for i in plan.items
     ]
     totals = _totals(db, plan)
@@ -195,6 +209,11 @@ def list_expenses(user: User = Depends(get_current_user), db: Session = Depends(
 
 @expense_router.post("", status_code=201)
 def add_expense(payload: ExpenseIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if payload.plan_item_id:
+        item = db.get(HealthcarePlanItem, payload.plan_item_id)
+        plan = db.get(HealthcarePlan, item.plan_id) if item else None
+        if not item or not plan or plan.user_id != user.id:
+            raise NotFound("Plan item not found")
     expense = UserExpense(user_id=user.id, **payload.model_dump())
     db.add(expense)
     db.commit()

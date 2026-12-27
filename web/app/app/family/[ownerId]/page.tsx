@@ -198,7 +198,7 @@ export default function SharedFamilyPage() {
       <PageHeader
         breadcrumbs={[
           { label: "PulseLine", href: "/app" },
-          { label: "Profile", href: "/app/profile" },
+          { label: "Family sharing", href: "/app/family" },
           { label: "Shared with me" },
         ]}
         eyebrow="Family sharing"
@@ -210,7 +210,7 @@ export default function SharedFamilyPage() {
               Shared with you — view only
             </Badge>
             <Link
-              href="/app/profile"
+              href="/app/family"
               className="inline-flex h-11 items-center rounded-xl border border-line bg-surface px-4 text-[13.5px] font-semibold text-ink transition-colors hover:border-accent/40 focus-ring"
             >
               Manage family access
@@ -403,7 +403,7 @@ export default function SharedFamilyPage() {
             ) : !appointments.items.length ? (
               <EmptyState
                 title="No appointments shared yet"
-                body="Upcoming and past visits appear here when your relative books one. You cannot book, change or cancel on their behalf."
+                body="Upcoming and past reminders appear here when your relative adds one. PulseLine does not book appointments, and you cannot change or delete them."
               />
             ) : (
               <ul className="divide-y divide-line">

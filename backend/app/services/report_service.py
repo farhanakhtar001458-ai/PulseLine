@@ -41,11 +41,16 @@ STALE_PROCESSING_SECONDS = 180
 
 # One reader at a time: two ONNX sessions on a 512 MB instance is how the process gets killed.
 _PROCESSING_LOCK = threading.Lock()
+_PROCESSING_STARTED: dict[str, datetime] = {}
+
+
+def _download_signing_key() -> bytes:
+    return hmac.new(settings.jwt_secret.encode(), b"pulseline-report-download-v1", hashlib.sha256).digest()
 
 
 def _sign(report_id: str, expires: int) -> str:
     payload = f"{report_id}:{expires}".encode()
-    return hmac.new(settings.jwt_secret.encode(), payload, hashlib.sha256).hexdigest()
+    return hmac.new(_download_signing_key(), payload, hashlib.sha256).hexdigest()
 
 
 def signed_download_token(report_id: str) -> dict:
@@ -65,15 +70,35 @@ def verify_download_token(report_id: str, token: str) -> bool:
     return hmac.compare_digest(_sign(report_id, expires), signature)
 
 
+def _matches_magic(content_type: str, data: bytes) -> bool:
+    if content_type == "application/pdf":
+        return data.startswith(b"%PDF-")
+    if content_type in ("image/jpeg", "image/jpg"):
+        return data.startswith(b"\xff\xd8\xff")
+    if content_type == "image/png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    return False
+
+
 async def save_upload(db: Session, user: User, upload: UploadFile) -> MedicalReport:
     content_type = (upload.content_type or "").lower()
     if content_type not in ALLOWED_TYPES:
         raise AppError("Only PDF, JPG and PNG reports are accepted")
-    data = await upload.read()
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(64 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_BYTES:
+            raise AppError(f"File is larger than {settings.max_report_upload_mb} MB")
+        chunks.append(chunk)
+    data = b"".join(chunks)
     if not data:
         raise AppError("The uploaded file is empty")
-    if len(data) > MAX_BYTES:
-        raise AppError(f"File is larger than {settings.max_report_upload_mb} MB")
+    if not _matches_magic(content_type, data):
+        raise AppError("The file contents do not match the declared PDF, JPG or PNG format")
 
     suffix = Path(upload.filename or "report").suffix.lower() or ".bin"
     # Render's web-service disk is ephemeral. The bytes live in PostgreSQL (Neon) so a
@@ -137,6 +162,7 @@ def start_processing(db: Session, report: MedicalReport, background, *, language
     committed, the row and its bytes are safe even if the request that follows fails.
     """
     report.status = STATUS_PROCESSING
+    _PROCESSING_STARTED[report.id] = datetime.now(timezone.utc)
     db.commit()
     background.add_task(process_report_task, report.id, language)
     return processing_response(report, scheduled=True)
@@ -171,6 +197,7 @@ def process_report_task(report_id: str, language: str = "en") -> None:
         except Exception:
             logger.exception("could not record the OCR failure for %s", report_id)
     finally:
+        _PROCESSING_STARTED.pop(report_id, None)
         session.close()
 
 
@@ -187,11 +214,12 @@ def recover_stale_processing(db: Session, report: MedicalReport) -> bool:
     """A ``processing`` row older than the limit means the worker died; say so honestly."""
     if report.status != STATUS_PROCESSING:
         return False
-    created = _created_at_utc(report)
-    if created is None:
+    started = _PROCESSING_STARTED.get(report.id) or _created_at_utc(report)
+    if started is None:
         return False
-    if datetime.now(timezone.utc) - created <= timedelta(seconds=STALE_PROCESSING_SECONDS):
+    if datetime.now(timezone.utc) - started <= timedelta(seconds=STALE_PROCESSING_SECONDS):
         return False
+    _PROCESSING_STARTED.pop(report.id, None)
     report.status = STATUS_NEEDS_MANUAL_TEXT
     db.commit()
     return True

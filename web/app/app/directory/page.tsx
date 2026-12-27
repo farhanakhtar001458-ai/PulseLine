@@ -73,7 +73,7 @@ function HospitalCard({ hospital }: { hospital: DirectoryHospital }) {
 
       <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-line/70 pt-3.5 text-[12px]">
         <a href={hospital.directions_url} target="_blank" rel="noreferrer"
-           className="inline-flex h-8 items-center rounded-lg bg-accent px-3 font-medium text-white hover:bg-accent-deep">
+           className="inline-flex min-h-[40px] items-center rounded-lg bg-accent px-3.5 font-medium text-white hover:bg-accent-deep focus-ring">
           Directions
         </a>
         <a href={hospital.source_url} target="_blank" rel="noreferrer"
@@ -172,7 +172,7 @@ export default function DirectoryPage() {
     const url = new URL(window.location.href);
     if (next) url.searchParams.set("state", next);
     else url.searchParams.delete("state");
-    window.history.replaceState({}, "", url.toString());
+    window.history.replaceState(window.history.state, "", url.toString());
   }
 
   const start = data && data.total > 0 ? data.offset + 1 : 0;

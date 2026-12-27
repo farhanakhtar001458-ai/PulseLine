@@ -154,10 +154,20 @@ const MOBILE_NAV: (NavItem & { short: NavKey })[] = [
   { href: "/app/assistant", key: "assistant", icon: "assistant", short: "assistantShort" },
 ];
 
-function isActive(pathname: string, href: string) {
-  const clean = href.split("?")[0];
+function isActive(pathname: string, search: string, href: string) {
+  const [clean, queryString] = href.split("?");
   if (clean === "/app") return pathname === "/app";
-  return pathname === clean || pathname.startsWith(`${clean}/`);
+  const pathMatch = pathname === clean || pathname.startsWith(`${clean}/`);
+  if (!pathMatch) return false;
+  if (queryString) {
+    const targetParams = new URLSearchParams(queryString);
+    const currentParams = new URLSearchParams(search);
+    for (const [k, v] of Array.from(targetParams.entries())) {
+      if (currentParams.get(k) !== v) return false;
+    }
+    return true;
+  }
+  return true;
 }
 
 export default function Shell({ children, bare = false }: { children: React.ReactNode; bare?: boolean }) {
@@ -168,11 +178,19 @@ export default function Shell({ children, bare = false }: { children: React.Reac
   const [drawer, setDrawer] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [searchStr, setSearchStr] = useState("");
   const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [loading, user, router]);
+    if (typeof window !== "undefined") setSearchStr(window.location.search.replace(/^\?/, ""));
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!loading && !user) {
+      const target = pathname && pathname.startsWith("/") ? `?next=${encodeURIComponent(pathname)}` : "";
+      router.replace(`/login${target}`);
+    }
+  }, [loading, user, router, pathname]);
 
   useEffect(() => {
     setDrawer(false);
@@ -201,9 +219,16 @@ export default function Shell({ children, bare = false }: { children: React.Reac
     ? [{ href: "/admin", key: "admin" as NavKey, icon: "admin" }]
     : [])];
   const activeItem = [...allItems]
-    .sort((a, b) => b.href.split("?")[0].length - a.href.split("?")[0].length)
-    .find((item) => isActive(pathname, item.href));
-  const activeGroup = NAV_GROUPS.find((group) => group.items.some((item) => isActive(pathname, item.href)));
+    .sort((a, b) => {
+      const aHasQ = a.href.includes("?") ? 1 : 0;
+      const bHasQ = b.href.includes("?") ? 1 : 0;
+      if (bHasQ !== aHasQ) return bHasQ - aHasQ;
+      return b.href.split("?")[0].length - a.href.split("?")[0].length;
+    })
+    .find((item) => isActive(pathname, searchStr, item.href));
+  const activeGroup = NAV_GROUPS.find((group) =>
+    group.items.some((item) => isActive(pathname, searchStr, item.href))
+  );
 
   if (loading) {
     return (
@@ -268,21 +293,22 @@ export default function Shell({ children, bare = false }: { children: React.Reac
 
         <div className="mx-3 mb-3 rounded-xl border border-line bg-canvas px-3 py-2.5">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Serving</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Coverage</p>
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-mint">
               <span className="h-1.5 w-1.5 rounded-full bg-mint" aria-hidden /> Live
             </span>
           </div>
-          <p className="mt-1 flex items-center gap-1.5 text-[13.5px] font-semibold text-ink">
-            <Icon name="finder" className="h-4 w-4 text-accent" /> Bhopal, MP
+          <p className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+            <Icon name="finder" className="h-4 w-4 text-accent" /> India · 703 cities
           </p>
+          <p className="mt-0.5 text-[10.5px] text-muted">Published: Bhopal &amp; Nagpur</p>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-2.5 pb-4 scroll-soft">
           {NAV_GROUPS.map((group) => (
             <div key={group.label + group.items[0].href} className="mb-2.5">
               <p className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#8ba0a3]">
-                {group.label}
+                {t(group.key)}
               </p>
               <div className="space-y-0.5">{group.items.map((item) => navLink(item))}</div>
             </div>
@@ -480,7 +506,7 @@ export default function Shell({ children, bare = false }: { children: React.Reac
                 <button
                   onClick={() => setDrawer(false)}
                   aria-label={t("close")}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-canvas focus-ring"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-canvas focus-ring"
                 >
                   <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
                     <path d="m5 5 10 10M15 5 5 15" strokeLinecap="round" />
@@ -504,7 +530,7 @@ export default function Shell({ children, bare = false }: { children: React.Reac
                 {NAV_GROUPS.map((group) => (
                   <div key={`drawer-${group.label}-${group.items[0].href}`} className="mb-3">
                     <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#8ba0a3]">
-                      {group.label}
+                      {t(group.key)}
                     </p>
                     <div className="space-y-0.5">{group.items.map((item) => navLink(item, () => setDrawer(false)))}</div>
                   </div>
@@ -527,7 +553,15 @@ export default function Shell({ children, bare = false }: { children: React.Reac
                     </span>
                     <div>
                       <p className="text-[12.5px] font-semibold text-ink">{user.full_name}</p>
-                      <p className="text-[10.5px] text-muted">{lang === "hi" ? "मरीज़" : "Patient"}</p>
+                      <p className="text-[10.5px] text-muted">
+                        {user.role === "admin"
+                          ? lang === "hi"
+                            ? "एडमिनिस्ट्रेटर"
+                            : "Administrator"
+                          : lang === "hi"
+                          ? "मरीज़"
+                          : "Patient"}
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1" role="group" aria-label={t("langLabel")}>

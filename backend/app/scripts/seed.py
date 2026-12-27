@@ -111,10 +111,12 @@ def seed_all(verbose: bool = True) -> dict:
         created["knowledge"] = seed_knowledge(db)
 
         if os.environ.get("SEED_DEMO_ACCOUNTS", "false").lower() == "true":
+            if os.environ.get("ENVIRONMENT", "development").lower() == "production":
+                raise RuntimeError("SEED_DEMO_ACCOUNTS must not be enabled in production.")
             demo = [
-                (os.environ.get("SEED_ADMIN_EMAIL", "admin@pulseline.in"),
+                (os.environ.get("SEED_ADMIN_EMAIL", "admin@pulseline.in").lower(),
                  os.environ.get("SEED_ADMIN_PASSWORD", "Admin@12345"), "PulseLine Administrator", "admin"),
-                (os.environ.get("SEED_PATIENT_EMAIL", "patient@pulseline.in"),
+                (os.environ.get("SEED_PATIENT_EMAIL", "patient@pulseline.in").lower(),
                  os.environ.get("SEED_PATIENT_PASSWORD", "Patient@12345"), "Demo Patient", "patient"),
             ]
             for email, password, name, role in demo:

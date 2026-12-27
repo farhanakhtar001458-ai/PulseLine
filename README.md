@@ -1,18 +1,19 @@
 # PulseLine
 
-**An AI-powered healthcare navigator for Bhopal, Madhya Pradesh.** It answers the three questions
-people actually ask: *who treats this*, *what does it cost here*, and *what do I do next* — with
-attributed prices, Hindi/English/Hinglish guidance, and an explicit "I don't have verified data"
-when the data isn't there.
+**India's evidence-first healthcare cost and navigation companion.** It answers the three questions
+patients and families actually ask — *what could this cost*, *where can I go*, and *what does my
+report say* — with attributed prices, CGHS/PM-JAY benchmarks across **703 cities/districts**,
+Hindi/English/Hinglish guidance, and an explicit "no price on record" when the data isn't there.
+See [`docs/PRODUCT_GOAL.md`](docs/PRODUCT_GOAL.md) for the complete product definition and rules.
 
 > **Status honesty.** This repository runs end-to-end today, including on real PostgreSQL 16 +
-> pgvector and with local PaddleOCR models — no external AI keys required. **230 backend tests
-> pass**, the web app builds, and the stack was exercised through the browser's own API path.
+> pgvector and with local PaddleOCR models — no external AI keys required. **348 backend tests
+> pass**, the web app lints, typechecks and builds cleanly (25 routes including `/privacy`,
+> `/terms` and `/forgot-password`), and the stack is exercised through a real browser.
 > Gemini, Sarvam, Google Maps, S3, FCM and Android builds are implemented and configuration-ready
 > but not exercised without keys. PostGIS is provided as SQL but unavailable in the local
 > PostgreSQL build. Read [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) before judging any claim.
-> No price here is synthetic; the demo *plan history* is labelled demo data.
-> Every unfinished item is listed in [`docs/GAPS.md`](docs/GAPS.md).
+> No price here is synthetic. Every unfinished item is listed in [`docs/GAPS.md`](docs/GAPS.md).
 
 ---
 

@@ -179,6 +179,61 @@ export default function PlannerPage() {
     }
   }
 
+  async function deletePlan(planId: string) {
+    setError(null);
+    try {
+      await api(`/plans/${planId}`, { method: "DELETE" });
+      if (activeId === planId) setActiveId(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not delete the plan");
+    }
+  }
+
+  async function deleteItem(itemId: string) {
+    if (!active) return;
+    setError(null);
+    try {
+      await api(`/plans/${active.id}/items/${itemId}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not delete the item");
+    }
+  }
+
+  async function deleteExpense(expenseId: string) {
+    setError(null);
+    try {
+      await api(`/expenses/${expenseId}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not delete the expense");
+    }
+  }
+
+  async function updateAppointmentStatus(appointmentId: string, status: string) {
+    setError(null);
+    try {
+      await api(`/appointments/${appointmentId}`, {
+        method: "PUT",
+        body: { status },
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update the reminder");
+    }
+  }
+
+  async function deleteAppointment(appointmentId: string) {
+    setError(null);
+    try {
+      await api(`/appointments/${appointmentId}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not delete the reminder");
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -188,12 +243,12 @@ export default function PlannerPage() {
         description="Estimated amounts are indicative; actual amounts are what you paid. Appointments you add here are personal reminders — PulseLine does not book with any provider."
         actions={
           <div className="flex gap-2">
-            <Button size="sm" variant="secondary" disabled={!active}
-                    onClick={() => active && downloadFile(`/plans/${active.id}/export.csv`, "pulseline-plan.csv")}>
+            <Button type="button" size="sm" variant="secondary" disabled={!active}
+                    onClick={() => active && downloadFile(`/plans/${active.id}/export.csv`, "pulseline-plan.csv").catch((err) => setError(err instanceof ApiError ? err.message : "CSV export failed"))}>
               CSV
             </Button>
-            <Button size="sm" variant="secondary" disabled={!active}
-                    onClick={() => active && downloadFile(`/plans/${active.id}/export.pdf`, "pulseline-plan.pdf")}>
+            <Button type="button" size="sm" variant="secondary" disabled={!active}
+                    onClick={() => active && downloadFile(`/plans/${active.id}/export.pdf`, "pulseline-plan.pdf").catch((err) => setError(err instanceof ApiError ? err.message : "PDF export failed"))}>
               PDF summary
             </Button>
           </div>
@@ -216,6 +271,17 @@ export default function PlannerPage() {
                   </Select>
                 </Field>
               </div>
+              {active && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="text-alert hover:bg-alert-soft hover:text-alert"
+                  onClick={() => void deletePlan(active.id)}
+                >
+                  Delete plan
+                </Button>
+              )}
               <div className="w-[150px]">
                 <Field label="New plan" htmlFor="new-plan">
                   <Input id="new-plan" value={newPlan.title} placeholder="e.g. Knee care"
@@ -228,7 +294,7 @@ export default function PlannerPage() {
                          onChange={(event) => setNewPlan((prev) => ({ ...prev, budget: event.target.value }))} />
                 </Field>
               </div>
-              <Button onClick={createPlan} disabled={newPlan.title.trim().length < 2}>Create</Button>
+              <Button type="button" onClick={createPlan} disabled={newPlan.title.trim().length < 2}>Create</Button>
             </div>
           </Card>
 
@@ -271,15 +337,25 @@ export default function PlannerPage() {
                             {entry.status}
                           </p>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2">
                           <span className="tabular text-[12.5px]">
                             {entry.actual_cost !== null ? money(entry.actual_cost) : money(entry.estimated_cost)}
                           </span>
                           {entry.status !== "completed" && (
-                            <Button size="sm" variant="ghost" onClick={() => markDone(entry.id, entry.estimated_cost)}>
+                            <Button type="button" size="sm" variant="ghost" onClick={() => markDone(entry.id, entry.estimated_cost)}>
                               Mark done
                             </Button>
                           )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="text-alert hover:bg-alert-soft hover:text-alert"
+                            aria-label={`Delete plan item ${entry.title}`}
+                            onClick={() => void deleteItem(entry.id)}
+                          >
+                            Delete
+                          </Button>
                         </div>
                       </li>
                     ))}
@@ -309,7 +385,7 @@ export default function PlannerPage() {
                       <Input id="item-date" type="date" value={item.due_date}
                              onChange={(event) => setItem((prev) => ({ ...prev, due_date: event.target.value }))} />
                     </Field>
-                    <Button onClick={addItem} disabled={item.title.trim().length < 2}>Add</Button>
+                    <Button type="button" onClick={addItem} disabled={item.title.trim().length < 2}>Add</Button>
                   </div>
                 </div>
               </Card>
@@ -330,10 +406,10 @@ export default function PlannerPage() {
           <Card className="p-4 sm:p-5">
             <h3 className="text-[13px] font-medium">Record an expense</h3>
             <div className="mt-3 space-y-2.5">
-              <Input placeholder="What did you pay for?" value={expense.label}
+              <Input aria-label="Expense description" placeholder="What did you pay for?" value={expense.label}
                      onChange={(event) => setExpense((prev) => ({ ...prev, label: event.target.value }))} />
               <div className="grid grid-cols-2 gap-2">
-                <Input placeholder="Amount ₹" inputMode="numeric" value={expense.amount}
+                <Input aria-label="Expense amount in rupees" placeholder="Amount ₹" inputMode="numeric" value={expense.amount}
                        onChange={(event) => setExpense((prev) => ({ ...prev, amount: event.target.value }))} />
                 <Select aria-label="Expense category" value={expense.category}
                         onChange={(event) => setExpense((prev) => ({ ...prev, category: event.target.value }))}>
@@ -344,15 +420,25 @@ export default function PlannerPage() {
                   <option value="transport">Transport</option>
                 </Select>
               </div>
-              <Button size="sm" onClick={addExpense}
+              <Button type="button" size="sm" onClick={addExpense}
                       disabled={expense.label.trim().length < 2 || !expense.amount}>Add expense</Button>
             </div>
             {expenses.length > 0 && (
               <ul className="mt-3 divide-y divide-line">
-                {expenses.slice(0, 6).map((entry) => (
-                  <li key={entry.id} className="flex items-center justify-between py-2 text-[12px]">
-                    <span className="truncate text-muted">{entry.label}</span>
-                    <span className="tabular font-medium">{money(entry.amount)}</span>
+                {expenses.map((entry) => (
+                  <li key={entry.id} className="flex items-center justify-between gap-2 py-2 text-[12px]">
+                    <span className="min-w-0 truncate text-muted">{entry.label}</span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="tabular font-medium">{money(entry.amount)}</span>
+                      <button
+                        type="button"
+                        onClick={() => void deleteExpense(entry.id)}
+                        aria-label={`Delete expense ${entry.label}`}
+                        className="rounded px-1.5 py-0.5 text-[11px] font-medium text-alert hover:bg-alert-soft focus-ring"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -366,15 +452,15 @@ export default function PlannerPage() {
               provider you are coming.
             </p>
             <div className="mt-3 space-y-2.5">
-              <Input placeholder="MRI at Choice Pathlab" value={appointment.title}
+              <Input aria-label="Reminder title" placeholder="e.g. MRI brain plain" value={appointment.title}
                      onChange={(event) => setAppointment((prev) => ({ ...prev, title: event.target.value }))} />
               <div className="grid grid-cols-2 gap-2">
                 <Input type="datetime-local" aria-label="Reminder date and time" value={appointment.when}
                        onChange={(event) => setAppointment((prev) => ({ ...prev, when: event.target.value }))} />
-                <Input placeholder="Est. ₹" inputMode="numeric" value={appointment.cost}
+                <Input aria-label="Estimated cost in rupees" placeholder="Est. ₹" inputMode="numeric" value={appointment.cost}
                        onChange={(event) => setAppointment((prev) => ({ ...prev, cost: event.target.value }))} />
               </div>
-              <Button size="sm" onClick={addAppointment}
+              <Button type="button" size="sm" onClick={addAppointment}
                       disabled={appointment.title.trim().length < 2 || !appointment.when}>
                 Add reminder
               </Button>
@@ -382,13 +468,45 @@ export default function PlannerPage() {
             {appointments.length > 0 && (
               <ul className="mt-3 divide-y divide-line">
                 {appointments.map((entry) => (
-                  <li key={entry.id} className="py-2">
-                    <p className="text-[12.5px] font-medium text-ink">{entry.title}</p>
-                    <p className="text-[11px] text-muted">
-                      {new Date(entry.scheduled_for).toLocaleString("en-IN", {
-                        day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
-                      })} · {entry.status === "scheduled" ? "reminder set" : entry.status}
-                    </p>
+                  <li key={entry.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
+                    <div className="min-w-0">
+                      <p className={cx("text-[12.5px] font-medium text-ink", entry.status === "cancelled" && "line-through text-muted")}>
+                        {entry.title}
+                      </p>
+                      <p className="text-[11px] text-muted">
+                        {new Date(entry.scheduled_for).toLocaleString("en-IN", {
+                          day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
+                        })} · {entry.status === "scheduled" ? "reminder set" : entry.status}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {entry.status === "scheduled" && (
+                        <button
+                          type="button"
+                          onClick={() => void updateAppointmentStatus(entry.id, "completed")}
+                          className="rounded px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent-soft focus-ring"
+                        >
+                          Done
+                        </button>
+                      )}
+                      {entry.status === "scheduled" && (
+                        <button
+                          type="button"
+                          onClick={() => void updateAppointmentStatus(entry.id, "cancelled")}
+                          className="rounded px-2 py-1 text-[11px] font-medium text-muted hover:bg-canvas focus-ring"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void deleteAppointment(entry.id)}
+                        aria-label={`Delete reminder ${entry.title}`}
+                        className="rounded px-2 py-1 text-[11px] font-medium text-alert hover:bg-alert-soft focus-ring"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>

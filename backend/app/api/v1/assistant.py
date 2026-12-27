@@ -106,9 +106,10 @@ def chat_stream(payload: ChatRequest, db: Session = Depends(get_db),
 
 @router.get("/conversations/{conversation_id}")
 def conversation(conversation_id: str, db: Session = Depends(get_db),
-                 user: User = Depends(get_optional_user)):
+                 user: User | None = Depends(get_optional_user)):
     if not user:
-        raise NotFound("Conversation not found")
+        from app.core.errors import Unauthorized
+        raise Unauthorized("Sign in to view saved conversations")
     data = assistant_service.conversation_history(db, conversation_id, user)
     if not data:
         raise NotFound("Conversation not found")

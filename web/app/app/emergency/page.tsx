@@ -16,16 +16,28 @@ export default function EmergencyPage() {
   const [facilities, setFacilities] = useState<Provider[]>([]);
   const [locality, setLocality] = useState("Saket Nagar");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    api<Guidance>("/emergency/guidance", { auth: false }).then(setGuidance).catch(() => setGuidance(null));
+    api<Guidance>("/emergency/guidance", { auth: false })
+      .then(setGuidance)
+      .catch(() => {
+        setGuidance(null);
+        setLoadError("Could not load emergency guidance from the server. Call 108 or 112 directly if urgent.");
+      });
   }, []);
 
   useEffect(() => {
     setLoading(true);
     api<{ facilities: Provider[] }>(`/emergency/nearby?locality=${encodeURIComponent(locality)}`, { auth: false })
-      .then((data) => setFacilities(data.facilities))
-      .catch(() => setFacilities([]))
+      .then((data) => {
+        setFacilities(data.facilities);
+        setLoadError(null);
+      })
+      .catch(() => {
+        setFacilities([]);
+        setLoadError("Could not load nearby emergency facilities. Call 108 or 112 directly.");
+      })
       .finally(() => setLoading(false));
   }, [locality]);
 
@@ -88,6 +100,12 @@ export default function EmergencyPage() {
             </div>
           </div>
 
+          {loadError && (
+            <p role="alert" className="mt-3 rounded-xl border border-alert/25 bg-alert-soft px-3.5 py-2.5 text-[12.5px] text-alert">
+              {loadError}
+            </p>
+          )}
+
           {loading ? (
             <div className="mt-4 space-y-2">
               <Skeleton className="h-14" />
@@ -100,12 +118,19 @@ export default function EmergencyPage() {
                   <div>
                     <p className="text-[13px] font-semibold text-ink">{facility.name}</p>
                     <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-                      {facility.address || `${facility.locality || "Bhopal"} · address not verified`}
+                      {facility.address || `${facility.locality || "India"} · address not verified`}
                       {facility.distance_km !== null ? ` · ≈ ${facility.distance_km} km` : ""}
                     </p>
-                    <div className="mt-1.5 flex gap-1.5">
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
                       <Badge tone="neutral" dot>Unverified directory entry</Badge>
-                      {facility.phone && <Badge tone="neutral">{facility.phone}</Badge>}
+                      {facility.phone && (
+                        <a
+                          href={`tel:${facility.phone.replace(/[^+\d]/g, "")}`}
+                          className="inline-flex min-h-[28px] items-center rounded-full border border-accent/30 bg-accent-soft px-2.5 text-[11px] font-semibold text-accent-deep hover:bg-mint-soft focus-ring"
+                        >
+                          Call {facility.phone}
+                        </a>
+                      )}
                     </div>
                   </div>
                   <a href={facility.directions_url} target="_blank" rel="noreferrer"

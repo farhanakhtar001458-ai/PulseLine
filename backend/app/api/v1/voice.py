@@ -20,9 +20,17 @@ def status():
 
 @router.post("/transcribe")
 async def transcribe(file: UploadFile = File(...), language: str | None = Query(default=None)):
-    data = await file.read()
-    if len(data) > MAX_AUDIO_BYTES:
-        raise AppError("Audio file is too large (max 8 MB)")
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(64 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_AUDIO_BYTES:
+            raise AppError("Audio file is too large (max 8 MB)")
+        chunks.append(chunk)
+    data = b"".join(chunks)
     if not data:
         raise AppError("Empty audio payload")
     declared = (file.content_type or "").split(";")[0].strip().lower()

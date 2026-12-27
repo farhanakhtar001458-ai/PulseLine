@@ -23,6 +23,8 @@ class RegisterRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def strong_enough(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 bytes")
         if value.isdigit() or value.isalpha():
             raise ValueError("Use at least one letter and one number")
         return value
@@ -78,8 +80,9 @@ class HealthProfileOut(HealthProfileIn, ORMModel):
 
 
 class ConsentIn(BaseModel):
-    consent_type: Literal["ai_processing", "report_analysis", "data_sharing", "analytics"]
+    consent_type: Literal["ai_processing", "report_analysis", "data_sharing", "analytics", "terms"]
     granted: bool
+    policy_version: str | None = Field(default=None, max_length=24)
 
 
 # ---------------------------------------------------------------------------- costs
@@ -348,22 +351,30 @@ class PricingRecordIn(BaseModel):
                                  "provider_published_indicative", "verified_official_web",
                                  "admin_verified", "verified_quotation", "expired"] = "lead_unverified"
     confidence: Literal["low", "medium", "high"] = "low"
-    valid_until: str | None = None
+    valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     room_category: str | None = None
     inclusions: str | None = None
     notes: str | None = None
-    last_verified_at: str | None = None
+    last_verified_at: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 class PricingRecordUpdate(BaseModel):
-    standard_price: float | None = Field(default=None, gt=0)
-    discounted_price: float | None = Field(default=None, gt=0)
-    verification_status: str | None = None
-    confidence: str | None = None
+    standard_price: float | None = Field(default=None, gt=0, le=10_000_000)
+    discounted_price: float | None = Field(default=None, gt=0, le=10_000_000)
+    verification_status: Literal[
+        "lead_unverified",
+        "unverified_third_party",
+        "provider_published_indicative",
+        "verified_official_web",
+        "admin_verified",
+        "verified_quotation",
+        "expired",
+    ] | None = None
+    confidence: Literal["low", "medium", "high"] | None = None
     source_url: str | None = None
-    valid_until: str | None = None
+    valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     notes: str | None = None
-    last_verified_at: str | None = None
+    last_verified_at: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 class VerifyRequest(BaseModel):
@@ -374,10 +385,10 @@ class VerifyRequest(BaseModel):
 class QuoteIn(BaseModel):
     provider_slug: str
     service_key: str
-    amount: float = Field(gt=0)
+    amount: float = Field(gt=0, le=10_000_000)
     inclusions: str | None = None
     exclusions: str | None = None
-    valid_until: str | None = None
+    valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     contact_person: str | None = None
     evidence_url: str | None = None
 

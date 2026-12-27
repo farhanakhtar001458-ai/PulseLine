@@ -105,7 +105,7 @@ export default function ProviderPricesPage() {
       </div>
       <Card className="p-3.5 sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row">
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search provider or medical service" className="h-11 flex-1" />
+          <Input aria-label="Search provider or medical service" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search provider or medical service" className="h-11 flex-1" />
           <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(0); }} className="h-11 rounded-lg border border-line bg-surface px-3 text-sm text-ink" aria-label="Filter price category">
             <option value="">All categories</option>
             {(data?.categories || []).map((item) => <option key={item.category} value={item.category}>{item.category} ({item.records})</option>)}
@@ -113,7 +113,13 @@ export default function ProviderPricesPage() {
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {(data?.categories || []).map((item) => (
-            <button key={item.category} onClick={() => { setCategory(category === item.category ? "" : item.category); setPage(0); }} className={`rounded-full border px-2.5 py-1 text-[11px] ${category === item.category ? "border-accent bg-accent-soft text-accent-deep" : "border-line text-muted"}`}>
+            <button
+              key={item.category}
+              type="button"
+              aria-pressed={category === item.category}
+              onClick={() => { setCategory(category === item.category ? "" : item.category); setPage(0); }}
+              className={`rounded-full border px-2.5 py-1 text-[11px] focus-ring ${category === item.category ? "border-accent bg-accent-soft text-accent-deep" : "border-line text-muted"}`}
+            >
               {item.category} · {item.records}
             </button>
           ))}
@@ -124,8 +130,8 @@ export default function ProviderPricesPage() {
       <div className="flex items-center justify-between gap-3">
         <p className="text-[12px] text-muted">{loading ? "Loading records…" : data ? `Showing ${start}–${end} of ${data.total.toLocaleString("en-IN")}` : "No data"}</p>
         <div className="flex gap-2">
-          <Button size="sm" variant="secondary" disabled={page === 0 || loading} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
-          <Button size="sm" variant="secondary" disabled={!data?.has_more || loading} onClick={() => setPage((p) => p + 1)}>Next</Button>
+          <Button type="button" size="sm" variant="secondary" disabled={page === 0 || loading} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
+          <Button type="button" size="sm" variant="secondary" disabled={!data?.has_more || loading} onClick={() => setPage((p) => p + 1)}>Next</Button>
         </div>
       </div>
       {loading ? (
@@ -147,7 +153,7 @@ export default function ProviderPricesPage() {
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <Badge tone="neutral">{item.service_category}</Badge>
-                <Badge tone={(item.verification_status.startsWith("verified") || item.verification_status === "provider_published_indicative") ? "accent" : "gold"}>{item.verification_status.replace(/_/g, " ")}</Badge>
+                <Badge tone={(item.verification_status.startsWith("verified") || item.verification_status === "admin_verified" || item.verification_status === "provider_published_indicative") ? "accent" : "gold"}>{item.verification_status.replace(/_/g, " ")}</Badge>
                 <Badge tone="neutral">{item.source_type.replace(/_/g, " ")}</Badge>
               </div>
               {item.notes && <p className="mt-3 text-[11.5px] leading-relaxed text-muted">{item.notes}</p>}

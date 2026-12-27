@@ -4,14 +4,15 @@ import re
 import uuid
 from datetime import date, datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit
 from app.core.database import get_db
 from app.core.deps import client_ip, require_admin
-from app.core.errors import AppError, NotFound
+from app.core.errors import AppError, Conflict, NotFound
 from app.ml.predict_cost import model_status
 from app.ml.train_cost_model import train as train_model
 from app.models import (
@@ -41,6 +42,22 @@ VERIFICATION_MEANING = {
     "verified_quotation": "Provider-authorised quotation captured with evidence — the strongest status.",
     "expired": "Past its validity date; excluded from current estimates but kept for history.",
 }
+
+
+def _price_nature_for(source_type: str, discounted_price: float | None) -> str:
+    if discounted_price is not None:
+        return "published_discounted_price"
+    if source_type == "provider_quotation":
+        return "quotation"
+    if source_type in ("government_rate_list", "cghs"):
+        return "government_reference"
+    if source_type == "third_party_directory":
+        return "third_party_listing"
+    return "published_price_list"
+
+
+def _escape_like(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _record_payload(rec: PricingRecord, provider: Provider | None, service: Service | None) -> dict:
@@ -96,8 +113,8 @@ def list_pricing(
     provider_slug: str | None = None,
     query: str | None = None,
     category: str | None = None,
-    limit: int = Query(default=100, le=500),
-    offset: int = 0,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ):
     stmt = select(PricingRecord)
@@ -111,11 +128,13 @@ def list_pricing(
             raise NotFound("Provider not found")
         stmt = stmt.where(PricingRecord.provider_id == provider.id)
     if query:
-        stmt = stmt.where(PricingRecord.service_name_raw.ilike(f"%{query}%"))
-    total = len(db.scalars(stmt).all())
+        stmt = stmt.where(PricingRecord.service_name_raw.ilike(f"%{_escape_like(query)}%", escape="\\"))
+    total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
     records = db.scalars(stmt.offset(offset).limit(limit)).all()
-    providers = {p.id: p for p in db.scalars(select(Provider)).all()}
-    services = {s.id: s for s in db.scalars(select(Service)).all()}
+    p_ids = {r.provider_id for r in records}
+    s_ids = {r.service_id for r in records}
+    providers = {p.id: p for p in db.scalars(select(Provider).where(Provider.id.in_(p_ids))).all()} if p_ids else {}
+    services = {s.id: s for s in db.scalars(select(Service).where(Service.id.in_(s_ids))).all()} if s_ids else {}
     return {"total": total, "records": [
         _record_payload(r, providers.get(r.provider_id), services.get(r.service_id)) for r in records
     ]}
@@ -126,8 +145,10 @@ def verification_queue(db: Session = Depends(get_db)):
     pending = db.scalars(select(PricingRecord).where(PricingRecord.verification_status.in_(
         ["lead_unverified", "unverified_third_party", "provider_published_indicative"]
     ))).all()
-    providers = {p.id: p for p in db.scalars(select(Provider)).all()}
-    services = {s.id: s for s in db.scalars(select(Service)).all()}
+    p_ids = {r.provider_id for r in pending}
+    s_ids = {r.service_id for r in pending}
+    providers = {p.id: p for p in db.scalars(select(Provider).where(Provider.id.in_(p_ids))).all()} if p_ids else {}
+    services = {s.id: s for s in db.scalars(select(Service).where(Service.id.in_(s_ids))).all()} if s_ids else {}
     return {
         "pending": len(pending),
         "records": [_record_payload(r, providers.get(r.provider_id), services.get(r.service_id))
@@ -150,7 +171,7 @@ def create_pricing(payload: PricingRecordIn, request: Request,
         raise AppError("Unknown provider or service")
     if not payload.source_url.startswith(("http://", "https://")):
         raise AppError("A source URL is mandatory for every price record")
-    if payload.discounted_price and payload.discounted_price > payload.standard_price:
+    if payload.discounted_price is not None and payload.discounted_price > payload.standard_price:
         raise AppError("Discounted price cannot exceed the standard price")
 
     existing_same_source = db.scalar(select(PricingRecord).where(
@@ -185,8 +206,8 @@ def create_pricing(payload: PricingRecordIn, request: Request,
     record = PricingRecord(
         provider_id=provider.id, service_id=service.id, service_name_raw=payload.service_name_raw,
         service_category=service.category, standard_price=payload.standard_price,
-        discounted_price=payload.discounted_price, price_nature=("published_discounted_price"
-                                                                 if payload.discounted_price else "published_price_list"),
+        discounted_price=payload.discounted_price,
+        price_nature=_price_nature_for(payload.source_type, payload.discounted_price),
         source_id=source_id, source_url=payload.source_url, source_type=payload.source_type,
         verification_status=payload.verification_status, confidence=payload.confidence,
         collected_at=date.today().isoformat(),
@@ -213,15 +234,19 @@ def update_pricing(record_id: str, payload: PricingRecordUpdate, request: Reques
     record = db.get(PricingRecord, record_id)
     if not record:
         raise NotFound("Pricing record not found")
+    previous_status = record.verification_status
     changes = payload.model_dump(exclude_unset=True)
+    if "source_url" in changes and changes["source_url"] is not None:
+        if not str(changes["source_url"]).startswith(("http://", "https://")):
+            raise AppError("A valid http(s) source URL is required")
     for field, value in changes.items():
         setattr(record, field, value)
-    if record.discounted_price and record.discounted_price > record.standard_price:
+    if record.discounted_price is not None and record.discounted_price > record.standard_price:
         raise AppError("Discounted price cannot exceed the standard price")
     record.reviewed_by = admin.id
     record.reviewed_at = datetime.now(timezone.utc)
     db.add(PriceVerification(pricing_record_id=record.id, action="updated",
-                             previous_status=record.verification_status,
+                             previous_status=previous_status,
                              new_status=record.verification_status, actor_id=admin.id,
                              comment=str(changes)[:1000]))
     write_audit(db, actor_id=admin.id, action="pricing.update", entity="pricing_record",
@@ -238,8 +263,9 @@ def verify_pricing(record_id: str, payload: VerifyRequest, request: Request,
     record = db.get(PricingRecord, record_id)
     if not record:
         raise NotFound("Pricing record not found")
+    previous = record.verification_status
     if payload.action == "verify":
-        new_status = "admin_verified" if record.source_type == "official_website" else "verified_official_web"
+        new_status = "verified_official_web" if record.source_type == "official_website" else "admin_verified"
         record.last_verified_at = date.today().isoformat()
         record.confidence = "high"
     elif payload.action == "reject":
@@ -250,7 +276,6 @@ def verify_pricing(record_id: str, payload: VerifyRequest, request: Request,
     else:
         new_status = "unverified_third_party"
         record.confidence = "low"
-    previous = record.verification_status
     record.verification_status = new_status
     record.reviewed_by = admin.id
     record.reviewed_at = datetime.now(timezone.utc)
@@ -282,9 +307,10 @@ def pricing_history(record_id: str, db: Session = Depends(get_db)):
 @router.get("/sources")
 def list_sources(db: Session = Depends(get_db)):
     sources = db.scalars(select(PricingSource)).all()
-    counts: dict[str, int] = {}
-    for rec in db.scalars(select(PricingRecord)).all():
-        counts[rec.source_id] = counts.get(rec.source_id, 0) + 1
+    rows = db.execute(
+        select(PricingRecord.source_id, func.count()).group_by(PricingRecord.source_id)
+    ).all()
+    counts = {src_id: int(cnt) for src_id, cnt in rows}
     return {"sources": [
         {"id": s.id, "publisher": s.publisher, "title": s.title, "url": s.url,
          "source_type": s.source_type, "retrieved_at": s.retrieved_at, "notes": s.notes,
@@ -296,14 +322,16 @@ def list_sources(db: Session = Depends(get_db)):
 @router.get("/providers")
 def list_providers(include_directory: bool = False,
                    limit: int = Query(default=200, ge=1, le=1000),
+                   offset: int = Query(default=0, ge=0),
                    db: Session = Depends(get_db)):
     stmt = select(Provider)
     if not include_directory:
         stmt = stmt.where(Provider.listing_status != "directory_listing")
-    providers = db.scalars(stmt.limit(limit)).all()
-    price_counts: dict[str, int] = {}
-    for rec in db.scalars(select(PricingRecord)).all():
-        price_counts[rec.provider_id] = price_counts.get(rec.provider_id, 0) + 1
+    providers = db.scalars(stmt.offset(offset).limit(limit)).all()
+    rows = db.execute(
+        select(PricingRecord.provider_id, func.count()).group_by(PricingRecord.provider_id)
+    ).all()
+    price_counts = {pid: int(cnt) for pid, cnt in rows}
     return {"providers": [
         {"id": p.id, "slug": p.slug, "name": p.name, "provider_type": p.provider_type,
          "category": p.category, "locality": p.locality, "address": p.address, "phone": p.phone,
@@ -314,8 +342,12 @@ def list_providers(include_directory: bool = False,
 
 
 @router.get("/users")
-def list_users(limit: int = Query(default=100, le=500), db: Session = Depends(get_db)):
-    users = db.scalars(select(User).limit(limit)).all()
+def list_users(
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+):
+    users = db.scalars(select(User).order_by(User.created_at.desc()).offset(offset).limit(limit)).all()
     return {"users": [
         {"id": u.id, "email": u.email, "full_name": u.full_name, "role": u.role,
          "is_active": u.is_active, "created_at": u.created_at.isoformat(),
@@ -325,12 +357,16 @@ def list_users(limit: int = Query(default=100, le=500), db: Session = Depends(ge
 
 
 @router.get("/audit-logs")
-def list_audit_logs(limit: int = Query(default=100, le=500), action: str | None = None,
-                    db: Session = Depends(get_db)):
-    stmt = select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit)
+def list_audit_logs(
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    action: str | None = None,
+    db: Session = Depends(get_db),
+):
+    stmt = select(AuditLog).order_by(AuditLog.created_at.desc())
     if action:
-        stmt = stmt.where(AuditLog.action.like(f"{action}%"))
-    logs = db.scalars(stmt).all()
+        stmt = stmt.where(AuditLog.action.like(f"{_escape_like(action)}%", escape="\\"))
+    logs = db.scalars(stmt.offset(offset).limit(limit)).all()
     return {"logs": [
         {"id": l.id, "actor_id": l.actor_id, "action": l.action, "entity": l.entity,
          "entity_id": l.entity_id, "meta": l.meta, "ip": l.ip,
@@ -340,8 +376,14 @@ def list_audit_logs(limit: int = Query(default=100, le=500), action: str | None 
 
 
 @router.get("/feedback")
-def list_feedback(db: Session = Depends(get_db)):
-    rows = db.scalars(select(Feedback).order_by(Feedback.created_at.desc()).limit(200)).all()
+def list_feedback(
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(
+        select(Feedback).order_by(Feedback.created_at.desc()).offset(offset).limit(limit)
+    ).all()
     return {"feedback": [
         {"id": f.id, "kind": f.kind, "message": f.message, "rating": f.rating, "status": f.status,
          "reference_id": f.reference_id, "created_at": f.created_at.isoformat()}
@@ -350,13 +392,14 @@ def list_feedback(db: Session = Depends(get_db)):
 
 
 @router.post("/feedback/{feedback_id}/resolve")
-def resolve_feedback(feedback_id: str, admin: User = Depends(require_admin),
+def resolve_feedback(feedback_id: str, request: Request, admin: User = Depends(require_admin),
                      db: Session = Depends(get_db)):
     item = db.get(Feedback, feedback_id)
     if not item:
         raise NotFound("Feedback not found")
     item.status = "resolved"
-    write_audit(db, actor_id=admin.id, action="feedback.resolve", entity="feedback", entity_id=item.id)
+    write_audit(db, actor_id=admin.id, action="feedback.resolve", entity="feedback",
+                entity_id=item.id, ip=client_ip(request))
     db.commit()
     return {"id": item.id, "status": item.status}
 
@@ -377,20 +420,25 @@ def list_models(db: Session = Depends(get_db)):
 
 
 @router.post("/models/train")
-def train_models(background: BackgroundTasks, admin: User = Depends(require_admin)):
+def train_models(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     result = train_model()
-    write_audit_ref = {"actor": admin.id, "status": result["status"], "samples": result["samples"]}
+    write_audit(db, actor_id=admin.id, action="model.train", entity="model_version",
+                ip=client_ip(request),
+                meta={"status": result.get("status"), "samples": result.get("samples")})
+    db.commit()
     return {"result": result,
             "note": "Training completed synchronously. Status 'insufficient_data' means the model was not "
                     "used for estimates.",
-            "audit": write_audit_ref}
+            "audit": {"actor": admin.id, "status": result.get("status"), "samples": result.get("samples")}}
 
 
 @router.get("/quotes")
 def list_quotes(db: Session = Depends(get_db)):
     rows = db.scalars(select(PriceQuote).order_by(PriceQuote.created_at.desc())).all()
-    providers = {p.id: p for p in db.scalars(select(Provider)).all()}
-    services = {s.id: s for s in db.scalars(select(Service)).all()}
+    p_ids = {q.provider_id for q in rows}
+    s_ids = {q.service_id for q in rows}
+    providers = {p.id: p for p in db.scalars(select(Provider).where(Provider.id.in_(p_ids))).all()} if p_ids else {}
+    services = {s.id: s for s in db.scalars(select(Service).where(Service.id.in_(s_ids))).all()} if s_ids else {}
     return {"quotes": [
         {"id": q.id, "provider": providers[q.provider_id].name if q.provider_id in providers else None,
          "service": services[q.service_id].name if q.service_id in services else None,
@@ -430,7 +478,11 @@ def approve_quote(quote_id: str, request: Request, admin: User = Depends(require
         raise AppError("Quote already approved")
     service = db.get(Service, quote.service_id)
     provider = db.get(Provider, quote.provider_id)
-    source_id = f"src-quote-{quote.id[:8]}"
+    if not service or not provider:
+        raise NotFound("Associated provider or service no longer exists")
+    source_id = f"src-quote-{quote.id}"
+    if db.get(PricingSource, source_id):
+        raise Conflict("A pricing source for this quotation already exists")
     db.add(PricingSource(id=source_id, publisher=provider.name,
                          title="Provider quotation", url=quote.evidence_url or f"pulseline://quote/{quote.id}",
                          source_type="provider_quotation",
@@ -447,13 +499,17 @@ def approve_quote(quote_id: str, request: Request, admin: User = Depends(require
         valid_until=quote.valid_until, inclusions=quote.inclusions, notes=quote.exclusions,
         reviewed_by=admin.id, reviewed_at=datetime.now(timezone.utc),
     )
-    db.add(record)
-    db.flush()
-    db.add(PriceVerification(pricing_record_id=record.id, action="quotation_approved",
-                             previous_status=None, new_status="verified_quotation", actor_id=admin.id,
-                             comment="Converted from provider quotation"))
-    quote.status = "approved"
-    write_audit(db, actor_id=admin.id, action="quote.approve", entity="price_quote",
-                entity_id=quote.id, ip=client_ip(request), meta={"pricing_record": record.id})
-    db.commit()
+    try:
+        db.add(record)
+        db.flush()
+        db.add(PriceVerification(pricing_record_id=record.id, action="quotation_approved",
+                                 previous_status=None, new_status="verified_quotation", actor_id=admin.id,
+                                 comment="Converted from provider quotation"))
+        quote.status = "approved"
+        write_audit(db, actor_id=admin.id, action="quote.approve", entity="price_quote",
+                    entity_id=quote.id, ip=client_ip(request), meta={"pricing_record": record.id})
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise Conflict("A pricing record for this quotation already exists") from exc
     return {"pricing_record_id": record.id, "status": record.verification_status}

@@ -16,6 +16,7 @@ import {
   dateShort,
   money,
 } from "@/components/ui";
+import { FindCareTabs } from "@/components/FindCareTabs";
 import { api, ApiError } from "@/lib/api";
 import type { Catalog, ProviderPrice } from "@/lib/types";
 
@@ -128,10 +129,15 @@ export default function ComparePage() {
         }
       />
 
+      <FindCareTabs />
+
       <Card className="p-4 sm:p-5">
         <div className="grid gap-4 md:grid-cols-[1.5fr_1fr_auto] md:items-end">
           <Field label="Service" htmlFor="service">
             <Select id="service" value={serviceKey} onChange={(event) => setServiceKey(event.target.value)}>
+              {serviceOptions.length === 0 && (
+                <option value={serviceKey}>Loading services…</option>
+              )}
               {serviceOptions.map((service) => (
                 <option key={service.key} value={service.key}>{service.name}</option>
               ))}
@@ -139,12 +145,15 @@ export default function ComparePage() {
           </Field>
           <Field label="From locality" htmlFor="locality">
             <Select id="locality" value={locality} onChange={(event) => setLocality(event.target.value)}>
-              {["MP Nagar", "TT Nagar", "Arera Colony", "New Market", "Kolar Road", "Ayodhya Nagar"].map((name) => (
+              {(catalog?.locations?.length
+                ? catalog.locations
+                : ["MP Nagar", "TT Nagar", "Arera Colony", "New Market", "Kolar Road", "Ayodhya Nagar"]
+              ).map((name) => (
                 <option key={name} value={name}>{name}</option>
               ))}
             </Select>
           </Field>
-          <Button onClick={compare} disabled={selected.length < 2 || loading}>
+          <Button type="button" onClick={compare} disabled={selected.length < 2 || loading}>
             {loading ? "Comparing…" : `Compare ${selected.length || ""}`}
           </Button>
         </div>
@@ -160,9 +169,11 @@ export default function ComparePage() {
               return (
                 <button
                   key={provider.provider_id}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => toggle(provider.provider_id)}
                   className={cx(
-                    "rounded-lg border px-3 py-1.5 text-left text-[12px] transition-colors",
+                    "min-h-[40px] rounded-lg border px-3 py-1.5 text-left text-[12px] transition-colors focus-ring",
                     active
                       ? "border-accent bg-accent-soft text-accent-deep"
                       : "border-line bg-surface text-muted hover:border-ink/20 hover:text-ink"

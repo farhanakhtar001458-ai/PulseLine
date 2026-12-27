@@ -42,7 +42,7 @@ def test_admin_can_add_verify_and_audit_a_price(client, admin_headers):
                            json={"action": "verify", "comment": "Counted at counter 2026-12-20"},
                            headers=admin_headers)
     assert verified.status_code == 200
-    assert verified.json()["verification_status"] == "verified_official_web"
+    assert verified.json()["verification_status"] == "admin_verified"
     assert verified.json()["last_verified_at"]
 
     history = client.get(f"/api/v1/admin/pricing/{record_id}/history", headers=admin_headers).json()

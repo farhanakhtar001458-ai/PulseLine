@@ -15,9 +15,11 @@ type AuthState = {
     phone?: string;
     preferred_language?: string;
     consent_ai_processing?: boolean;
+    consent_terms: boolean;
   }) => Promise<User>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+  setUser: (user: User | null) => void;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -65,7 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = useCallback<AuthState["register"]>(async (payload) => {
     const result = await api<AuthResponse>("/auth/register", {
       method: "POST",
-      body: { ...payload, consent_terms: true },
+      body: payload,
       auth: false,
     });
     setTokens(result.tokens);
@@ -75,7 +77,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await api("/auth/logout", { method: "POST" });
+      if (getTokens()?.access_token) {
+        await api("/auth/logout", { method: "POST" });
+      }
     } catch {
       /* the client discards the tokens regardless */
     }
@@ -84,7 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, refresh }),
+    () => ({ user, loading, login, register, logout, refresh, setUser }),
     [user, loading, login, register, logout, refresh]
   );
 

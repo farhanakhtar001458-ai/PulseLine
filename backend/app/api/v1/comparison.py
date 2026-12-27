@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -16,6 +16,15 @@ from app.services.pricing_service import (
 )
 
 router = APIRouter(prefix="/comparison", tags=["comparison"])
+
+SOURCE_TRUST_RANK = case(
+    (PricingRecord.source_type == "provider_quotation", 1),
+    (PricingRecord.source_type == "official_website", 2),
+    (PricingRecord.source_type == "government_rate_list", 3),
+    (PricingRecord.source_type == "cghs", 3),
+    (PricingRecord.source_type == "third_party_directory", 4),
+    else_=5,
+)
 
 
 @router.post("/hospitals")
@@ -35,9 +44,13 @@ def compare_hospitals(payload: CompareRequest, db: Session = Depends(get_db)):
     rows = []
     for provider in providers:
         record = db.scalar(
-            select(PricingRecord).where(PricingRecord.provider_id == provider.id,
-                                        PricingRecord.service_id == service.id)
-            .order_by(PricingRecord.source_type.desc())
+            select(PricingRecord)
+            .where(
+                PricingRecord.provider_id == provider.id,
+                PricingRecord.service_id == service.id,
+            )
+            .order_by(SOURCE_TRUST_RANK.asc(), PricingRecord.last_verified_at.desc())
+            .limit(1)
         )
         data = record_to_dict(record) if record else None
         price = effective_price(data) if data else None

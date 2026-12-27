@@ -86,13 +86,22 @@ def readiness(db: Session = Depends(get_db)):
     checks["fcm"] = notification_service.push_status()
 
     storage_ok = settings.storage_dir.exists() and settings.storage_dir.is_dir()
+    storage_backend = (
+        "s3"
+        if settings.storage_bucket
+        else ("sqlite_blob" if settings.is_sqlite else "postgres_bytea")
+    )
     checks["storage"] = {
         "status": "ok" if storage_ok else "error",
-        "backend": "postgres_bytea",
-        "detail": ("uploaded report bytes live in PostgreSQL report_files; "
-                   "legacy local files are migrated on first read"
-                   if not settings.storage_bucket else
-                   "S3-compatible bucket configured; verify credentials in deployment"),
+        "backend": storage_backend,
+        "detail": (
+            "S3-compatible bucket configured; verify credentials in deployment"
+            if settings.storage_bucket
+            else (
+                "uploaded report bytes live in report_files table; "
+                "legacy local files are migrated on first read"
+            )
+        ),
     }
 
     degraded = [name for name, check in checks.items()

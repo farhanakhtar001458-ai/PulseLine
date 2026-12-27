@@ -17,11 +17,23 @@ from app.core.deps import client_ip
 
 settings = get_settings()
 _hits: dict[str, deque[float]] = defaultdict(deque)
+_last_prune: float = 0.0
 _EXEMPT = ("/health", "/api/v1/health", "/docs", "/openapi.json", "/redoc")
+
+
+def _prune(now: float) -> None:
+    global _last_prune
+    if now - _last_prune < 60:
+        return
+    _last_prune = now
+    stale = [k for k, dq in _hits.items() if not dq or now - dq[-1] > 60]
+    for k in stale:
+        del _hits[k]
 
 
 def _allow(key: str, limit: int) -> bool:
     now = time.monotonic()
+    _prune(now)
     window = _hits[key]
     while window and now - window[0] > 60:
         window.popleft()
@@ -33,11 +45,13 @@ def _allow(key: str, limit: int) -> bool:
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        path = request.url.path
+        path = request.url.path.rstrip("/") or "/"
         if any(path.startswith(p) for p in _EXEMPT) or request.method == "OPTIONS":
             return await call_next(request)
 
-        is_auth = path.endswith(("/auth/login", "/auth/register", "/auth/refresh"))
+        is_auth = path.endswith(
+            ("/auth/login", "/auth/register", "/auth/refresh", "/auth/change-password", "/auth/forgot-password")
+        )
         limit = settings.auth_rate_limit_per_minute if is_auth else settings.rate_limit_per_minute
         key = f"{client_ip(request)}:{'auth' if is_auth else 'api'}"
 

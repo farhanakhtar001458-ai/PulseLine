@@ -182,7 +182,7 @@ export default function AdminPage() {
           ...draft,
           service_name_raw: draft.service_name_raw || service?.name || "Unnamed service",
           standard_price: Number(draft.standard_price),
-          last_verified_at: new Date().toISOString(),
+          last_verified_at: new Date().toISOString().slice(0, 10),
         },
       });
       setDraft((prev) => ({ ...prev, standard_price: "", source_url: "", service_name_raw: "" }));
@@ -280,7 +280,7 @@ export default function AdminPage() {
 
       <ErrorNote message={error} />
       {notice && (
-        <p className="rounded-lg border border-accent/20 bg-accent-soft px-3 py-2 text-[12px] text-accent-deep">{notice}</p>
+        <p role="status" className="rounded-lg border border-accent/20 bg-accent-soft px-3 py-2 text-[12px] text-accent-deep">{notice}</p>
       )}
 
       {loading ? (
@@ -465,7 +465,7 @@ export default function AdminPage() {
                         </td>
                         <td className="tabular px-3 py-2">{money(row.effective_price)}</td>
                         <td className="px-3 py-2">
-                          <Badge tone={row.verification_status.includes("verified") ? "accent" : "gold"}>
+                          <Badge tone={row.verification_status.startsWith("verified") || row.verification_status === "admin_verified" ? "accent" : "gold"}>
                             {row.verification_status.replaceAll("_", " ")}
                           </Badge>
                         </td>
